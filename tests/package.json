@@ -1,0 +1,13 @@
+{
+  "name": "dks-scripts-tests",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "node run.mjs",
+    "login": "node login.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

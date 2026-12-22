@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.auth/**)",
+      "Edit(**/.auth/**)",
+      "Bash(*.auth/*)",
+      "Bash(*.auth\\*)",
+      "PowerShell(*.auth/*)",
+      "PowerShell(*.auth\\*)"
+    ]
+  }
+}

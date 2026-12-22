@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DKS Scripts: free add-ons for Daily Killer Sudoku</title>
+<style>
+  /* Two US Letter pages: front and back. Render with docs/promo/render.mjs. */
+  @page { size: Letter; margin: 0; }
+  :root { --green: #227832; --ink: #1d2320; --soft: #5a645e; --line: #d6ddd8; --tint: #eef5ef; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; color: var(--ink); font: 11pt/1.4 "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  .page { width: 8.5in; height: 11in; padding: 0.6in 0.65in; position: relative; overflow: hidden; page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  h1 { font-size: 34pt; line-height: 1.05; margin: 0 0 6pt; color: var(--green); letter-spacing: -0.5pt; }
+  h2 { font-size: 15pt; margin: 0 0 6pt; color: var(--green); }
+  h3 { font-size: 11.5pt; margin: 0 0 2pt; }
+  p { margin: 0 0 8pt; }
+  .lede { font-size: 13.5pt; color: var(--soft); margin-bottom: 12pt; max-width: 6in; }
+  .band { background: var(--tint); border-left: 5pt solid var(--green); padding: 10pt 14pt; margin: 0 0 12pt; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5pt 22pt; }
+  .card { break-inside: avoid; }
+  .card p { margin: 0; color: var(--ink); font-size: 10pt; line-height: 1.32; }
+  .card h3 { font-size: 11pt; margin-bottom: 1pt; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 600; color: #fff; background: var(--green); border-radius: 3pt; padding: 0 4pt; margin-left: 4pt; vertical-align: 1pt; }
+  .promise { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; margin-top: 12pt; }
+  .promise div { border-top: 2pt solid var(--green); padding-top: 5pt; font-size: 10pt; }
+  .promise b { display: block; font-size: 11pt; }
+  ol.steps { margin: 0 0 10pt; padding-left: 18pt; }
+  ol.steps li { margin-bottom: 4pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 8pt; }
+  th, td { text-align: left; padding: 2pt 6pt; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--soft); font-weight: 600; font-size: 9pt; }
+  code, .key { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 9.5pt; }
+  .key { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3pt; padding: 0 3pt; white-space: nowrap; }
+  .link { font-family: Consolas, Menlo, monospace; font-size: 7.8pt; word-break: break-all; background: var(--tint); padding: 5pt 8pt; border-radius: 4pt; margin: 3pt 0 6pt; }
+  .foot { position: absolute; left: 0.65in; right: 0.65in; bottom: 0.45in; font-size: 8.5pt; color: var(--soft); border-top: 1px solid var(--line); padding-top: 6pt; }
+  .foot a { color: var(--green); }
+  .back { font-size: 10pt; }
+  .back p { margin-bottom: 6pt; }
+  .back h2 { font-size: 14pt; margin-bottom: 4pt; }
+</style>
+</head>
+<body>
+
+<!-- ===================== FRONT ===================== -->
+<section class="page">
+  <h1>DKS Scripts</h1>
+  <p class="lede">Free add-ons that make solving on Daily Killer Sudoku smoother, on Laptop/Desktop or Touchscreen. They help you work. They never solve for you.</p>
+
+  <div class="band">
+    <h3>One panel for everything</h3>
+    <p style="margin:0">Install <b>Settings</b> once, and a <b>DKS Scripts</b> item appears in the site's menu. From there you can install the other scripts, switch each one on or off, read how it works, update it, and move your settings to another browser.</p>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h3>Combination-aware Fill</h3><p>Fill enters only the digits still possible, from your unfaded combinations or the Calculator.</p></div>
+    <div class="card"><h3>Cell notes<span class="tag">new</span></h3><p>A note on any group of cells, marked with a coloured letter, and the Calculator kept with it.</p></div>
+    <div class="card"><h3>Snapshots</h3><p>Save the grid before a guess and roll back to it in one tap.</p></div>
+    <div class="card"><h3>Innies and outies<span class="tag">new</span></h3><p>Select whole rows, columns or boxes to see what the innies and outies must add up to.</p></div>
+    <div class="card"><h3>Advanced calculator<span class="tag">new</span></h3><p>The possible digits for any group of cells, even across cages, from your notes and the board.</p></div>
+    <div class="card"><h3>Peers and conflicts</h3><p>Tints the cell's row, column, box and cage, and shows clashes in your entries in red.</p></div>
+    <div class="card"><h3>Shortcuts</h3><p>Redo, select or clear a whole unit, show every cell with a digit, and fade by key or tab.</p></div>
+    <div class="card"><h3>Cell colours<span class="tag">new</span></h3><p>Colour any cells, several colours to a cell, under the digits and cage lines.</p></div>
+    <div class="card"><h3>Corner marks<span class="tag">new</span></h3><p>Corner pencil marks, as in Snyder notation, beside the site's own marks.</p></div>
+    <div class="card"><h3>Entry modes<span class="tag">new</span></h3><p>The number keys give colours or corner marks: hold a key, or press A, S or D.</p></div>
+    <div class="card"><h3>Magnify<span class="tag">new</span></h3><p>A close-up of one box and the cells round it, with everything still working in it.</p></div>
+    <div class="card"><h3>Calculator keeps selection</h3><p>Tapping into the Calculator no longer clears your selected cells.</p></div>
+    <div class="card"><h3>P-lock<span class="tag">new</span></h3><p>Lock entry to values or to pencil marks, so every digit goes in the way you mean it.</p></div>
+    <div class="card"><h3>Hide play buttons</h3><p>Hide the buttons you never use, and switch off their keys.</p></div>
+    <div class="card"><h3>Mobile info bar</h3><p>Puzzle number, difficulty, date, average time and play stats above the grid on Touchscreen.</p></div>
+    <div class="card"><h3>Signed-out warning border</h3><p>An orange border while you're signed out, so you know progress isn't saving.</p></div>
+  </div>
+
+  <div class="promise">
+    <div><b>No hints</b>Nothing here checks your answers or points to the next move.</div>
+    <div><b>Your choice</b>Install only the scripts you want, and turn any of them off.</div>
+    <div><b>Stays with you</b>Settings and notes are kept in your browser. Export them to move devices.</div>
+  </div>
+
+  <div class="foot">Unofficial add-ons by Clark Burbidge, <a href="https://www.youtube.com/@KillerFundoku">@KillerFundoku</a> on YouTube, not made by or affiliated with Daily Killer Sudoku. How to install is on the back.</div>
+</section>
+
+<!-- ===================== BACK ===================== -->
+<section class="page back">
+  <h2>Getting started</h2>
+  <p>The scripts run in <b>Tampermonkey</b>, a free browser extension for small add-ons like these. Set it up once per browser:</p>
+  <ol class="steps">
+    <li><b>Laptop/Desktop (Chrome, Edge, Firefox):</b> add Tampermonkey from your browser's extension store. In Chrome or Edge, also open the Extensions page, then Tampermonkey's Details, and turn on <b>Allow User Scripts</b>. Older versions use <b>Developer mode</b> on that page instead.</li>
+    <li><b>Android:</b> use Firefox, and add Tampermonkey from its Add-ons menu.</li>
+    <li><b>Install Settings:</b> open this link, choose <b>Install</b>, then reload Daily Killer Sudoku.
+      <div class="link">https://gist.github.com/clarkburbidge/81d5926eccc92b696bbbacb552ab05d7/raw/dks-settings.user.js</div></li>
+    <li><b>Open DKS Scripts</b> from the site's main menu, after Preferences. On Touchscreen during a puzzle it's also in the menu under More.... Tap <b>Install</b> next to any script you want.</li>
+    <li>We are looking for Apple Safari testers on all platforms. Tampermonkey is a one-time paid app for Safari.</li>
+  </ol>
+
+  <h2>Handy keys</h2>
+  <table>
+    <colgroup><col style="width:30%"><col style="width:47%"><col style="width:23%"></colgroup>
+    <tr><th>Key</th><th>What it does</th><th>Script</th></tr>
+    <tr><td><span class="key">Shift+Backspace</span></td><td>Redo (Backspace is the site's Undo)</td><td>Shortcuts</td></tr>
+    <tr><td><span class="key">R</span> <span class="key">I</span> <span class="key">B</span> <span class="key">G</span></td><td>Select the cell's row, column, box or cage</td><td>Shortcuts</td></tr>
+    <tr><td><span class="key">Alt</span> / <span class="key">Shift+Alt</span> + 1 to 9</td><td>Fade every combination with / without that digit</td><td>Shortcuts</td></tr>
+    <tr><td><span class="key">T</span> / <span class="key">K</span></td><td>Pause or start the timer / open the Calculator</td><td>Shortcuts</td></tr>
+    <tr><td><span class="key">Alt+N</span> / <span class="key">Alt+Backspace</span></td><td>Take a snapshot / roll back to it</td><td>Snapshots</td></tr>
+    <tr><td><span class="key">Alt+P</span></td><td>Entry lock: Normal, Value lock, Pencil lock</td><td>P-lock</td></tr>
+    <tr><td><span class="key">Shift+K</span></td><td>Advanced calculator for the selected cells</td><td>Advanced calculator</td></tr>
+    <tr><td><span class="key">N</span></td><td>Write a note for the selected cells</td><td>Cell notes</td></tr>
+    <tr><td><span class="key">A</span> / <span class="key">S</span> / <span class="key">D</span></td><td>Number keys give numbers / corners / colours</td><td>Entry modes</td></tr>
+    <tr><td><span class="key">M</span></td><td>Mag: a close-up of the cursor's box</td><td>Magnify</td></tr>
+  </table>
+  <p style="font-size:10pt;color:var(--soft)">On Touchscreen: long-press a cell to select or clear a unit, write a note or open Mag; hold a number key for its colour or corner mark; double-tap a digit to show its cells; Redo sits beside Undo.</p>
+
+  <h2>Good to know</h2>
+  <p>Each script explains itself: open its row in the DKS Scripts panel and choose <b>Instructions</b>. Scripts will notify of a new update in the Settings panel, and perform the update if the link is clicked. Settings and notes stay in the browser you use; <b>Export</b> and <b>Import</b> move them.</p>
+  <p><b>Use at your own risk.</b> DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from the link above, and read the code first if you can: Tampermonkey shows it before you install, and each script opens with a summary of what it touches. They keep everything in your browser and send none of your data anywhere.</p>
+  <p>Designed and tested by Clark Burbidge, <a href="https://www.youtube.com/@KillerFundoku">@KillerFundoku</a> on YouTube, and written with the assistance of Claude Code, Anthropic's AI coding tool.</p>
+
+  <div class="foot">If you enjoy these scripts, please consider subscribing to the <a href="https://www.dailykillersudoku.com/patron">Daily Killer Sudoku Patreon</a>. If you already do, or can't, you could also subscribe to my YouTube channel <a href="https://www.youtube.com/@KillerFundoku">@KillerFundoku</a> to watch my new Killer Sudoku based videos and playlists. &nbsp;·&nbsp; DKS Scripts are unofficial and not associated with Daily Killer Sudoku, other than as a Patron, admirer and solver!</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules/
+tests/.auth/
+tests/results/
+
+# Recordings of the site's own pages (never commit them here)
+tests/fixtures/
+
+# Promo sheet previews (made by docs/promo/render.mjs)
+docs/promo/preview-*.png

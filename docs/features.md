@@ -1,0 +1,225 @@
+# DKS Scripts: every feature
+
+One table of everything the scripts do. It's updated with every change, along with the Instructions text in the Settings panel (`DOCS` in `scripts/dks-settings.user.js`) and the release notes in [CHANGELOG.md](../CHANGELOG.md). The hands-on tests for each feature, on Laptop/Desktop and Touchscreen, are in [manual-tests.md](manual-tests.md).
+
+**Where:** *Touchscreen* means the site's Touchscreen layouts (`/m/puzzle`, and `/k/puzzle` with a keyboard), on phones and on tablets, whose wider screens are tested separately. *Laptop/Desktop* means the site's Laptop/Desktop layout (`/puzzle`). *Both* means every layout.
+**Status:** *main* is merged; *PR n* is open; *coming* is built but not yet in a PR.
+**Docs:** ✓ means the Settings Instructions cover it; *queued* means it goes in when the feature reaches main.
+
+Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
+
+## Settings (the DKS Scripts panel) · 0.5.30
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Open the panel | Both | Site menu: DKS Scripts, after Preferences, on every page. Puzzle menu too (Touchscreen: More..., then DKS Scripts; Laptop/Desktop: Puzzle Menu). Tampermonkey menu: "DKS Scripts settings" | | main | ✓ |
+| Timer pauses | Both | On a puzzle, the timer pauses while the panel is open and starts again on close | | main | ✓ |
+| Switch a script on or off | Both | Tap the switch at the start of its row (green when on) | | main | ✓ |
+| Info and Instructions tabs | Both | Tap a script's name: Info has its settings, Instructions explains it | | main | ✓ |
+| Install the other scripts | Both | Install link on each missing script; then OK on "Reload to show install status?", and the panel reopens | | main | ✓ |
+| Update links | Both | "Update to x.y.z" shows when a newer version is out, and installs exactly that version | | main | ✓ |
+| Set-up help | Both | Settings row, Info tab: Tampermonkey, Chrome's "Allow User Scripts", Firefox on Android | | main | ✓ |
+| Export and Import settings | Both | Export saves every installed script's settings to a file; Import loads one, here or in another browser | | main | ✓ |
+| Show or hide not installed scripts and Update links | Both | Buttons above the list: "Hide/Show not installed (n)" and "Hide/Show updates (n)"; each choice is remembered | | main | ✓ |
+| Red marks for what's new | Both | New scripts get a red name, newer versions a red Update link, and the buttons a red dot (even while hidden). "Acknowledge new scripts" / "Acknowledge updates" clear them | | main | ✓ |
+| Remove from list | Both | On a page where a script isn't running, its Info tab asks "Not running on this page. Uninstalled it?"; the button takes it off the panel | | main | ✓ |
+| Panel width | Both | Touchscreen: follows the screen (80%, at least 360px or 92% on narrow screens, at most 720px), wider on tablets. Laptop/Desktop: 80% of the window, up to 900px | | main | not needed |
+| Top and bottom stay in place | Both | Title, notes and show/hide buttons stay at the top; Export, Import and Done at the bottom; only the script list scrolls | | main | ✓ |
+| Use at your own risk note | Both | Settings row, Info tab and Instructions: no warranty, install only from these links, read the code first, no data sent | | main | ✓ |
+| Unofficial line | Both | Above the Patreon ask: "DKS Scripts are unofficial and not associated with Daily Killer Sudoku, other than as a Patron, admirer and solver!" | | main | not needed |
+| Dark scrollbar | Both | Automatic in dark mode | | main | not needed |
+
+## Mobile info bar · 0.4.6
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Bar above the grid: puzzle number, difficulty, average time | Touchscreen | Automatic | | main | ✓ |
+| Date | Touchscreen | Automatic | Show the date (on) | main | ✓ |
+| Play stats: attempted, solved, solved without hints | Touchscreen | Automatic | Show play stats (on) | main | ✓ |
+
+## Signed-out warning border · 0.3.2
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Red-orange border while signed out | Both | Automatic on every page; checks again when you come back to the tab | | main | ✓ |
+| Green border while signed in (puzzles you open go into My Puzzles) | Both | Automatic on every page | Green border while signed in (on) | main | ✓ |
+
+## Combination-aware Fill · 0.3.3
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Fill uses the cage's unfaded combinations | Both | Fade combinations, select cells, Fill (button or F) | | main | ✓ |
+| Fill uses the Calculator | Both | Select cells, set the Calculator's size and total, Fill. Counts when its size matches the selection, it's showing, and its total was set (or a combination faded) for these cells | | main | ✓ |
+| Green Calculator outline when F will use it | Both | Automatic, once you leave the Sum and Size boxes (Enter or a tap elsewhere); on Laptop/Desktop, once the board has the keyboard | Outline the Calculator green when Fill will use it (on) | main | ✓ |
+
+## Hide play buttons · 0.2.5
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Hide Hint (both menu items; no hint can be given) | Both | Settings panel, Info tab | Hide Hint (on) | main | ✓ |
+| Hide P and ignore the P key | Both | Settings panel | Hide P (on) | main | ✓ |
+| Hide Underline and ignore U | Both | Settings panel | Hide Underline (on) | main | ✓ |
+| Hide Question mark and ignore Q | Both | Settings panel. On Touchscreen the shared _/? button hides when both are hidden | Hide Question mark (on) | main | ✓ |
+
+## Calculator keeps selection · 0.1.6
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Tapping the Calculator keeps your selected cells | Both | Tap its Sum or Size box | | main | ✓ |
+| Size fills in from the selection | Both | Tap the Sum box with cells selected; a size you typed is left alone | Fill in the size from the selected cells (on) | main | ✓ |
+
+## Shortcuts · 0.4.6
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Redo | Both | Laptop/Desktop: Shift+Backspace (Backspace is the site's Undo), or Redo in the Puzzle Menu. Touchscreen: Redo at the right of the Undo row in the Menu tab. Shown with the site's Undo icon, mirrored | Redo (on) | main | ✓ |
+| Select a row, column, box or cage | Both | Laptop/Desktop: R, I, B, G. Touchscreen: long-press a cell, Select tab: Row, Column, Box, Cage, Band, Stack | Select R/I/B/G ... long-press menu (on) | main | ✓ |
+| Long-press menu | Touchscreen | Long-press a cell: tabs Select, Clear, Notes and ✕; follows light/dark mode; closes on ✕, a tap outside or any key; two fingers on the grid select cells as the site does and never open it | same | main | ✓ |
+| Grow the selection | Touchscreen | Select tab: + above/below Row adds the next row, + either side of Column the next column, 8 + round Box the box on that side; greyed off the grid; hold to tint; menu stays open | same | main | ✓ |
+| Clear tab | Touchscreen | Clear in Row, Column, Box, Cage, Band, Stack, Selection or Grid (red); Clear what Values, Pencil marks, Colours (with Cell colours), Corner marks (with Corner marks) or All; one Undo step | same | main | ✓ |
+| Select on release | Touchscreen | A tap selects the cell when you lift your finger (light highlight while down); a long press keeps the selection and the popup opens over it; drags and two fingers as before | Touchscreen: a tap selects when you lift your finger ... (on) | main | ✓ |
+| Add to the selection | Both | Laptop/Desktop: Shift+R, I, B or G. Touchscreen: with cells selected, long-press another cell; the menu's Row, Column, Box and Cage add to the selection (amber dot shows overlap) | Add to the selection (off) | main | ✓ |
+| Show every cell with a digit | Both | Double-click or double-tap a placed digit: dashed magenta ring where placed, dotted where in notes; gone at the next tap or key | Double-tap a digit (on) | main | ✓ |
+| Fade combinations by key | Laptop/Desktop, or Touchscreen with a keyboard | Alt plus any digit 1 to 9 fades every combination with it; Shift+Alt plus the digit, every one without. Acts on the Calculator when you're using it, otherwise the Combinations panel. Each fade flashes a green "−9" / "!9" sign for a second (over the number pad if on screen, else over the grid). Undo reverses it | Fade keys (on) | main | ✓ |
+| Button keys | Laptop/Desktop, or Touchscreen with a keyboard | T pause or start the timer, K open the Calculator, Alt+A Start Again (the site still asks) | Button keys (on) | main | ✓ |
+| Intro & Shortcuts | Laptop/Desktop | The site's instructions and keyboard list fold under one heading above the puzzle, closed until clicked | Fold the instructions into "Intro & Shortcuts" (on) | main | ✓ |
+| Keys listed with the site's own | Laptop/Desktop | In the keyboard list, three columns, for the keys that are switched on | follows each key's setting | main | ✓ |
+| − and ! tabs: fade by the next digit | Touchscreen | Tabs on the bottom edge of the Combinations window and of the Calculator window (sharing its width, up to 64px each); each fades that window's combinations. Tap − (or !): the next number-pad digit fades every combination with it (without it) instead of going in; tap again to stop; hold to keep on (lock). A green sign shows over the number pad while on, and each fade flashes "−9" / "!9" | Touchscreen: − and ! tabs in Combinations and the Calculator ... (on) | main | ✓ |
+| Show/Hide tab | Touchscreen | Eye tab in Combinations: show or hide the combinations, like the Laptop/Desktop Hide button | Touchscreen: Show/Hide tab in Combinations (on) | main | ✓ |
+| Reset tab | Touchscreen | Arrows tab in Combinations or in the Calculator: every combination of that window back, one Undo step each, as the site's Reset | Touchscreen: Reset tab in Combinations and the Calculator (on) | main | ✓ |
+
+## Snapshots · 0.1.5
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Take a snapshot, roll back, Undo the rollback | Both | Touchscreen: snapshot button at the right of the More... row in the Menu tab. Laptop/Desktop: Snapshots... in the Puzzle Menu. Tampermonkey menu: Snapshots…, Take a snapshot | | main | ✓ |
+| Snapshot keys | Laptop/Desktop, or Touchscreen with a keyboard | Alt+N take, Alt+Backspace roll back to the newest | Keys (on) | main | ✓ |
+| Limits | Both | 10 per puzzle, 30 most recent puzzles, this browser only | | main | ✓ |
+
+## Peers and conflicts · 0.1.5
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Tint the cell's row, column, box and cage | Both | Tap a cell | Tint ... (on) | main | ✓ |
+| Red repeated digits | Both | Automatic | Red digits where a digit repeats (on) | main | ✓ |
+| Red tint on cages that add up wrong | Both | Automatic | Red tint on cages that add up wrong (on) | main | ✓ |
+| Red notes that a placed digit rules out | Both | Automatic | Red notes ... (on) | main | ✓ |
+
+## Innies and outies · 0.2.2
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Innie and outie sums in the Combinations panel | Both | Select whole rows, columns or boxes that don't overlap | | main | ✓ |
+| Outline innies (solid) and outies (dashed) | Both | Automatic with the sums | Outline the innie and outie cells (on) | main | ✓ |
+| Innies minus outies with an added cage | Both | Select whole units plus the cells of a cage that pokes out (e.g. row 9 + R8C2): shows "R9C6 − R8C2 = −1"; one cell left gives its value; cells of a cage not wholly selected are listed as left out | | main | ✓ |
+| One-innie, one-outie pairs | Both | Select whole units only: each pair is listed under the sums | | main | ✓ |
+| Overlap warning | Both | Overlapping units, e.g. row 9 + column 3: says why it can't count | | main | ✓ |
+
+## Cell notes · 0.4.11
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Write a note on any group of cells | Both | Select cells, then the green ✎ tab on the bottom edge of the Combinations window (Touchscreen: inside the Comb tab), or N. Touchscreen also: the Notes button in the Menu tab, or Note in the long-press popup | | main | ✓ |
+| Note box above the on-screen keyboard | Touchscreen | Automatic while you type a note | | main | ✓ |
+| Notes tab shows the cell's notes | Both | ✎, or ✎2 when the selected cell has two notes, on every layout. Tap to see them | | main | ✓ |
+| Notes in the long-press menu | Touchscreen | Long-press, Notes tab: the note holding every selected cell, ready to edit, or a new one; Save, All notes, Delete | | main | ✓ |
+| Notes opens the note you selected | Both | N, the Notes button, the long-press menu's Notes tab or the ✎ tab: if every selected cell is in one note, it opens that note; with no noted cell selected, it starts a new note; a mix of notes, or noted and plain cells, starts a new note. Cancel in a new note goes to the list | | main | ✓ |
+| Letter marks on the grid | Both | Automatic: coloured letter in the middle of the top edge of each cell (up to 3, then 2 and +; right of the cage sum in a sum cell), never reused in a puzzle | Show note letters on the grid (on) | main | ✓ |
+| Notes list | Both | Open a note to tint its cells | | main | ✓ |
+| Keep the Calculator with a note | Both | Save its size, total and fades in a note, and put them back later | | main | ✓ |
+| Saved notes | Both | From the list: every puzzle with notes; open, export, delete, archive solved ones, set the puzzle limit (200) | | main | ✓ |
+| Over the puzzle limit | Both | Asks first (with Export), or removes the oldest without asking | Remove the oldest without asking (off) | main | ✓ |
+| Start Again wipes the puzzle's notes | Both | Site's Start Again | | main | ✓ |
+
+## P-lock · 0.1.6
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Cycle Normal, Value lock, Pencil lock | Both | Alt+P (with a keyboard). Touchscreen: long-press the ↑ promote button (short tap still promotes). Laptop/Desktop: click the "P ↗ P" tab beside ✎ on the Combinations window | Touchscreen: long press on ↑ changes the mode (on) | main | ✓ |
+| Value lock | Both | Every digit is a value: marks cleared, same value again removes it, all selected cells get it | | main | ✓ |
+| Pencil lock | Both | Every digit is a pencil mark; an empty cell gets a mark; the last mark never turns into a value | | main | ✓ |
+| Mode shown | Both | Big P green in Value lock, small p in Pencil lock; ↑ gets a green border when the long press is on; each change flashes the button over the grid (a green rounded square, half its size, 50%, for a second, then fading over a second; taps go through) | | main | ✓ |
+| Starts at Normal | Both | Every page load | | main | ✓ |
+| Listed with the site's keys | Laptop/Desktop | "Alt+P - Toggle entry lock" in the site's keyboard list ("Other keyboard shortcuts:"), with or without Shortcuts | | main | ✓ |
+
+## Advanced calculator · 0.1.13
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Possible digits for any group of cells | Both | Select any cells (even across cages), then the green ∑+ tab on the bottom edge of the Calculator window (Touchscreen: inside the Calc tab, first in its row), or Shift+K. Digits may repeat between cells that share no row, column, box or cage | | main | ✓ |
+| Total | Both | Fills in for whole cages; otherwise type it | | main | ✓ |
+| Reads notes and the board | Both | Each cell's digits come from its notes (none: 1 to 9), less digits placed in its row, column, box or cage; partly covered cages count with their other cells' notes and sum. "Ruled out by the board" lists each, with the reason | | main | ✓ |
+| Cage digits | Both | A cage whose cells are all noted with exactly one combination (a 17 noted 8 9) keeps those digits out of the rest of its house | Rule out a cage's digits ... (on) | main | ✓ |
+| Pairs, triples and quads in your notes | Both | Keep their digits out of the rest of their row, column or box | Rule out pairs, triples and quads ... (off) | main | ✓ |
+| Combinations | Both | Each with how many ways it fits; tap to fade | | main | ✓ |
+| Fill notes | Both | Writes the digits into the cells as one Undo step; Esc or Close closes | | main | ✓ |
+| Touchscreen panel | Touchscreen | Narrow screens: fills the space below the grid, full width, covering the advert only while open (wide screens: over the controls); moves above the keyboard while typing the total | | main | ✓ |
+| Time limit | Both | Stops after about 8 seconds with too many empty cells and suggests adding notes | | main | ✓ |
+
+## Cell colours · 0.5.1
+
+Colours go in through Entry modes (below).
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Colours under the grid | Both | Drawn under digits, marks, cage sums and cage lines; light and dark palettes: 1 red, 2 orange, 3 yellow, 4 green, 5 teal, 6 blue, 7 purple, 8 tan, 9 grey | | main | ✓ |
+| Several colours in a cell | Both | A colour is added to the selected cells, or taken off when they all have it (as with notes); CLEAR takes all off. Slices from the centre in colour order, clockwise (2: slash from top-left, 4: X) | | main | ✓ |
+| Undo | Both | Each change is one Undo step | | main | ✓ |
+| Clear takes colours off | Both | The site's Clear (CLEAR on the Touchscreen number pad, C on Laptop/Desktop in number mode) also clears the selected cells' colours, same Undo step | | main | ✓ |
+| Selected coloured cells | Both | Colour at 75% under the pink highlight, outline round the selection | | main | ✓ |
+| Saved per puzzle | Both | In this browser | | main | ✓ |
+
+## Corner marks · 0.1.7
+
+Corner marks go in through Entry modes (below).
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Corner marks | Both | Small digits in the corners of a cell (Snyder notation); the site's pencil marks stay in the middle. A mark is added to the selected cells, or taken off when they all have it | | main | ✓ |
+| Set order | Both | Smallest digit first: top right, bottom right, bottom left, top left (right of the cage sum), middle bottom, middle right, middle left; up to 7 (middle top is kept for Cell notes' letters) | | main | ✓ |
+| Hidden under a digit | Both | A placed digit hides the cell's marks; they come back when it goes | | main | ✓ |
+| Clear takes them off | Both | The site's Clear (CLEAR, or C) clears the selected cells' corner marks too; long-press Clear tab "Corner marks" (with Shortcuts) | | main | ✓ |
+| Undo and saving | Both | Each change is one Undo step; kept per puzzle in this browser | | main | ✓ |
+
+## Entry modes · 0.1.3
+
+Offers each mode only when its script (Cell colours, Corner marks) is installed and on. On its own it does nothing.
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Hold flag | Touchscreen | Select cells, hold a number key: tap its colour or corner mark to put it in, or the colour wheel or corner pad icon to switch pads. The keys enter digits when you lift your finger; small colour dots show each key's colour | Touchscreen: hold a number key for a flag ... (on) | main | ✓ |
+| Colour and corner pads | Touchscreen | A tap puts that colour or corner mark in; CLEAR takes them off (corner pad: white digits). Hold a key for its digit, the other pad, or the number pad icon | same | main | ✓ |
+| Hold FILL | Touchscreen | A long press on FILL (shown instead of CLEAR on a cell with no digit or marks) takes colours and corner marks off, one Undo step (on a pad, just its marks); a quick tap still fills | same | main | ✓ |
+| Mode keys | Laptop/Desktop | A numbers, S corner marks, D colours (by key position); Escape back to numbers. In a mode a digit adds or takes off its mark, C clears them, Backspace still Undo | Laptop/Desktop: A numbers, S corner marks, D colours ... (on) | main | ✓ |
+| Mode tab | Laptop/Desktop | Tab beside ✎ and P-lock in Combinations: 123, corner icon or colour wheel; a click moves to the next mode | same | main | ✓ |
+| Colour bar | Laptop/Desktop | Colour mode only: a bar under the grid with each number's colour; click to colour the selected cells | same | main | ✓ |
+| Mode sign | Both | Colour ring, 1 2 3 4 or 123 over the grid for a second, then fades, at each switch | | main | ✓ |
+| Listed with the site's keys | Laptop/Desktop | "A - Number mode", "S - Corner mark mode", "D - Colour mode" in the keyboard list | same | main | ✓ |
+
+## Magnify · 0.1.2
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Mag close-up | Both | One box and the ring of cells round it (5 by 5) fill the grid's space, about 1.8x; digits, marks, colours, corner marks, notes and the long-press menu all work in it; the grid keeps its place | | main | ✓ |
+| Way in | Both | Touchscreen: long-press a cell, then Mag (last tab before ✕; with Shortcuts). Laptop/Desktop: M at the cursor's box | Laptop/Desktop: M for Mag ... (on) | main | ✓ |
+| Edge and corner tabs | Both | R / C one row or column, B a box; corners: B a box diagonally, RC one row and one column; greyed at the grid's edge | | main | ✓ |
+| Map | Both | Top right: the whole grid small, cells in view lit; tap (✕ badge) to go back to the whole grid | | main | ✓ |
+| Moving by keys and wheel | Laptop/Desktop | Arrows move the cursor and the view follows; Ctrl+arrows a box; Home, Page Up, End, Page Down a box diagonally (Ctrl: one row and column); wheel a row, Shift+wheel a column | same | main | ✓ |
+| Escape order | Both | Long-press menu, then Mag, then the entry mode (with Entry modes) | | main | ✓ |
+| Small screen sideways | Touchscreen | The site shows its "turn upright" screen, so no Mag there | | main | ✓ |
+
+## Ideas on the roadmap
+
+Not built yet, so not in the docs: more grid flashes like P-lock's, for Snapshots, Redo or Undo with nothing left, fade keys, hidden button keys, timer and Start Again keys, Fill, Cell notes and on/off toggles. KillerFun is considering them; see [roadmap.md](roadmap.md).
+
+## Not for players
+
+- **Apple check**: a one-off diagnostic for testing on iPhone, iPad or Mac. Not in the panel and not on a gist.
+
+## Documentation queue
+
+Features waiting to go into the docs. Each thread reports new features here; they move into the tables above and the Settings Instructions when they reach main.
+
+| Feature | From | Waiting on |
+| --- | --- | --- |
+| (empty: everything on main is in the docs) | | |

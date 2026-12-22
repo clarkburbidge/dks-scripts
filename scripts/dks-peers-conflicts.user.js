@@ -1,0 +1,339 @@
+// ==UserScript==
+// @name         DKS Scripts: Peers and conflicts
+// @namespace    https://github.com/clarkburbidge/dks-scripts
+// @version      0.1.5
+// @description  On Daily Killer Sudoku: tint the selected cell's row, column, box and cage, and show rule breaks in your own entries in red (repeated digits, cages that add up wrong, notes that clash with a placed digit).
+// @author       KillerFun
+// @copyright    2026, Clark Burbidge (KillerFun)
+// @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
+// @match        https://www.dailykillersudoku.com/*
+// @match        https://dailykillersudoku.com/*
+// @updateURL    https://gist.github.com/clarkburbidge/97de7f9d9f777b61213378f17cf985d2/raw/dks-peers-conflicts.user.js
+// @downloadURL  https://gist.github.com/clarkburbidge/97de7f9d9f777b61213378f17cf985d2/raw/dks-peers-conflicts.user.js
+// @run-at       document-idle
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
+// ==/UserScript==
+
+// ============================================================================================
+// WHAT THIS SCRIPT DOES
+// Tints the selected cell's row, column, box and cage, and shows clashes between your own entries in
+// red: a digit placed twice in a unit, a cage that can no longer add up, and notes that a placed digit
+// rules out. It never compares anything with the solution, so it can't act as a hint. Each part is a setting.
+//
+// WHAT IT TOUCHES (a summary for anyone checking the code before installing)
+// - Network: none. It never sends or fetches anything.
+// - Storage: one Tampermonkey value, 'dksm.peers', holding its on/off settings.
+// - The page: one style, and classes on the grid's cells for the tints and red digits. Red note digits
+//   are drawn by wrapping them in a small span after the site draws the cell; nothing is read as HTML.
+//   It also uses the hidden #dksm-bus element that the DKS Scripts settings panel shares.
+// - The site's code: it adds a step after two site routines (updating the controls, drawing a cell), so
+//   the tints and red digits follow every tap, key, Undo or Fill. The site's routines still run first,
+//   unchanged, and an error in this script can't stop them.
+// - It reads your entries on the grid but never changes them.
+//
+// HOW IT WORKS, in more detail
+// ============================================================================================
+
+// Peers: the cell under the cursor (the last one tapped) tints every cell sharing its row, column or box
+// pale green, and its cage a little stronger. Selected cells keep the site's own highlight.
+// Conflicts compare your entries with each other and the givens, never with the solution:
+//   - a digit placed twice in a row, column, box or cage: both digits turn red;
+//   - a cage whose placed digits already go over its sum, or are all filled and don't add up to it: the
+//     cage gets a pale red tint (its sum is drawn on the site's canvas, so it can't be recoloured);
+//   - a note that a placed digit in the same row, column, box or cage rules out: that note digit is red.
+// Everything updates whenever the site updates its controls: after every tap, key, Undo or Fill.
+
+(function () {
+  'use strict';
+
+  // The site's own JS objects (DKS) live on the page window; Tampermonkey may sandbox `window`.
+  const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+  // Puzzle pages only. Elsewhere the script just answers the settings panel, so a new install shows there too.
+  const ON_PUZZLE = /^\/(?:[mkd]\/)?puzzle\//.test(location.pathname);
+
+  // The one storage key this script uses, and its settings when nothing is saved yet: enabled = on/off,
+  // then one switch per part. A marker so site routines are never wrapped twice, the style's id, and the
+  // classes this script puts on cells.
+  const SETTINGS_KEY = 'dksm.peers';
+  const DEFAULTS = { enabled: true, peers: true, repeats: true, cageSums: true, noteClash: true };
+  const PATCH_FLAG = '__dksmPeers';
+  const STYLE_ID = 'dksm-peers-style';
+  const CLASSES = ['dksm-peer', 'dksm-peer-cage', 'dksm-repeat', 'dksm-cage-bad'];
+
+  // ---- settings: saved in Tampermonkey's storage for this script only ----
+  function loadSettings() {
+    try {
+      const saved = typeof GM_getValue === 'function' ? GM_getValue(SETTINGS_KEY, {}) : {};
+      return Object.assign({}, DEFAULTS, saved || {});
+    } catch (e) {
+      return Object.assign({}, DEFAULTS);
+    }
+  }
+  // Save the settings. A failure is ignored: the script keeps working with what it has.
+  function saveSettings(s) {
+    try { if (typeof GM_setValue === 'function') GM_setValue(SETTINGS_KEY, s); } catch (e) { /* ignore */ }
+  }
+  let settings = loadSettings();
+  // True when the script is on and this part of it is switched on.
+  const on = (key) => settings.enabled !== false && !!settings[key];
+
+  // Firefox: a function handed to the page must be exported to it, or the page can't call it.
+  const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
+
+  // ---- geometry ----
+  function boxOf(cell, n) {
+    const rows = Math.floor(Math.sqrt(n));
+    const cols = n / rows;
+    return Math.floor(cell.row / rows) * 100 + Math.floor(cell.column / cols);
+  }
+  // True when two different cells share a row, column or box.
+  const sees = (a, b, n) => a !== b && (a.row === b.row || a.column === b.column || boxOf(a, n) === boxOf(b, n)
+    || (a.cage && a.cage === b.cage));
+
+  // ---- note decoration: which note digits are red, per cell ----
+  const noteClash = new Map(); // cell -> Set of note digits ruled out by a placed peer
+  let decorating = false;
+
+  // Wrap each ruled-out digit of the cell's notes in a red span (after the site has drawn the cell).
+  function decorateNotes(cell) {
+    const set = noteClash.get(cell);
+    const el = cell.element && cell.element[0];
+    if (!set || !set.size || !el) return;
+    const span = el.querySelector('.pencil-marks');
+    if (!span) return;
+    const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const text = node.nodeValue;
+      if (![...text].some((ch) => set.has(Number(ch)))) continue;
+      const frag = document.createDocumentFragment();
+      for (const ch of text) {
+        if (set.has(Number(ch))) {
+          const red = document.createElement('span');
+          red.className = 'dksm-note-clash';
+          red.textContent = ch;
+          frag.appendChild(red);
+        } else {
+          frag.appendChild(document.createTextNode(ch));
+        }
+      }
+      node.parentNode.replaceChild(frag, node);
+    }
+  }
+
+  // ---- the work: recompute peers and conflicts for the whole grid ----
+  let lastNoteKeys = new Map(); // cell -> the clash set last drawn, so a cell is redrawn only when it changes
+
+  // Work out again, for the whole grid, which cells are tinted and which digits are red, and update only
+  // the cells that changed. Read only, apart from the cells' classes.
+  function refresh() {
+    const dks = W.DKS;
+    const board = dks && dks.puzzle && dks.puzzle.board;
+    if (!board || !board._cells) return;
+    const n = board.size;
+    const cells = [].concat(...board._cells);
+    const add = new Map(); // cell -> Set of classes
+    const mark = (cell, cls) => { if (!add.has(cell)) add.set(cell, new Set()); add.get(cell).add(cls); };
+
+    // Peers of the cursor.
+    if (on('peers')) {
+      const cur = board._currentCursor;
+      const selected = new Set(board.highlightedCells || []);
+      if (cur && selected.size) {
+        for (const c of cells) {
+          if (selected.has(c) || c === cur) continue;
+          if (c.cage && c.cage === cur.cage) mark(c, 'dksm-peer-cage');
+          else if (c.row === cur.row || c.column === cur.column || boxOf(c, n) === boxOf(cur, n)) mark(c, 'dksm-peer');
+        }
+      }
+    }
+
+    // Repeated digits (placed digits and givens).
+    if (on('repeats')) {
+      const placed = cells.filter((c) => c.value);
+      for (let i = 0; i < placed.length; i++) {
+        for (let j = i + 1; j < placed.length; j++) {
+          const a = placed[i];
+          const b = placed[j];
+          if (a.value === b.value && sees(a, b, n)) { mark(a, 'dksm-repeat'); mark(b, 'dksm-repeat'); }
+        }
+      }
+    }
+
+    // Cages that add up wrong.
+    if (on('cageSums')) {
+      for (const cage of board._cages || []) {
+        if (!cage || !cage.sum || !cage.cells) continue;
+        const total = cage.cells.reduce((t, c) => t + (c.value || 0), 0);
+        const full = cage.cells.every((c) => c.value);
+        if (total > cage.sum || (full && total !== cage.sum)) for (const c of cage.cells) mark(c, 'dksm-cage-bad');
+      }
+    }
+
+    // Notes ruled out by a placed digit the cell sees.
+    const nextClash = new Map();
+    if (on('noteClash')) {
+      const placed = cells.filter((c) => c.value);
+      for (const c of cells) {
+        if (c.value || !c.pencilMarks || !c.pencilMarks.length) continue;
+        const set = new Set();
+        for (const p of placed) if (c.pencilMarks.indexOf(p.value) !== -1 && sees(c, p, n)) set.add(p.value);
+        if (set.size) nextClash.set(c, set);
+      }
+    }
+
+    // Apply classes.
+    for (const c of cells) {
+      const el = c.element && c.element[0];
+      if (!el) continue;
+      const want = add.get(c);
+      for (const cls of CLASSES) el.classList.toggle(cls, !!(want && want.has(cls)));
+    }
+    // Redraw cells whose red notes changed (the site's render, then the decoration).
+    const key = (s) => (s ? [...s].sort().join('') : '');
+    const changed = cells.filter((c) => key(nextClash.get(c)) !== key(lastNoteKeys.get(c)));
+    noteClash.clear();
+    for (const [c, s] of nextClash) noteClash.set(c, s);
+    lastNoteKeys = nextClash;
+    decorating = true;
+    try {
+      for (const c of changed) c.render();
+    } finally {
+      decorating = false;
+    }
+  }
+
+  // Take every tint and red digit away (used when the script or a part is switched off).
+  function clearAll() {
+    for (const el of document.querySelectorAll(CLASSES.map((c) => '.' + c).join(','))) el.classList.remove(...CLASSES);
+    refresh(); // with the parts switched off, this also redraws notes without red
+  }
+
+  // ---- hooking in ----
+  function install() {
+    const dks = W.DKS;
+    if (!dks || !dks.Puzzle || !dks.Cell || !dks.puzzle || !dks.puzzle.board) return false;
+    const pp = dks.Puzzle.prototype;
+    if (!pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG]) {
+      const update = pp.updateControlsBasedOnHighlightedCells;
+      pp.updateControlsBasedOnHighlightedCells = forPage(function () {
+        const result = update.apply(this, arguments);
+        try { refresh(); } catch (e) { /* never break the site */ }
+        return result;
+      });
+      pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG] = true;
+    }
+    const cp = dks.Cell.prototype;
+    if (!cp.render[PATCH_FLAG]) {
+      const render = cp.render;
+      cp.render = forPage(function () {
+        const result = render.apply(this, arguments);
+        try { decorateNotes(this); } catch (e) { /* ignore */ }
+        return result;
+      });
+      cp.render[PATCH_FLAG] = true;
+    }
+    refresh();
+    return true;
+  }
+
+  // ---- style ----
+  function installStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    // Tints are inset shadows: they sit over the site's own cell background and under the digits.
+    style.textContent = `
+      .dksm-peer { box-shadow: inset 0 0 0 200px rgba(34,120,50,.13); }
+      .dksm-peer-cage { box-shadow: inset 0 0 0 200px rgba(34,120,50,.25); }
+      html.dark-mode .dksm-peer { box-shadow: inset 0 0 0 200px rgba(110,200,130,.13); }
+      html.dark-mode .dksm-peer-cage { box-shadow: inset 0 0 0 200px rgba(110,200,130,.25); }
+      .dksm-cage-bad { box-shadow: inset 0 0 0 200px rgba(211,47,47,.16); }
+      html.dark-mode .dksm-cage-bad { box-shadow: inset 0 0 0 200px rgba(255,90,90,.20); }
+      .dksm-repeat .cell-contents { color: #d32f2f !important; }
+      html.dark-mode .dksm-repeat .cell-contents { color: #ff6b6b !important; }
+      .dksm-note-clash { color: #d32f2f; font-weight: 700; }
+      html.dark-mode .dksm-note-clash { color: #ff6b6b; }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  // ---- Tampermonkey menu: one on/off item, on puzzle pages ----
+  if (ON_PUZZLE && typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Peers and conflicts: on / off', () => {
+      settings = Object.assign({}, settings, { enabled: !settings.enabled });
+      saveSettings(settings);
+      clearAll();
+    });
+  }
+
+  // ---- DKS Scripts settings panel (scripts/dks-settings.user.js) ----
+  // Scripts can't read each other's Tampermonkey storage, so they talk through the page, two ways at once:
+  // attributes on a shared hidden element (#dksm-bus), which every script sees whatever sandbox it runs in,
+  // and page events carrying JSON strings. This script announces itself and its settings; the settings
+  // script sends back changes, which are saved here and applied at once.
+  const HUB_ID = 'peers-conflicts';
+  const HUB_SCHEMA = [
+    { key: 'enabled', label: 'On' },
+    { key: 'peers', label: 'Tint the selected cell’s row, column, box and cage' },
+    { key: 'repeats', label: 'Red digits where a digit repeats' },
+    { key: 'cageSums', label: 'Red tint on cages that add up wrong' },
+    { key: 'noteClash', label: 'Red notes that a placed digit rules out' },
+  ];
+  // The shared hidden element, made if no other script has made it yet.
+  function hubBus() {
+    let bus = document.getElementById('dksm-bus');
+    if (!bus) {
+      bus = document.createElement('div');
+      bus.id = 'dksm-bus';
+      bus.hidden = true;
+      (document.body || document.documentElement).appendChild(bus);
+    }
+    return bus;
+  }
+  // Tell the settings panel this script's name, version, settings and their values.
+  function hubAnnounce() {
+    const version = typeof GM_info !== 'undefined' && GM_info.script ? GM_info.script.version : '';
+    const json = JSON.stringify({ id: HUB_ID, name: 'Peers and conflicts', version, settings: HUB_SCHEMA, values: settings });
+    try { hubBus().setAttribute('data-a-' + HUB_ID, json); } catch (err) { /* ignore */ }
+    document.dispatchEvent(new CustomEvent('dksm:announce', { detail: json }));
+  }
+  // A change from the settings panel: take only this script's own values, save them and apply them.
+  function hubApply(text) {
+    let msg = null;
+    try { msg = JSON.parse(text); } catch (err) { return; }
+    if (!msg || msg.id !== HUB_ID || !msg.values || typeof msg.values !== 'object') return;
+    const next = Object.assign({}, settings);
+    for (const { key } of HUB_SCHEMA) if (typeof msg.values[key] === 'boolean') next[key] = msg.values[key];
+    settings = next;
+    saveSettings(settings);
+    if (ON_PUZZLE) clearAll();
+    hubAnnounce();
+  }
+  // Listen both ways: page events, and changes to the shared element's attributes.
+  document.addEventListener('dksm:hello', hubAnnounce);
+  document.addEventListener('dksm:set', (e) => hubApply(e.detail));
+  try {
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.attributeName === 'data-hello') hubAnnounce();
+        else if (r.attributeName === 'data-s-' + HUB_ID) hubApply(hubBus().getAttribute(r.attributeName));
+      }
+    }).observe(hubBus(), { attributes: true });
+  } catch (err) { /* ignore */ }
+  hubAnnounce();
+  if (!ON_PUZZLE) return; // the rest is the puzzle feature itself
+
+  // ---- start ----
+  // Wait (up to ~10s) for the site's puzzle; if it never appears, do nothing.
+  installStyle();
+  let tries = 0;
+  const wait = setInterval(() => {
+    tries += 1;
+    if (install() || tries > 40) clearInterval(wait);
+  }, 250);
+})();

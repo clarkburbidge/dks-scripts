@@ -1,0 +1,262 @@
+# DKS Scripts: hands-on tests
+
+Tests to do by hand on a real device, for every feature marked ✓ in [features.md](features.md). Each test has a box for each layout it applies to: **Laptop/Desktop** (the site's Laptop/Desktop layout) and **Touchscreen**, tested twice: on a phone and on a tablet, because a tablet gives the Touchscreen layout a much wider screen. A dash means the feature isn't in that layout.
+
+This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
+
+**Versions covered:** Settings 0.5.30 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.4.6 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.11 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.7 · Entry modes 0.1.3 · Magnify 0.1.2
+
+## Before you start
+
+- Install every script, and make sure each is the version above (DKS Scripts panel: the version shows on each row).
+- Use a puzzle you don't mind changing, such as an old one or one you've already solved. Start Again it first.
+- Switch layouts from the site's left menu, "I'm using:": **Laptop/Desktop** or **Touchscreen**.
+- Tick a box with an x (`[x]`) when the test passes. When one fails, note the browser, the layout and what you saw, and send it to the feedback thread.
+- Every script's switch is on, with its settings at their defaults, unless a test says otherwise.
+- On the tablet, check each Touchscreen test held upright and sideways: the wider screen changes where windows, tabs and panels sit. Look out for anything stretched, cut off, or covering the ad.
+
+## Settings (the DKS Scripts panel)
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| S1 | Open the panel | Open DKS Scripts from the site's left menu (after Preferences) on the home page, then on a puzzle from the puzzle menu (Touchscreen: More..., then DKS Scripts) | The panel opens both ways | [ ] | [ ] | [ ] |
+| S2 | Switch a script off and on | Turn Peers and conflicts off, close the panel, tap a cell; then turn it back on | No tints while off; tints again once on | [ ] | [ ] | [ ] |
+| S3 | Info and Instructions | Tap a script's name, then Instructions | Info shows its settings; Instructions explains it | [ ] | [ ] | [ ] |
+| S4 | Install link | Uninstall one script in Tampermonkey, reload, open the panel, tap its Install link, install, choose OK on "Reload to show install status?" | Tampermonkey's install page; after the reload the panel opens again and shows it installed | [ ] | [ ] | [ ] |
+| S5 | Update link | When a script shows "Update to x.y.z", tap it | Tampermonkey offers exactly that version | [ ] | [ ] | [ ] |
+| S6 | Set-up help | Open the Settings row, Info tab | Tampermonkey, "Allow User Scripts" and Firefox on Android help | [ ] | [ ] | [ ] |
+| S7 | Export and Import | Change one setting, Export, change it back, Import the file | The setting comes back as exported | [ ] | [ ] | [ ] |
+| S8 | Show/Hide buttons | Tap "Hide not installed" and "Hide updates", close, reopen | The choice is remembered | [ ] | [ ] | [ ] |
+| S9 | Red marks | When a new script or update appears, look at the buttons; tap Acknowledge | Red name, red Update link and red dot; Acknowledge clears them | [ ] | [ ] | [ ] |
+| S10 | Remove from list | Uninstall a script, open the panel on the home page, open its Info tab | "Not running on this page. Uninstalled it?"; Remove from list takes it off | [ ] | [ ] | [ ] |
+| S11 | Top and bottom stay in place | Open the panel and scroll the list | The title, notes and buttons stay at the top, Export, Import and Done at the bottom; only the list moves | [ ] | [ ] | [ ] |
+| S14 | Panel width (new in 0.5.17) | Open the panel; on the tablet, upright then sideways | Phone: as before. Tablet: a wider panel (about 614px upright, 720px sideways), nothing cut off. Laptop/Desktop: up to 900px | [ ] | [ ] | [ ] |
+| S12 | Dark mode | Turn on dark mode in Preferences, open the panel | Dark panel and dark scrollbar | [ ] | [ ] | [ ] |
+| S13 | Use at your own risk (new in 0.5.9) | Open the Settings row, Info tab, then Instructions | The "Use at your own risk" note on both | [ ] | [ ] | [ ] |
+| S15 | Timer pauses (new in 0.5.24) | On a puzzle with the timer running, open the panel; wait a few seconds; close it | The timer stops while the panel is open, and runs again from where it was when you close it | [ ] | [ ] | [ ] |
+
+## Mobile info bar
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 | The bar | Open a puzzle | A slim bar above the grid: puzzle number, difficulty, average time | – | [ ] | [ ] |
+| M2 | Date | Turn "Show the date" off, then on | The date goes and comes back | – | [ ] | [ ] |
+| M3 | Play stats | Turn "Show play stats" off, then on | Attempted, solved and solved without hints go and come back | – | [ ] | [ ] |
+
+## Signed-out warning border
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| B1 | Signed out | Sign out, open any page | A red-orange border around the screen | [ ] | [ ] | [ ] |
+| B2 | Back to the tab | Sign out in another tab, come back to the first | The border turns red-orange without a reload | [ ] | [ ] | [ ] |
+| B3 | Signed in | Sign in, open any page; then turn "Green border while signed in" off | A green border; no border once the setting is off | [ ] | [ ] | [ ] |
+
+## Combination-aware Fill
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| F1 | Fill from the cage | Fade some combinations of a cage, select its cells, Fill (button, or F) | Only the digits of the unfaded combinations go in as notes | [ ] | [ ] | [ ] |
+| F2 | Fill from the Calculator | Select cells, set the Calculator's size and total, Fill | Only the Calculator's possible digits go in | [ ] | [ ] | [ ] |
+| F3 | Calculator ignored | Set a Calculator total for other cells, then select a cage and Fill | The cage's combinations are used, not the old total | [ ] | [ ] | [ ] |
+| F4 | Green outline | Set the Calculator's size and total, press Enter or tap elsewhere (Laptop/Desktop: click the board too) | The Calculator gets a green outline | [ ] | [ ] | [ ] |
+
+## Hide play buttons
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| H1 | Hint | Look at the menus | No Hint item anywhere | [ ] | [ ] | [ ] |
+| H2 | P | Look at the number pad; press P | No P button; the key does nothing | [ ] | [ ] | [ ] |
+| H3 | Underline | Look for Underline; press U | Hidden; U does nothing | [ ] | [ ] | [ ] |
+| H4 | Question mark | Look for ?; press Q | Hidden; Q does nothing. Touchscreen: the shared _/? button is gone when both are hidden | [ ] | [ ] | [ ] |
+| H5 | Pad keeps its shape | Turn each Hide setting off and on | The number pad doesn't move | [ ] | [ ] | [ ] |
+
+## Calculator keeps selection
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| K1 | Selection kept | Select three cells, tap the Calculator's Sum box | The cells stay selected | [ ] | [ ] | [ ] |
+| K2 | Size fills in | Select three cells, tap the Sum box | Size shows 3; a size you typed yourself is left alone | [ ] | [ ] | [ ] |
+
+## Shortcuts
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 | Redo | Enter a digit, Undo (Backspace), then Shift+Backspace or Redo (Laptop/Desktop: Puzzle Menu; Touchscreen: right of the Undo row in the Menu tab) | The digit comes back; Redo shows the Undo icon mirrored | [ ] | [ ] | [ ] |
+| C2 | Select a unit | Laptop/Desktop: R, I, B, G on a cell. Touchscreen: long-press a cell, Select tab, then Row, Column, Box, Cage, Band, Stack | The row, column, box, cage, band (three rows of boxes) or stack (three columns of boxes) is selected | [ ] | [ ] | [ ] |
+| C20 | Select on release (new in 0.3.0) | Select three cells. Put a finger on another cell and hold; then lift. Then tap a cell; then drag across three cells | While held: a light highlight, the three cells stay selected and the popup opens over them. A tap selects on lift. A drag selects from the first cell as before | – | [ ] | [ ] |
+| C21 | Select on release off (new in 0.3.0) | Turn off "Touchscreen: a tap selects when you lift your finger ..."; long-press a cell | The site selects the pressed cell as your finger lands | – | [ ] | [ ] |
+| C3 | Add to the selection | Turn the setting on. Laptop/Desktop: Shift+R/I/B/G. Touchscreen: with cells selected, long-press another cell, Select tab, Row (then Column, Box, Cage) | The unit is added to the selection; an amber dot shows an overlap | [ ] | [ ] | [ ] |
+| C22 | Long-press menu (new in 0.4.2) | Select cells, long-press another cell; switch tabs; then close with ✕, a tap outside, and a key, in turn; repeat in dark mode | Tabs Select, Clear, Notes and ✕; the selection stays; closes each way; dark in dark mode. Tablet: the menu sits well on the wider screen, upright and sideways | – | [ ] | [ ] |
+| C23 | Grow the selection (new in 0.4.2) | Long-press a cell in row 1, Select tab: + below Row twice; + right of Column; a + round Box; hold a + before letting go; try a + at the grid's edge | Rows 2 and 3 added one at a time, then a column, then a box; holding tints what it adds; the edge + is greyed; the menu stays open | – | [ ] | [ ] |
+| C24 | Clear tab (new in 0.4.2) | Fill a box with values, marks and colours; long-press in it, Clear tab: Box, then Values; then Pencil marks; Colours; then Grid, All; then Undo | Each clears only what it names; Grid is red; Colours shows only with Cell colours installed; each Clear is one Undo step | – | [ ] | [ ] |
+| C25 | Clear corner marks (new in 0.4.4) | Give a box some corner marks; long-press in it, Clear tab: Box, then Corner marks; then All; then Undo | Corner marks offered (with Corner marks installed); each clears the box's corner marks; All clears them with everything else; one Undo brings them back | – | [ ] | [ ] |
+| C26 | Two fingers never open the menu (new in 0.4.5) | Put two fingers on the grid, the second a moment after the first, and hold them still for a second; then use two fingers to select as you usually do | No long-press menu opens; two fingers select cells just as the site does without the scripts | – | [ ] | [ ] |
+| C4 | Show every cell with a digit | Double-click or double-tap a placed digit; then tap anywhere | Magenta dashed rings where it's placed, dotted where it's in notes; gone at the next tap | [ ] | [ ] | [ ] |
+| C5 | Fade keys | Select a cage; Alt plus a digit, then Shift+Alt plus a digit; then Undo | Combinations with (then without) that digit fade; Undo brings them back | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C6 | Fade keys on the Calculator | Use the Calculator, then Alt plus a digit | Its combinations fade, not the cage's | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C7 | Button keys | T, then T; K; Alt+A, then cancel | Timer pauses and starts; Calculator opens; the site asks before Start Again | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C8 | Intro & Shortcuts | Open a puzzle; click the "Intro & Shortcuts" heading | Closed at first; opens and closes on a click | [ ] | – | – |
+| C9 | Keys in the site's list | Open Intro & Shortcuts | Our switched-on keys listed with the site's, in three columns | [ ] | – | – |
+| C10 | − and ! tabs (new in 0.2.7) | Select a cage; tap −, then a digit on the number pad; tap !, then a digit; tap the tab again | The digit isn't entered; combinations with it (−) or without it (!) fade; a green sign shows over the pad while on; tapping again turns it off | – | [ ] | [ ] |
+| C11 | Hold − or ! (new in 0.2.7) | Hold − until a lock shows; tap two digits; tap − again | Both digits fade; the lock shows on the tab and the sign; tap turns it off | – | [ ] | [ ] |
+| C12 | Show/Hide tab (new in 0.2.7) | Tap the eye tab twice | Combinations hide, then show | – | [ ] | [ ] |
+| C13 | Reset tab (new in 0.2.7) | Fade two combinations, tap the arrows tab, then Undo twice | All come back; each Undo fades one again | – | [ ] | [ ] |
+| C14 | Tab settings (new in 0.2.7) | Turn off each of the three tab settings in turn | Only that tab goes, in Combinations and in the Calculator; the rest share the window's width | – | [ ] | [ ] |
+| C15 | Fade sign (new in 0.2.8) | Select a cage; Alt+9, then Shift+Alt+9; tap the grid while the sign shows | A green "−9", then "!9", for a second, then fading. Touchscreen with a keyboard: over the number pad; Laptop/Desktop: over the grid. The tap reaches the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C16 | Fade sign from a tab (new in 0.2.8) | Tap − in Combinations, then 9 on the number pad | "−9" flashes over the number pad | – | [ ] | [ ] |
+| C17 | Calculator − and ! (new in 0.2.9) | Open the Calculator (Calc tab), set a size and total; tap − then a digit, ! then a digit; hold − to lock | The Calculator's combinations fade, not the cage's; the sign and lock as in Combinations | – | [ ] | [ ] |
+| C18 | Calculator Reset (new in 0.2.9) | Fade two Calculator combinations, tap the Calculator's Reset tab | The Calculator's combinations come back; the Combinations window is unchanged | – | [ ] | [ ] |
+| C19 | Calculator tab row (new in 0.2.9) | Open the Calc tab | Tabs in order: ∑+, −, !, Reset | – | [ ] | [ ] |
+
+## Snapshots
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| N1 | Take and roll back | Enter some digits and notes, take a snapshot (Laptop/Desktop: Puzzle Menu, Snapshots...; Touchscreen: right of the More... row), change the grid, roll back | The grid is back as it was; the timer isn't changed | [ ] | [ ] | [ ] |
+| N2 | Undo a rollback | Right after N1, Undo | The changes after the snapshot come back | [ ] | [ ] | [ ] |
+| N3 | Keys | Alt+N, change something, Alt+Backspace | Snapshot taken; rolled back to it | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| N4 | Limit | Take 11 snapshots | Only 10 are kept | [ ] | [ ] | [ ] |
+
+## Peers and conflicts
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| P1 | Tints | Tap a cell | Its row, column, box and cage are tinted | [ ] | [ ] | [ ] |
+| P2 | Repeated digit | Put the same digit twice in a row | Both in red | [ ] | [ ] | [ ] |
+| P3 | Cage adds up wrong | Fill a cage with digits that don't add up to its total | The cage tints red | [ ] | [ ] | [ ] |
+| P4 | Ruled-out notes | Note 5 in a cell, place 5 in its row | The note 5 turns red | [ ] | [ ] | [ ] |
+
+## Innies and outies
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| I1 | Sums | Select rows 1 to 3 | The Combinations panel shows the innie and outie sums | [ ] | [ ] | [ ] |
+| I2 | Outlines | As I1 | Innies outlined solid, outies dashed | [ ] | [ ] | [ ] |
+| I3 | Added cage | Select row 9 plus the cells of a cage poking out of it | "R9C6 − R8C2 = −1" style line; left-out cells listed | [ ] | [ ] | [ ] |
+| I4 | Pairs | Select whole units with one innie and one outie | The pair is listed under the sums | [ ] | [ ] | [ ] |
+| I5 | Overlap | Select row 9 and column 3 | A note saying why it can't count | [ ] | [ ] | [ ] |
+
+## Cell notes
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| E1 | Write a note | Select two cells, tap the Notes tab (or N; Touchscreen also: the Notes button or the Notes tab in the long-press menu), write, save | The note box starts "R4C3, R5C3: "; a coloured letter shows on both cells | [ ] | [ ] | [ ] |
+| E11 | Notes in the long-press menu (new in 0.4.7) | Select two noted cells in one note, long-press, Notes tab; edit, Save. Then on plain cells: write, Save; All notes; Delete | Opens that note ready to edit; a new note for plain cells; All notes opens the Notes panel; Delete removes it | – | [ ] | [ ] |
+| E12 | Notes box in dark mode (new in 0.4.8) | Turn on dark mode in Preferences, select a cell, long-press, Notes tab | The Notes box has a dark background and white text | – | [ ] | [ ] |
+| E13 | Letter place (new in 0.4.10) | Put four notes on one cell; put a note on a cell with a cage sum; add corner marks to a noted cell | Letters in the middle of the top edge: 2 letters and a + for four notes; in the sum cell one letter right of the sum; corner marks stay clear of the letters | [ ] | [ ] | [ ] |
+| E2 | Note box and keyboard | Write a note | The box moves above the on-screen keyboard | – | [ ] | [ ] |
+| E3 | Tab shows the count (new in 0.4.5) | Select a cell with two notes, then a plain cell | ✎2, then ✎, on both layouts; the tabs are one 33px row | [ ] | [ ] | [ ] |
+| E4 | Opens the note you selected | Select a noted cell, tap the tab; then select a noted and a plain cell | Opens that note; a mix starts a new note | [ ] | [ ] | [ ] |
+| E5 | Tab stays | Select nothing, then change the Combinations view a few times | The Notes tab is always there | [ ] | [ ] | [ ] |
+| E6 | Notes list | Open the list, open a note | Its cells are tinted | [ ] | [ ] | [ ] |
+| E7 | Keep the Calculator | Set the Calculator, save it in a note, clear it, put it back from the note | Size, total and fades come back | [ ] | [ ] | [ ] |
+| E8 | Saved notes | Open Saved notes | Every puzzle with notes; open, export, delete, archive work | [ ] | [ ] | [ ] |
+| E9 | Export and import notes | Export notes, delete one, import | It comes back | [ ] | [ ] | [ ] |
+| E10 | Start Again | Start Again on a puzzle with notes | Its notes are gone | [ ] | [ ] | [ ] |
+
+## P-lock
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| L1 | Change the mode | Alt+P three times (Touchscreen: long-press ↑; Laptop/Desktop: also click the "P ↗ P" tab beside ✎) | Normal, Value lock, Pencil lock, Normal | [ ] | [ ] | [ ] |
+| L2 | Short tap still promotes | Touchscreen: short tap on ↑ | It promotes as usual, no mode change | – | [ ] | [ ] |
+| L3 | Value lock | In Value lock, type a digit in a cell with marks; type it again | Marks cleared, value in; again removes it | [ ] | [ ] | [ ] |
+| L4 | Pencil lock | In Pencil lock, type digits in an empty cell; remove all but one | Marks only; the last mark stays a mark | [ ] | [ ] | [ ] |
+| L5 | Mode shown and flash (new in 0.1.3) | Change the mode; tap the grid during the flash | Green big P (Value) or small P (Pencil); a green rounded square over the grid, no grey, for a second then fading; the tap reaches the grid | [ ] | [ ] | [ ] |
+| L6 | Starts at Normal | Reload the page | Normal | [ ] | [ ] | [ ] |
+| L7 | In the site's key list | Open "Other keyboard shortcuts" | "Alt+P - Toggle entry lock" | [ ] | – | – |
+
+## Advanced calculator
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| A1 | Open it | Select cells across two cages, then the ∑+ tab (Touchscreen: in the Calc tab, first in its row) (new in 0.1.10) or Shift+K | The panel opens with the cells | [ ] | [ ] | [ ] |
+| A2 | Total | Select a whole cage; then a part cage | The total fills in; for the part cage you type it | [ ] | [ ] | [ ] |
+| A3 | Reads notes and the board | Note some cells, place a digit in a row, open it | Digits follow the notes, less placed digits; "Ruled out by the board" lists each with its reason | [ ] | [ ] | [ ] |
+| A4 | Cage digits | Note a 17 cage 8 9 in both cells; open it on other cells of that row | 8 and 9 ruled out; off when the setting is off | [ ] | [ ] | [ ] |
+| A5 | Pairs, triples and quads | Turn the setting on; make a pair in your notes | Its digits are ruled out in the rest of the row, column or box | [ ] | [ ] | [ ] |
+| A6 | Combinations | Tap a combination | It fades; ways counts show | [ ] | [ ] | [ ] |
+| A7 | Fill notes | Fill notes, then Undo | Digits written as notes; one Undo removes them all | [ ] | [ ] | [ ] |
+| A8 | Panel on Touchscreen | Open it, then type the total | Phone: fills the space below the grid, covers the ad only while open, moves above the on-screen keyboard. Tablet: stays over the controls | – | [ ] | [ ] |
+| A9 | Time limit | Select many empty cells with no notes | Stops after about 8 seconds and suggests adding notes | [ ] | [ ] | [ ] |
+
+## Cell colours (new in 0.1.1, several colours new in 0.2.0, colours only from 0.5.0)
+
+Colours go in through Entry modes (Y tests). On Laptop/Desktop, D gives colours and A numbers.
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| O1 | Colour from a key | Select two cells, hold 4, tap the green flag | Both cells turn green, under the digits, marks and cage lines | – | [ ] | [ ] |
+| O2 | Digits on lift | Tap and lift 5 on a cell | 5 goes in when you lift your finger | – | [ ] | [ ] |
+| O3 | Colour dots | Look at the number pad | A small dot of each key's colour | – | [ ] | [ ] |
+| O4 | Colour pad | Hold a key, tap the colour wheel; tap 6; then CLEAR | The pad shows colours; the cells turn blue; CLEAR takes the colour off | – | [ ] | [ ] |
+| O5 | Back to numbers | On the colour pad, hold a key; tap its digit, then the number pad icon | The digit goes in; the number pad comes back | – | [ ] | [ ] |
+| O6 | Same colour removes it | Colour cells red, then red again | Red comes off | – | [ ] | [ ] |
+| O12 | Several colours (new in 0.2.0) | Colour a cell red, then blue; then add green and yellow | 2 colours: a slash from the top-left corner; 4: an X; slices in colour order, clockwise | – | [ ] | [ ] |
+| O14 | Add or take off (new in 0.2.0) | Select a red cell and a plain cell, give them red; then give both red again | First red is added to the plain cell; then both lose red | – | [ ] | [ ] |
+| O13 | CLEAR (new in 0.2.0) | On the colour pad, select a multi-colour cell, CLEAR; then Undo | Every colour comes off; one Undo puts them all back | – | [ ] | [ ] |
+| O7 | Undo | Colour cells, then Undo | The colour change is undone in one step | – | [ ] | [ ] |
+| O8 | Selection | Select coloured cells | Colour at 75% under the pink highlight, outline round the selection | [ ] | [ ] | [ ] |
+| O9 | Dark mode | Turn on dark mode | The dark palette, easy to read | [ ] | [ ] | [ ] |
+| O10 | Saved | Reload the puzzle; open it on the other layout | Colours come back on both layouts | [ ] | [ ] | [ ] |
+| O23 | Clear takes colours off (new in 0.3.2) | Colour two cells that have digits or marks, select them, then CLEAR (Touchscreen) or C in number mode (Laptop/Desktop); then Undo | Digits, marks and colours all go; one Undo brings all of them back | [ ] | [ ] | [ ] |
+
+## Corner marks (new in 0.1.5)
+
+Corner marks go in through Entry modes: on Laptop/Desktop S, on Touchscreen hold a number key and tap its corner mark, or use the corner pad.
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| X1 | Put a mark | Select two cells, put in corner mark 7 | 7 in the top-right corner of both, small, clear of the site's own marks | [ ] | [ ] | [ ] |
+| X2 | Add or take off | Select a cell with 7 and one without, put in 7; then 7 again | First 7 is added to the plain cell; then both lose it | [ ] | [ ] | [ ] |
+| X3 | Order | In one cell put 9, 1, 5, 3, 2, 8, 4 | 1 top right, 2 bottom right, 3 bottom left, 4 top left, 5 middle bottom, 8 middle right, 9 middle left | [ ] | [ ] | [ ] |
+| X4 | Up to 7 | Try an eighth mark in the same cell | No eighth mark; the middle of the top edge stays free | [ ] | [ ] | [ ] |
+| X5 | Cage sum cell | Put 4 corner marks in a cell with a cage sum | The top-left mark sits right of the sum, not over it | [ ] | [ ] | [ ] |
+| X6 | Hidden under a digit | Place a digit in a cell with marks; then take it out | The marks hide, then come back | [ ] | [ ] | [ ] |
+| X7 | Clear | Select cells with digits and corner marks, CLEAR (Touchscreen) or C in number mode (Laptop/Desktop); then Undo | Digits and corner marks go; one Undo brings them all back | [ ] | [ ] | [ ] |
+| X8 | Undo | Put in a mark, then Undo | Undone in one step | [ ] | [ ] | [ ] |
+| X9 | Saved | Reload the puzzle; open it on the other layout | The marks come back on both layouts | [ ] | [ ] | [ ] |
+| X10 | Dark mode | Turn on dark mode | Marks easy to read | [ ] | [ ] | [ ] |
+| X11 | In Mag (new in 0.1.6) | Put corner marks in a cell, open Mag on its box | The marks keep their size, in their corners | [ ] | [ ] | [ ] |
+
+## Entry modes (new in 0.1.0)
+
+Install Cell colours and Corner marks too, unless a test says otherwise.
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| Y1 | Hold flag | Select cells, hold 4 | A flag with the green colour and corner mark 4, then the colour wheel and the corner pad icon; tap the colour, then the corner mark: each goes in | – | [ ] | [ ] |
+| Y2 | Digits on lift | Tap and lift 5 on a cell | 5 goes in when you lift your finger; small colour dots on the keys | – | [ ] | [ ] |
+| Y3 | Corner pad | Hold a key, tap the corner pad icon; tap 3; then CLEAR | 1 2 3 4 over the grid; the pad's digits are white; 3 goes in a corner; CLEAR takes the corner marks off | – | [ ] | [ ] |
+| Y4 | Colour pad and back | Hold a key, tap the colour wheel; tap 6; hold a key, tap the number pad icon | The colour ring over the grid; the cells turn blue; 123 over the grid and the number pad is back | – | [ ] | [ ] |
+| Y5 | Hold FILL | Give an empty cell a colour and a corner mark, select it, hold FILL; Undo; tap FILL on an empty cell | The hold takes both off in one step; Undo brings both back; the tap fills as usual | – | [ ] | [ ] |
+| Y6 | Mode keys | Select cells: D then 4; S then 4; A then 4; D then Escape | Green colour; corner mark 4; digit 4; Escape back to numbers | [ ] | – | – |
+| Y7 | C and Backspace in a mode | In D mode press C; in S mode press C; then Backspace | C clears only colours, then only corner marks; Backspace is still Undo | [ ] | – | – |
+| Y8 | Mode tab | Click the tab beside ✎ and P-lock a few times | 123, the corner icon, the colour wheel (green border), then 123 again; the mode follows | [ ] | – | – |
+| Y9 | Colour bar | In colour mode, click a colour in the bar under the grid | The selected cells get that colour; the bar is gone in other modes | [ ] | – | – |
+| Y10 | Mode sign | Press D, S, then A | The colour ring, 1 2 3 4, then 123, each over the grid for a second, then fading | [ ] | – | – |
+| Y11 | Key list | Open Intro & Shortcuts | "A - Number mode", "S - Corner mark mode" and "D - Colour mode" in the keyboard list | [ ] | – | – |
+| Y12 | O retired | Press O | Nothing happens | [ ] | – | – |
+| Y13 | One script only | Turn off Corner marks: hold a key, press S. Turn it on and turn off Cell colours: hold a key, press D | No corner buttons and S does nothing; then no colour buttons and D does nothing | [ ] | [ ] | [ ] |
+| Y14 | Settings off | Turn off "Touchscreen: hold a number key ..."; then "Laptop/Desktop: A numbers ..." | The number pad works as the site's own; A, S and D do nothing, and the tab and colour bar are gone | [ ] | [ ] | [ ] |
+| Y15 | Escape order (new in 0.1.2) | Laptop/Desktop: in D mode, press M, then Escape twice | First Escape closes Mag, the second goes back to numbers | [ ] | – | – |
+
+## Magnify (new in 0.1.1)
+
+Install Shortcuts too (the Touchscreen way in is its long-press menu).
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| G1 | Open Mag | Touchscreen: long-press a cell in box 5, then Mag (last tab before ✕). Laptop/Desktop: put the cursor in box 5, press M | Box 5 and the ring of cells round it fill the grid's space, about 1.8x; nothing else on the page moves; the ad stays put | [ ] | [ ] | [ ] |
+| G2 | Play in Mag | In Mag, enter a digit, pencil marks, a colour and a corner mark; write a note; long-press a cell | Each goes in the right cell; the long-press menu works | [ ] | [ ] | [ ] |
+| G3 | Edge tabs | Tap R at the bottom, C on the right, B on the left | One row down, one column right, one box left | [ ] | [ ] | [ ] |
+| G4 | Corner tabs | Tap a corner's B, then its RC | One box diagonally, then one row and one column diagonally | [ ] | [ ] | [ ] |
+| G5 | Grid edge | Move the view to the top-left corner of the grid | The view stops at the edge; tabs that can't move are greyed | [ ] | [ ] | [ ] |
+| G6 | Map | Look at the map at the top right; tap it | The whole grid small with the cells in view lit; the tap goes back to the whole grid | [ ] | [ ] | [ ] |
+| G7 | Arrow keys | In Mag, move the cursor with the arrow keys past the view's edge | The view slides to keep the cursor in sight | [ ] | – | – |
+| G8 | Box and diagonal keys | Ctrl+Right; Home; Page Down; Ctrl+End | One box right; one box up-left; one box down-right; one row and one column down-left | [ ] | – | – |
+| G9 | Mouse wheel | Over the grid in Mag, wheel down; Shift+wheel | One row down; one column across | [ ] | – | – |
+| G10 | Escape | Open the long-press menu in Mag; Escape; Escape (Touchscreen: ✕, then the map) | The menu closes, then Mag closes | [ ] | [ ] | [ ] |
+| G11 | Sharp and dark | Open Mag in light and in dark mode | Lines, sums and digits sharp; the tabs and map easy to read | [ ] | [ ] | [ ] |
+| G12 | Sideways | Hold the phone sideways; on the tablet, upright and sideways | Phone: the site's "turn upright" screen, no Mag; tablet: Mag works both ways | – | [ ] | [ ] |
+| G13 | Setting off | Turn off "Laptop/Desktop: M for Mag ..."; press M, Ctrl+arrows, the wheel | Nothing happens; the tabs and the long-press menu still work | [ ] | – | – |

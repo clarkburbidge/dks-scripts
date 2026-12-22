@@ -1,0 +1,1338 @@
+// ==UserScript==
+// @name         DKS Scripts: Cell notes
+// @namespace    https://github.com/clarkburbidge/dks-scripts
+// @version      0.4.11
+// @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
+// @author       KillerFun
+// @copyright    2026, Clark Burbidge (KillerFun)
+// @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
+// @match        https://www.dailykillersudoku.com/*
+// @match        https://dailykillersudoku.com/*
+// @updateURL    https://gist.github.com/clarkburbidge/15208ae2d3c1bc8eeb9ec2ea8b5f489d/raw/dks-cell-notes.user.js
+// @downloadURL  https://gist.github.com/clarkburbidge/15208ae2d3c1bc8eeb9ec2ea8b5f489d/raw/dks-cell-notes.user.js
+// @run-at       document-idle
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
+// ==/UserScript==
+
+// ============================================================================================
+// WHAT THIS SCRIPT DOES
+// Write a note about any group of cells, marked on the grid with a coloured letter, and keep the
+// Calculator's settings with it. Notes are kept for each puzzle, and Export and Import move them to
+// another browser.
+//
+// WHAT IT TOUCHES (a summary for anyone checking the code before installing)
+// - Network: none. It never sends or fetches anything.
+// - Storage: Tampermonkey values only: 'dksm.notes.settings' (its settings), 'dksm.notes.index' (a list
+//   of the puzzles that have notes: how many, when last opened, whether solved) and one value per puzzle,
+//   'dksm.notes.p.<puzzle number>', holding that puzzle's notes. It keeps up to 200 puzzles by default
+//   and asks before removing the oldest (a setting).
+// - Files: Export saves a .json file of your notes to your device; Import reads only a file you choose.
+// - The page: the letters on the grid, the Notes panel and tab, the Notes button, a short message, and one
+//   style. Note text is always shown as plain text, never read as HTML. It also uses the hidden #dksm-bus
+//   element that the DKS Scripts settings panel shares.
+// - Keys: on Laptop/Desktop it listens for N only (never while you type in a box). No key is recorded.
+// - The site's code: it adds a step after a few site routines (drawing a cell, drawing Combinations,
+//   updating the controls, the timer, a solved puzzle, Start Again) to draw the letters, keep the panel
+//   up to date, and clear the puzzle's notes on Start Again. The site's routines still run first,
+//   unchanged. It reads the Calculator, and sets it back only when you ask a note to restore it.
+// - It never changes your digits or pencil marks.
+//
+// HOW IT WORKS, in more detail
+// ============================================================================================
+
+// Notes on groups of cells, for remembering how you got somewhere.
+//   New note: select any cells, then the Notes button (Touchscreen: right end of the timer row in the Menu tab, or
+//             the Notes tab in the Shortcuts long-press menu; Laptop/Desktop: the Notes panel under the Calculator, or N).
+//             It starts as "R4C3, R5C3: "; everything after its letter is yours to change.
+//   View:     the same button or key, when every selected cell is in one note (one cell of B, or several of
+//             B's cells), opens B instead of starting a new note. Cells from two notes, or noted and plain
+//             cells together, start a new note. No selection: the list.
+//   Marks:    each note has a letter (A-Z without I and O, then AA, AB...) in one of six colours, drawn in the
+//             middle of the top edge of its cells (up to 3; more show 2 and a +), leaving the corners to Corner marks. Letters are never reused in a puzzle, so "see C" stays true.
+//   List:     an accordion, one note open at a time; the open note's cells get a light tint in its colour.
+//             Tapping a cell that has notes offers "2 notes" (Touchscreen) or lists them first (Laptop/Desktop).
+//   Calculator: a note can keep the Calculator's size, sum and faded combinations, and put them back later.
+//   Storage:  per puzzle in this browser (Tampermonkey storage), for up to 200 puzzles by default. A new
+//             puzzle over the limit removes the notes of the puzzle opened longest ago: it asks first (with an
+//             Export button) unless "Remove the oldest notes without asking" is on. Start Again wipes the
+//             puzzle's notes. Export all / Import move notes between browsers.
+
+(function () {
+  'use strict';
+
+  // The site's own JS objects (DKS) live on the page window; Tampermonkey may sandbox `window`.
+  const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+  // Puzzle pages only. Elsewhere the script just answers the settings panel, so a new install shows there too.
+  const ON_PUZZLE = /^\/(?:[mkd]\/)?puzzle\//.test(location.pathname);
+
+  // The storage keys this script uses (settings, the puzzle list, and the start of each puzzle's key), its
+  // settings when nothing is saved yet (enabled = on/off, marks = letters on the grid, quietRemoval = remove
+  // the oldest without asking, limit = puzzles kept), the limits on offer, and the export file's format name.
+  const SETTINGS_KEY = 'dksm.notes.settings';
+  const INDEX_KEY = 'dksm.notes.index';
+  const PUZZLE_KEY = 'dksm.notes.p.';
+  const DEFAULTS = { enabled: true, marks: true, quietRemoval: false, limit: 200 };
+  const LIMITS = [50, 100, 200, 500, 1000];
+  const EXPORT_FORMAT = 'dks-scripts-notes';
+  const PATCH_FLAG = '__dksmNotes';
+  const STYLE_ID = 'dksm-notes-style';
+  const PANEL_ID = 'dksm-notes';
+  const PILL_ID = 'dksm-notes-pill';
+  const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O
+  // Light mode / dark mode. Chosen for contrast on plain, selected and tinted cells, and to differ from the
+  // site's colours and the other scripts' (green, navy, pink, magenta, blue, orange, red).
+  const COLOURS = [['#005f56', '#4dd0c4'], ['#005a80', '#6fd3ff'], ['#6a1b9a', '#c9a0ff'],
+    ['#6d4c41', '#d2b49c'], ['#525c00', '#cddc39'], ['#6e5200', '#ffd54f']];
+
+  // ---- storage (Tampermonkey; falls back to nothing saved) ----
+  const get = (k, d) => { try { return typeof GM_getValue === 'function' ? GM_getValue(k, d) : d; } catch (e) { return d; } };
+  // Save a value; remove a value.
+  const set = (k, v) => { try { if (typeof GM_setValue === 'function') GM_setValue(k, v); } catch (e) { /* ignore */ } };
+  const del = (k) => { try { if (typeof GM_deleteValue === 'function') GM_deleteValue(k); else set(k, null); } catch (e) { /* ignore */ } };
+
+  let settings = Object.assign({}, DEFAULTS, get(SETTINGS_KEY, {}) || {});
+  // Save the settings, and whether the script is on.
+  const saveSettings = () => set(SETTINGS_KEY, settings);
+  const on = () => settings.enabled !== false;
+
+  // index: puzzle id -> { count, opened (ms), solved }
+  const loadIndex = () => Object.assign({}, get(INDEX_KEY, {}) || {});
+  // Save the list of puzzles with notes.
+  const saveIndex = (ix) => set(INDEX_KEY, ix);
+  // puzzle data: { next, last, notes: [{ id, text, cells: [[r, c]], calc, created, updated }] }
+  const loadPuzzle = (pid) => {
+    const p = get(PUZZLE_KEY + pid, null);
+    return p && Array.isArray(p.notes) ? p : { next: 0, last: null, notes: [] };
+  };
+
+  // Firefox: a function handed to the page must be exported to it, or the page can't call it.
+  const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
+
+  // ---- names ----
+  const letter = (i) => (i < LETTERS.length ? LETTERS[i] : LETTERS[Math.floor(i / LETTERS.length) - 1] + LETTERS[i % LETTERS.length]);
+  // The site's dark mode, and note number i's colour in the current mode.
+  const dark = () => document.documentElement.classList.contains('dark-mode');
+  const colour = (i) => COLOURS[i % COLOURS.length][dark() ? 1 : 0];
+  // Standard notation, by row: R1C123, R4C3.
+  function cellsLabel(cells) {
+    const rows = new Map();
+    for (const [r, c] of cells.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+      if (!rows.has(r)) rows.set(r, []);
+      rows.get(r).push(c + 1);
+    }
+    return [...rows].map(([r, cs]) => 'R' + (r + 1) + 'C' + cs.join('')).join(', ');
+  }
+  // A note's first line with text, for its title in the list.
+  const firstLine = (t) => (String(t || '').split('\n').find((l) => l.trim()) || '').trim();
+
+  // ---- the page ----
+  const puzzle = () => (W.DKS && W.DKS.puzzle) || null;
+  const board = () => { const p = puzzle(); return p && p.board; };
+  // Read-only helpers: this puzzle's number, the Touchscreen layout, the selected cells, the cursor cell, a cell's row and column.
+  const pid = () => { try { return String(puzzle().id()); } catch (e) { return null; } };
+  const touch = () => document.documentElement.classList.contains('touchscreen-layout');
+  const selection = () => { const b = board(); return b && b.highlightedCells ? b.highlightedCells.slice() : []; };
+  const cursor = () => { const b = board(); return b && (b._currentCursor || (b.highlightedCells || [])[0]) || null; };
+  const rc = (cell) => [cell.row, cell.column];
+
+  // ---- state for this page ----
+  let data = { next: 0, last: null, notes: [] };
+  let openId = null; // the note open in the list
+  let editing = null; // { id (or null for new), cells, text, keepCalc }
+  let confirmRemove = null; // { victim, then }
+  let status = '';
+  let panelOpen = false; // touch layouts: the list covers the controls
+  let view = 'list'; // 'list' (this puzzle's notes) or 'storage' (every puzzle's)
+  let filter = 'all'; // storage view: all | solved | open
+  let confirmDel = null; // storage view: a puzzle id, or 'solved', waiting for a second press
+  let store = null; // storage view: what is saved, read when the view opens
+  let loadMs = null; // how long this puzzle's notes took to load
+  // True once this puzzle is solved.
+  const solvedNow = () => !!(puzzle() && puzzle().hasBeenSolved);
+
+  // Save this puzzle's notes and update the puzzle list (a puzzle with no notes left is removed from both).
+  function persist() {
+    const id = pid();
+    if (!id) return;
+    const ix = loadIndex();
+    if (data.notes.length) {
+      set(PUZZLE_KEY + id, data);
+      ix[id] = { count: data.notes.length, opened: Date.now(), solved: solvedNow() };
+    } else {
+      del(PUZZLE_KEY + id);
+      delete ix[id];
+    }
+    saveIndex(ix);
+    store = null;
+  }
+
+  // ---- marks on the grid ----
+  function notesAt(cell) {
+    return data.notes.filter((n) => n.cells.some(([r, c]) => r === cell.row && c === cell.column));
+  }
+  // The cells that show a cage sum (worked out once).
+  let sums = null;
+  function sumCells() {
+    if (!sums) {
+      sums = new Set();
+      const b = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
+      for (const cage of (b && b._cages) || []) if (cage && cage._cellThatWouldHoldSum) sums.add(cage._cellThatWouldHoldSum);
+    }
+    return sums;
+  }
+  // Draw the letters of a cell's notes in the middle of its top edge (the corners are Corner marks'), after the
+  // site draws the cell. Up to 3 letters; more show the first 2 and a +. In a cell with a cage sum, one letter
+  // (and a + when there are more), right of the sum.
+  function decorate(cell) {
+    const el = cell && cell.element && cell.element[0];
+    if (!el) return;
+    for (const old of el.querySelectorAll(':scope > .dksm-gn-marks, :scope > .dksm-gn-tint')) old.remove();
+    if (!on()) return;
+    const here = notesAt(cell);
+    const open = openId != null && here.find((n) => n.id === openId);
+    if (open) {
+      const tint = document.createElement('div');
+      tint.className = 'dksm-gn-tint';
+      tint.style.background = colour(open.id);
+      el.appendChild(tint);
+    }
+    if (!settings.marks || !here.length) return;
+    const box = document.createElement('div');
+    box.className = 'dksm-gn-marks';
+    // The cage sum sits top left on the canvas: in its cell the letters move right of it, with room for one.
+    let bySum = false;
+    try { bySum = sumCells().has(cell); } catch (e) { /* ignore */ }
+    if (bySum) box.classList.add('dksm-gn-by-sum');
+    const room = bySum ? 1 : 3;
+    const show = here.length > room ? here.slice(0, Math.max(1, room - 1)) : here;
+    for (const n of show) {
+      const s = document.createElement('span');
+      s.textContent = letter(n.id);
+      s.style.color = colour(n.id);
+      box.appendChild(s);
+    }
+    if (here.length > show.length) {
+      const s = document.createElement('span');
+      s.className = 'dksm-gn-more';
+      s.textContent = '+';
+      box.appendChild(s);
+    }
+    el.appendChild(box);
+  }
+  // Draw the letters on every cell again.
+  function decorateAll() {
+    const b = board();
+    if (!b || !b._cells) return;
+    for (const row of b._cells) for (const cell of row) decorate(cell);
+  }
+
+  // ---- the Calculator ----
+  function readCalc() {
+    const p = puzzle();
+    const calc = p && p._calculator;
+    if (!calc || !(calc._size > 0) || !(calc._sum > 0)) return null;
+    const list = calc._combinations && calc._combinations._combinations;
+    const combos = (list && list.combinations) || [];
+    return { size: calc._size, sum: calc._sum, faded: combos.filter((c) => c.isEnabled === false).map((c) => c.values.join('')) };
+  }
+  // The Calculator as a note shows it: size, sum and how many combinations are faded.
+  const calcText = (s) => `size ${s.size}, sum ${s.sum}` + (s.faded.length ? `, ${s.faded.length} faded` : '');
+  // Put the Calculator back the way a note kept it (only when you ask).
+  function restoreCalc(snap) {
+    const p = puzzle();
+    const calc = p && p._calculator;
+    if (!calc || !snap || typeof calc._onSizeChanged !== 'function') return false;
+    const tab = document.getElementById('puzzleCalculator');
+    const header = tab && tab.querySelector(':scope > header');
+    if (touch() && header && W.DKS.idOfTabInFocus !== 'puzzleCalculator') header.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    for (const [input, value, change] of [[calc._sizeInput, snap.size, '_onSizeChanged'], [calc._sumInput, snap.sum, '_onSumChanged']]) {
+      if (input && input[0]) { input.val(String(value)); input[0].prevValue = value; input.css && input.css('color', ''); }
+      calc[change](value);
+    }
+    const list = calc._combinations;
+    const combos = list && list._combinations && list._combinations.combinations;
+    if (combos) {
+      for (const c of combos) c.isEnabled = snap.faded.indexOf(c.values.join('')) === -1;
+      list._render();
+    }
+    return true;
+  }
+
+  // ---- notes ----
+  function startNew(cells) {
+    if (!cells.length) { status = 'Select the cells first.'; render(); return; }
+    const pairs = cells.map(rc);
+    editing = { id: null, cells: pairs, text: cellsLabel(pairs) + ': ', keepCalc: !!readCalc() };
+    openId = null;
+    status = '';
+    view = 'list';
+    confirmDel = null;
+    showPanel();
+  }
+  // Save the note being written or changed, with the Calculator too if asked.
+  function saveEdit(text, keepCalc) {
+    const now = Date.now();
+    if (editing.id == null) {
+      const add = () => {
+        const n = { id: data.next, text, cells: editing.cells, calc: keepCalc ? readCalc() : null, created: now, updated: now };
+        data.next += 1;
+        data.notes.push(n);
+        openId = n.id;
+        data.last = n.id;
+        editing = null;
+        persist();
+        decorateAll();
+        render();
+      };
+      if (!data.notes.length && !roomFor(pid(), add)) return; // asks first; add runs after
+      add();
+    } else {
+      const n = data.notes.find((x) => x.id === editing.id);
+      if (n) {
+        n.text = text;
+        if (keepCalc) n.calc = readCalc() || n.calc;
+        else n.calc = null;
+        n.updated = now;
+      }
+      editing = null;
+      persist();
+      render();
+    }
+  }
+  // Delete one note (its letter is not used again in this puzzle).
+  function deleteNote(id) {
+    data.notes = data.notes.filter((n) => n.id !== id);
+    if (openId === id) openId = null;
+    persist();
+    decorateAll();
+    status = `Note ${letter(id)} deleted.`;
+    render();
+  }
+  // Give a note the cells that are selected now.
+  function useSelection(id) {
+    const n = data.notes.find((x) => x.id === id);
+    const cells = selection();
+    if (!n || !cells.length) { status = 'Select the cells first.'; render(); return; }
+    n.cells = cells.map(rc);
+    n.updated = Date.now();
+    persist();
+    decorateAll();
+    status = `Note ${letter(id)} now covers ${cellsLabel(n.cells)}.`;
+    render();
+  }
+  // Select a note's cells on the grid.
+  function selectCells(id) {
+    const n = data.notes.find((x) => x.id === id);
+    const b = board();
+    if (!n || !b || (puzzle() && puzzle().hasBeenSolved)) return;
+    const cells = n.cells.map(([r, c]) => b._cells[r] && b._cells[r][c]).filter(Boolean);
+    if (!cells.length) return;
+    b._removeHighlightFromHighlightedCells();
+    b._currentCursor = cells[0];
+    b.highlightedCells = cells;
+    b._drawHighlightedCells();
+    if (typeof puzzle().focus === 'function') puzzle().focus();
+  }
+  // Open or close a note in the list.
+  function toggleOpen(id) {
+    openId = openId === id ? null : id;
+    if (openId != null) { data.last = openId; persist(); }
+    editing = null;
+    decorateAll();
+    render();
+  }
+
+  // ---- the limit: room for one more puzzle? ----
+  // Returns true if there is room now; otherwise asks (or, quietly, makes room) and calls then() itself.
+  function roomFor(id, then) {
+    const ix = loadIndex();
+    if (ix[id]) return true;
+    const others = Object.keys(ix).filter((k) => k !== id);
+    const limit = LIMITS.indexOf(settings.limit) !== -1 ? settings.limit : DEFAULTS.limit;
+    if (others.length < limit) return true;
+    const victim = others.sort((a, b) => (ix[a].opened || 0) - (ix[b].opened || 0))[0];
+    if (settings.quietRemoval) {
+      removePuzzle(victim);
+      flash(`Notes for puzzle ${victim} removed (limit ${limit}).`);
+      return true;
+    }
+    confirmRemove = { victim, opened: ix[victim].opened, count: ix[victim].count, limit, then };
+    render();
+    return false;
+  }
+  // Remove every note of one puzzle, to make room under the limit.
+  function removePuzzle(id) {
+    const ix = loadIndex();
+    delete ix[id];
+    saveIndex(ix);
+    del(PUZZLE_KEY + id);
+    store = null;
+    if (id === pid()) {
+      data = { next: 0, last: null, notes: [] };
+      openId = null;
+      editing = null;
+      decorateAll();
+      updateButtons();
+    }
+  }
+
+  // ---- export / import ----
+  // only: a puzzle id, a list of them, or nothing for every puzzle.
+  function exportNotes(only, name) {
+    const ix = loadIndex();
+    if (pid() && data.notes.length) ix[pid()] = ix[pid()] || { count: data.notes.length, opened: Date.now() };
+    const puzzles = {};
+    const ids = only == null ? Object.keys(ix) : [].concat(only);
+    for (const id of ids) {
+      const p = id === pid() ? data : loadPuzzle(id);
+      if (p.notes.length) puzzles[id] = Object.assign({ opened: ix[id] && ix[id].opened, solved: !!(ix[id] && ix[id].solved) }, p);
+    }
+    const out = { format: EXPORT_FORMAT, version: 1, exported: new Date().toISOString(), puzzles };
+    const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name || (ids.length === 1 && only != null ? `dks-notes-puzzle-${ids[0]}.json` : 'dks-scripts-notes.json');
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    const n = Object.values(puzzles).reduce((t, p) => t + p.notes.length, 0);
+    status = `Exported ${n} note${n === 1 ? '' : 's'} for ${plural(Object.keys(puzzles).length, 'puzzle')} to ${a.download}.`;
+    render();
+    return n;
+  }
+  // "1 note", "2 notes".
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  // Merge: notes are matched by letter; the more recently changed copy wins.
+  function importNotes(text) {
+    let src = null;
+    try { src = JSON.parse(text); } catch (e) { /* below */ }
+    if (!src || src.format !== EXPORT_FORMAT || !src.puzzles || typeof src.puzzles !== 'object') {
+      status = 'That file is not a DKS Scripts notes export.';
+      render();
+      return;
+    }
+    const ix = loadIndex();
+    let added = 0;
+    let puzzles = 0;
+    for (const [id, inc] of Object.entries(src.puzzles)) {
+      if (!inc || !Array.isArray(inc.notes) || !/^\d+$/.test(id)) continue;
+      const cur = id === pid() ? data : loadPuzzle(id);
+      for (const n of inc.notes) {
+        if (!n || typeof n.id !== 'number' || !Array.isArray(n.cells)) continue;
+        const clean = { id: n.id, text: String(n.text || ''), cells: n.cells.filter((x) => Array.isArray(x) && x.length === 2).map(([r, c]) => [Number(r), Number(c)]),
+          calc: n.calc && n.calc.size ? { size: Number(n.calc.size), sum: Number(n.calc.sum), faded: (n.calc.faded || []).map(String) } : null,
+          created: Number(n.created) || Date.now(), updated: Number(n.updated) || Date.now() };
+        const mine = cur.notes.find((x) => x.id === clean.id);
+        if (!mine) { cur.notes.push(clean); added += 1; } else if (clean.updated > mine.updated) { Object.assign(mine, clean); added += 1; }
+      }
+      cur.notes.sort((a, b) => a.id - b.id);
+      cur.next = Math.max(cur.next || 0, Number(inc.next) || 0, ...cur.notes.map((x) => x.id + 1));
+      if (!cur.notes.length) continue;
+      puzzles += 1;
+      if (id === pid()) data = cur;
+      set(PUZZLE_KEY + id, cur);
+      const old = ix[id] || {};
+      ix[id] = { count: cur.notes.length, opened: Math.max(old.opened || 0, Number(inc.opened) || 0), solved: !!(old.solved || inc.solved) };
+    }
+    saveIndex(ix);
+    store = null;
+    decorateAll();
+    updateButtons();
+    status = `Imported ${added} note${added === 1 ? '' : 's'} for ${puzzles} puzzle${puzzles === 1 ? '' : 's'}.`;
+    render();
+  }
+  // Ask you to choose a notes file, then import it. Only the file you choose is read.
+  function pickImport() {
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.accept = '.json,application/json';
+    file.style.display = 'none';
+    file.addEventListener('change', () => {
+      const f = file.files && file.files[0];
+      file.remove();
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => importNotes(String(reader.result || ''));
+      reader.readAsText(f);
+    });
+    document.body.appendChild(file);
+    file.click();
+  }
+
+  // ---- a short message ----
+  function flash(text) {
+    const old = document.getElementById('dksm-notes-flash');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.id = 'dksm-notes-flash';
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  // ---- the list ----
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  // Make a button with its text and what it does when pressed.
+  function button(text, cls, onClick) {
+    const b = el('button', cls, text);
+    b.type = 'button';
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(); });
+    return b;
+  }
+  // A note's coloured letter, as shown in the list.
+  function badge(id) {
+    const b = el('span', 'dksm-gn-badge', letter(id));
+    b.style.color = colour(id);
+    b.style.borderColor = colour(id);
+    return b;
+  }
+
+  // Touch layouts: the list covers the controls (number pad and tabs), leaving the grid in view.
+  // Desktop layouts: a panel of its own under the Calculator.
+  function host() {
+    let panel = document.getElementById(PANEL_ID);
+    if (!panel) {
+      panel = el('div');
+      panel.id = PANEL_ID;
+      // Taps and keys in the list must not reach the site: a tap would clear the selection, a key would
+      // type into the grid.
+      for (const type of ['mousedown', 'touchstart', 'keydown', 'keyup', 'keypress']) panel.addEventListener(type, (e) => e.stopPropagation());
+    }
+    if (panel.parentNode !== document.body) document.body.appendChild(panel);
+    if (touch()) {
+      panel.className = 'dksm-gn-overlay';
+      placeOverlay(panel);
+    } else {
+      panel.className = 'dksm-gn-overlay dksm-gn-side';
+      placeSide(panel);
+    }
+    return panel;
+  }
+  // Desktop layouts: the list opens over the Combinations and Calculator panels on the right.
+  function sideRect() {
+    const parts = ['#puzzleCombinations', '#puzzleCalculator'].map((s) => document.querySelector(s)).filter(Boolean)
+      .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    if (!parts.length) return null;
+    return { top: Math.min(...parts.map((r) => r.top)), left: Math.min(...parts.map((r) => r.left)), right: Math.max(...parts.map((r) => r.right)) };
+  }
+  // The width to stay inside. Desktop-on-mobile can lay the page out wider than clientWidth says.
+  const viewWidth = (r) => {
+    const cw = document.documentElement.clientWidth || window.innerWidth;
+    return r && r.right > cw ? Math.max(cw, window.innerWidth) : cw;
+  };
+  // Laptop/Desktop: place the panel under the Calculator.
+  function placeSide(panel) {
+    const r = sideRect();
+    const vw = viewWidth(r);
+    const vh = window.innerHeight;
+    // Never over the grid: start at the panels' left edge, widen into any free space to their right.
+    let left = r ? Math.max(8, r.left) : Math.max(8, vw - 368);
+    // At least as wide as the panels it covers (and 260); up to 360 where there is room on the right.
+    let width = Math.max(r ? r.right - r.left : 0, 260, Math.min(360, vw - 8 - left));
+    if (!r) left = Math.max(8, Math.min(left, vw - 8 - width));
+    // Part of the page, over the panels (not fixed to the screen): it scrolls, zooms and pans with them.
+    // At the panels' top, or at the top of the screen if the page is scrolled past it (set when drawn, so
+    // it never moves while being scrolled or panned).
+    const top = Math.max(r ? r.top : 80, 8) + window.scrollY;
+    panel.style.cssText = `position:absolute;top:${Math.round(top)}px;left:${Math.round(left + window.scrollX)}px;width:${Math.round(width)}px;max-height:${Math.round(Math.max(240, vh - 16))}px;`;
+  }
+  // Touchscreen: where the controls under the grid are, for laying the panel over them.
+  function controlsRect() {
+    const parts = ['#puzzleNumberPad', '#puzzleSmallMenu.active', '.controls-container.active', '#puzzleCombinations', '#puzzleCalculator']
+      .map((s) => document.querySelector(s)).filter(Boolean).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    if (!parts.length) return null;
+    return { top: Math.min(...parts.map((r) => r.top)), bottom: Math.max(...parts.map((r) => r.bottom)),
+      left: Math.min(...parts.map((r) => r.left)), right: Math.max(...parts.map((r) => r.right)) };
+  }
+  // Phones: over the controls under the grid. When the on-screen keyboard is up (a box in the panel has focus
+  // and the visible area has shrunk), the panel moves up to sit just above the keyboard, so the box being typed
+  // in stays in view. The browser reports the visible area as visualViewport.
+  function keyboardUp(vv) {
+    if (!vv) return false;
+    const a = document.activeElement;
+    const typing = a && a.closest && a.closest('#' + PANEL_ID) && /^(TEXTAREA|INPUT)$/.test(a.tagName);
+    if (!typing) return false;
+    // Chrome keeps the page's height and shrinks the visible area; Firefox shrinks both: compare with the screen.
+    const screenH = window.screen && window.screen.height ? window.screen.height : 0;
+    return vv.height < window.innerHeight * 0.85 || (screenH > 0 && vv.height < screenH * 0.6);
+  }
+  // Touchscreen: lay the panel over the controls, above the on-screen keyboard when it is up.
+  function placeOverlay(panel) {
+    const r = controlsRect();
+    const vv = W.visualViewport || window.visualViewport;
+    const vh = vv ? vv.height : window.innerHeight;
+    const side = r ? `left:${Math.round(Math.max(0, r.left))}px;width:${Math.round(Math.min(window.innerWidth, r.right) - Math.max(0, r.left))}px;` : 'left:0;right:0;';
+    if (keyboardUp(vv)) {
+      // Fixed boxes are placed in the page's layout area; the visible part starts at offsetTop.
+      const visTop = vv.offsetTop;
+      const visBottom = vv.offsetTop + vv.height;
+      const h = Math.max(160, Math.min(vh, Math.max(vh * 0.6, r ? visBottom - Math.max(visTop, r.top) : vh * 0.6)));
+      const top = Math.max(visTop, visBottom - h);
+      panel.style.cssText = `top:${Math.round(top)}px;height:${Math.round(visBottom - top)}px;` + side;
+      const a = document.activeElement;
+      if (a && panel.contains(a) && typeof a.scrollIntoView === 'function') { try { a.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+      return;
+    }
+    const top = r ? Math.max(0, r.top) : vh * 0.55;
+    panel.style.cssText = `top:${Math.round(top)}px;height:${Math.round(Math.max(160, vh - top))}px;` + side;
+  }
+  // The keyboard opening or closing changes only the visible area (no window resize on some phones).
+  function watchKeyboard() {
+    const vv = W.visualViewport || window.visualViewport;
+    const again = () => { const p = document.getElementById(PANEL_ID); if (p && panelOpen && touch()) placeOverlay(p); };
+    if (vv && vv.addEventListener) { vv.addEventListener('resize', again); vv.addEventListener('scroll', again); }
+    document.addEventListener('focusin', () => setTimeout(again, 50));
+    document.addEventListener('focusout', () => setTimeout(again, 50));
+  }
+
+  // Open the Notes panel.
+  function showPanel() {
+    panelOpen = true;
+    render();
+    const ta = document.querySelector(`#${PANEL_ID} textarea`);
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  }
+  // Close the Notes panel.
+  function hidePanel() {
+    panelOpen = false;
+    editing = null;
+    confirmRemove = null;
+    view = 'list';
+    confirmDel = null;
+    const panel = document.getElementById(PANEL_ID);
+    if (panel) panel.remove();
+    if (openId != null) { openId = null; decorateAll(); }
+    updatePill();
+  }
+
+  // Draw the Notes panel again: the list, the note being written, or every puzzle's notes.
+  function render() {
+    updatePill();
+    updateButtons();
+    const visible = on() && panelOpen;
+    let panel = document.getElementById(PANEL_ID);
+    if (!visible) { if (panel) panel.remove(); return; }
+    panel = host();
+    // Typing in the box: don't rebuild under the player's fingers.
+    const ta = panel.querySelector('textarea');
+    if (editing && ta && document.activeElement === ta && panel.querySelector('.dksm-gn-edit')) { editing.text = ta.value; return; }
+    panel.textContent = '';
+
+    const head = el('div', 'dksm-gn-head');
+    head.appendChild(el('h3', null, view === 'storage' ? 'Saved notes' : 'Notes'));
+    const headActs = el('div', 'dksm-gn-head-actions');
+    if (view === 'storage') headActs.appendChild(button('Back', 'dksm-gn-back', () => { view = 'list'; confirmDel = null; status = ''; render(); }));
+    headActs.appendChild(button('Close', 'dksm-gn-close', hidePanel));
+    head.appendChild(headActs);
+    panel.appendChild(head);
+
+    if (confirmRemove) { panel.appendChild(confirmBox()); return; }
+    if (view === 'storage') { storageView(panel); return; }
+    if (editing) { panel.appendChild(editBox()); return; }
+
+    const cells = selection();
+    const playing = !(puzzle() && puzzle().hasBeenSolved);
+    if (cells.length && playing) {
+      const pairs = cells.map(rc);
+      panel.appendChild(button(`+ New note: ${cells.length} cell${cells.length === 1 ? '' : 's'} (${cellsLabel(pairs)})`, 'dksm-gn-new', () => startNew(cells)));
+    } else if (!data.notes.length) {
+      panel.appendChild(el('p', 'dksm-gn-hint', 'Select some cells, then make a note about them here.'));
+    }
+
+    // That cell's notes first, then the rest.
+    const cur = cursor();
+    const mine = cur ? notesAt(cur) : [];
+    const rest = data.notes.filter((n) => mine.indexOf(n) === -1);
+    if (mine.length) {
+      panel.appendChild(el('div', 'dksm-gn-section', `Notes for R${cur.row + 1}C${cur.column + 1}`));
+      for (const n of mine) panel.appendChild(item(n));
+      if (rest.length) panel.appendChild(el('div', 'dksm-gn-section', 'Other notes'));
+    }
+    for (const n of rest) panel.appendChild(item(n));
+
+    const foot = el('div', 'dksm-gn-foot');
+    foot.appendChild(button('Saved notes, export, import…', 'dksm-gn-storage', () => { view = 'storage'; filter = 'all'; confirmDel = null; store = null; status = ''; render(); }));
+    panel.appendChild(foot);
+    panel.appendChild(el('div', 'dksm-gn-status', status));
+  }
+
+  // ---- every puzzle's notes: how much is kept, and tidying up ----
+  function scan() {
+    const t0 = performance.now();
+    const ix = loadIndex();
+    const here = pid();
+    if (here && data.notes.length && !ix[here]) ix[here] = { count: data.notes.length, opened: Date.now() };
+    let bytes = JSON.stringify(ix).length;
+    let notes = 0;
+    const rows = [];
+    for (const id of Object.keys(ix)) {
+      const p = id === here ? data : get(PUZZLE_KEY + id, null);
+      const count = p && Array.isArray(p.notes) ? p.notes.length : 0;
+      if (p) bytes += JSON.stringify(p).length;
+      notes += count;
+      rows.push({ id, count, opened: ix[id].opened || 0, solved: !!ix[id].solved || (id === here && solvedNow()), here: id === here });
+    }
+    rows.sort((a, b) => b.opened - a.opened);
+    return { rows, notes, bytes, ms: performance.now() - t0 };
+  }
+  // Text helpers for the view of every puzzle's notes: a time, a size, a date, and a puzzle's link on this site.
+  const ms = (t) => (t == null ? '?' : t < 10 ? t.toFixed(1) + ' ms' : Math.round(t) + ' ms');
+  const size = (b) => (b < 1024 ? b + ' bytes' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB');
+  const day = (t) => (t ? new Date(t).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : 'unknown');
+  function puzzleUrl(id) {
+    const path = location.pathname.replace(/\d+(?!.*\d)/, id);
+    return location.origin + path;
+  }
+  // Delete every note of the given puzzles.
+  function deletePuzzles(ids) {
+    for (const id of ids) removePuzzle(id);
+  }
+  // The view of every puzzle's notes: totals, filters, open, export, archive and delete.
+  function storageView(panel) {
+    const s = store || (store = scan());
+    const limit = LIMITS.indexOf(settings.limit) !== -1 ? settings.limit : DEFAULTS.limit;
+    const sum = el('div', 'dksm-gn-summary');
+    sum.appendChild(el('div', 'dksm-gn-totals', `${plural(s.rows.length, 'puzzle')} of ${limit} · ${plural(s.notes, 'note')} · ${size(s.bytes)}`));
+    sum.appendChild(el('div', 'dksm-gn-timing', `This puzzle's notes loaded in ${ms(loadMs)}. Reading all saved notes took ${ms(s.ms)}.`));
+    panel.appendChild(sum);
+    const foot = el('div', 'dksm-gn-foot dksm-gn-tools');
+    foot.appendChild(button('Export all', 'dksm-gn-export', () => exportNotes()));
+    foot.appendChild(button('Import', 'dksm-gn-import', pickImport));
+    const lim = el('label', 'dksm-gn-limit');
+    lim.appendChild(document.createTextNode('Keep notes for '));
+    const sel = el('select');
+    for (const v of LIMITS) { const o = el('option', null, String(v)); o.value = String(v); if (v === limit) o.selected = true; sel.appendChild(o); }
+    sel.addEventListener('change', () => { settings.limit = Number(sel.value); saveSettings(); hubAnnounce(); render(); });
+    lim.appendChild(sel);
+    lim.appendChild(document.createTextNode(' puzzles'));
+    foot.appendChild(lim);
+    const q = el('label', 'dksm-gn-keep dksm-gn-quiet');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = !!settings.quietRemoval;
+    box.addEventListener('change', () => { settings.quietRemoval = box.checked; saveSettings(); hubAnnounce(); });
+    q.appendChild(box);
+    q.appendChild(document.createTextNode(' At the limit, remove the oldest notes without asking'));
+    foot.appendChild(q);
+    panel.appendChild(foot);
+    panel.appendChild(el('div', 'dksm-gn-status', status));
+
+    const solved = s.rows.filter((r) => r.solved);
+    const tabs = el('div', 'dksm-gn-filter');
+    for (const [k, label] of [['all', `All (${s.rows.length})`], ['solved', `Solved (${solved.length})`], ['open', `Not solved (${s.rows.length - solved.length})`]]) {
+      tabs.appendChild(button(label, `dksm-gn-filter-${k}${filter === k ? ' dksm-gn-on' : ''}`, () => { filter = k; confirmDel = null; render(); }));
+    }
+    panel.appendChild(tabs);
+
+    if (filter === 'solved' && solved.length) {
+      const ids = solved.map((r) => r.id);
+      const n = solved.reduce((t, r) => t + r.count, 0);
+      const bulk = el('div', 'dksm-gn-actions dksm-gn-bulk');
+      if (confirmDel === 'solved') {
+        bulk.appendChild(el('span', 'dksm-gn-ask', `Delete ${plural(n, 'note')} for ${plural(ids.length, 'solved puzzle')}?`));
+        bulk.appendChild(button('Yes, delete', 'dksm-gn-delete-solved-yes', () => {
+          deletePuzzles(ids); confirmDel = null; status = `Deleted ${plural(n, 'note')} for ${plural(ids.length, 'solved puzzle')}.`; render();
+        }));
+        bulk.appendChild(button('Keep them', 'dksm-gn-cancel', () => { confirmDel = null; render(); }));
+      } else {
+        bulk.appendChild(button('Archive all solved', 'dksm-gn-archive', () => {
+          const name = `dks-notes-solved-${new Date().toISOString().slice(0, 10)}.json`;
+          exportNotes(ids, name);
+          deletePuzzles(ids);
+          status = `Archived ${plural(n, 'note')} for ${plural(ids.length, 'solved puzzle')} to ${name}, and removed them here.`;
+          render();
+        }));
+        bulk.appendChild(button('Delete all solved', 'dksm-gn-delete-solved', () => { confirmDel = 'solved'; render(); }));
+      }
+      panel.appendChild(bulk);
+    }
+
+    const shown = s.rows.filter((r) => filter === 'all' || (filter === 'solved') === r.solved);
+    if (!shown.length) panel.appendChild(el('p', 'dksm-gn-hint', s.rows.length ? 'No puzzles here.' : 'No notes saved yet.'));
+    const list = el('div', 'dksm-gn-plist');
+    for (const r of shown) {
+      const row = el('div', 'dksm-gn-prow' + (r.here ? ' dksm-gn-here' : ''));
+      row.dataset.puzzle = r.id;
+      const line = el('div', 'dksm-gn-pline');
+      line.appendChild(el('b', null, `Puzzle ${r.id}` + (r.here ? ' (this one)' : '')));
+      line.appendChild(el('span', 'dksm-gn-pinfo', ` · ${plural(r.count, 'note')} · opened ${day(r.opened)}` + (r.solved ? ' · solved' : '')));
+      row.appendChild(line);
+      const acts = el('div', 'dksm-gn-actions');
+      if (confirmDel === r.id) {
+        acts.appendChild(el('span', 'dksm-gn-ask', `Delete ${plural(r.count, 'note')}?`));
+        acts.appendChild(button('Yes, delete', 'dksm-gn-pdelete-yes', () => {
+          removePuzzle(r.id); confirmDel = null; status = `Deleted the notes for puzzle ${r.id}.`; render();
+        }));
+        acts.appendChild(button('Keep', 'dksm-gn-cancel', () => { confirmDel = null; render(); }));
+      } else {
+        if (!r.here) {
+          const a = el('a', 'dksm-gn-open', 'Open puzzle');
+          a.href = puzzleUrl(r.id);
+          acts.appendChild(a);
+        }
+        acts.appendChild(button('Export', 'dksm-gn-pexport', () => exportNotes(r.id)));
+        acts.appendChild(button('Delete', 'dksm-gn-pdelete', () => { confirmDel = r.id; render(); }));
+      }
+      row.appendChild(acts);
+      list.appendChild(row);
+    }
+    panel.appendChild(list);
+  }
+
+  // One note in the list, with its buttons.
+  function item(n) {
+    const box = el('div', 'dksm-gn-item' + (n.id === openId ? ' dksm-gn-item-open' : ''));
+    box.dataset.note = letter(n.id);
+    const row = el('div', 'dksm-gn-row');
+    row.setAttribute('role', 'button');
+    row.appendChild(badge(n.id));
+    row.appendChild(el('span', 'dksm-gn-title', firstLine(n.text) || cellsLabel(n.cells)));
+    row.appendChild(el('span', 'dksm-gn-count', `${n.cells.length} cell${n.cells.length === 1 ? '' : 's'}`));
+    row.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleOpen(n.id); });
+    box.appendChild(row);
+    if (n.id !== openId) return box;
+    const body = el('div', 'dksm-gn-body');
+    // The title already shows the first line: the body shows the rest, if any.
+    const lines = String(n.text || '').split('\n');
+    const firstAt = lines.findIndex((l) => l.trim());
+    const more = lines.slice(firstAt + 1).join('\n').trim();
+    if (firstAt === -1 || more) body.appendChild(el('div', 'dksm-gn-text', firstAt === -1 ? '' : more));
+    body.appendChild(el('div', 'dksm-gn-cells', 'Cells: ' + cellsLabel(n.cells) + (n.calc ? ' · Calculator: ' + calcText(n.calc) : '')));
+    const acts = el('div', 'dksm-gn-actions');
+    const playing = !(puzzle() && puzzle().hasBeenSolved);
+    if (playing) acts.appendChild(button('Select cells', 'dksm-gn-select', () => { selectCells(n.id); render(); }));
+    if (playing && selection().length) acts.appendChild(button('Use selected cells', 'dksm-gn-use', () => useSelection(n.id)));
+    if (n.calc) acts.appendChild(button('Restore Calculator', 'dksm-gn-calc', () => {
+      status = restoreCalc(n.calc) ? `Calculator set to ${calcText(n.calc)}.` : 'The Calculator could not be set.';
+      hidePanel(); // the Calculator is under the list
+    }));
+    acts.appendChild(button('Edit', 'dksm-gn-edit-button', () => { editing = { id: n.id, cells: n.cells, text: n.text, keepCalc: !!n.calc }; showPanel(); }));
+    acts.appendChild(button('Delete', 'dksm-gn-delete', () => deleteNote(n.id)));
+    body.appendChild(acts);
+    box.appendChild(body);
+    return box;
+  }
+
+  // The box for writing or changing a note.
+  function editBox() {
+    const box = el('div', 'dksm-gn-edit');
+    const id = editing.id == null ? data.next : editing.id;
+    const top = el('div', 'dksm-gn-row');
+    top.appendChild(badge(id));
+    top.appendChild(el('span', 'dksm-gn-title', editing.id == null ? 'New note' : 'Edit note'));
+    box.appendChild(top);
+    const ta = el('textarea');
+    ta.rows = 4;
+    ta.value = editing.text;
+    ta.setAttribute('aria-label', 'Note ' + letter(id));
+    ta.addEventListener('input', () => { editing.text = ta.value; });
+    box.appendChild(ta);
+    const snap = readCalc();
+    const old = editing.id != null && (data.notes.find((x) => x.id === editing.id) || {}).calc;
+    let keep = null;
+    if (snap || old) {
+      const lab = el('label', 'dksm-gn-keep');
+      keep = el('input');
+      keep.type = 'checkbox';
+      keep.checked = editing.keepCalc;
+      keep.addEventListener('change', () => { editing.keepCalc = keep.checked; });
+      lab.appendChild(keep);
+      lab.appendChild(document.createTextNode(' Save the Calculator with this note (' + calcText(snap || old) + ')'));
+      box.appendChild(lab);
+    }
+    const acts = el('div', 'dksm-gn-actions');
+    acts.appendChild(button('Save', 'dksm-gn-save', () => saveEdit(ta.value, !!(keep && keep.checked))));
+    acts.appendChild(button('Cancel', 'dksm-gn-cancel', () => { editing = null; status = ''; render(); }));
+    box.appendChild(acts);
+    return box;
+  }
+
+  // The question before removing the oldest puzzle's notes, with an Export button.
+  function confirmBox() {
+    const c = confirmRemove;
+    const box = el('div', 'dksm-gn-confirm');
+    const when = c.opened ? new Date(c.opened).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : 'a while ago';
+    box.appendChild(el('p', null, `You keep notes for up to ${c.limit} puzzles. To make room, the ${c.count} note${c.count === 1 ? '' : 's'} for puzzle ${c.victim} (last opened ${when}) will be removed.`));
+    const acts = el('div', 'dksm-gn-actions');
+    acts.appendChild(button(`Export puzzle ${c.victim} first`, 'dksm-gn-export-one', () => { exportNotes(c.victim); }));
+    acts.appendChild(button('Remove and save', 'dksm-gn-remove', () => { const then = c.then; removePuzzle(c.victim); confirmRemove = null; then(); }));
+    acts.appendChild(button('Cancel', 'dksm-gn-cancel', () => { confirmRemove = null; render(); }));
+    box.appendChild(acts);
+    const lab = el('label', 'dksm-gn-keep');
+    const quiet = el('input');
+    quiet.type = 'checkbox';
+    quiet.checked = !!settings.quietRemoval;
+    quiet.addEventListener('change', () => { settings.quietRemoval = quiet.checked; saveSettings(); hubAnnounce(); });
+    lab.appendChild(quiet);
+    lab.appendChild(document.createTextNode(' From now on, remove the oldest notes without asking'));
+    box.appendChild(lab);
+    return box;
+  }
+
+  // ---- the Notes tab: on the inside bottom edge of the Combinations window, every layout ----
+  // "Notes", or how many notes the selected cell has ("2 notes"). The Advanced calculator puts a matching tab
+  // in the Calculator window.
+  function updatePill() {
+    const inner = document.querySelector('#puzzleCombinations .controls-inner');
+    let pill = document.getElementById(PILL_ID);
+    if (!inner || !on()) {
+      if (pill) pill.remove();
+      if (inner) {
+        inner.classList.remove('dksm-has-notes-tab');
+        const row = inner.querySelector(':scope > .dksm-tab-row');
+        if (row && !row.children.length) row.remove();
+      }
+      return;
+    }
+    if (!pill) {
+      pill = el('a', 'dksm-tool-tab');
+      pill.id = PILL_ID;
+      pill.setAttribute('role', 'button');
+      pill.setAttribute('tabindex', '0');
+      pill.title = 'Notes for the selected cells (N)';
+      // A tap here must not reach the site (it would switch tabs or clear the selection).
+      for (const type of ['mousedown', 'touchstart']) pill.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+      const go = () => {
+        // "2 notes": that cell's notes. "Notes": view the selection's note, or start one, as N does.
+        const first = notesAt(cursor() || {})[0];
+        if (panelOpen) { hidePanel(); return; }
+        if (!first) { noteAction(); return; }
+        openId = first.id;
+        decorateAll();
+        showPanel();
+      };
+      let lastTouch = 0;
+      pill.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); lastTouch = Date.now(); go(); });
+      pill.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (Date.now() - lastTouch > 600) go(); });
+      pill.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(); } });
+    }
+    // Every layout: one row of tabs shared with Shortcuts (Touchscreen: − ! Show/Hide Reset), P-lock and Cell
+    // colours (Laptop/Desktop), so the Notes tab is just the pencil, with how many notes the cell has ("✎2").
+    let home = inner.querySelector(':scope > .dksm-tab-row');
+    if (!home) {
+      home = el('div', 'dksm-tab-row');
+      inner.appendChild(home);
+    }
+    pill.style.order = '0';
+    if (pill.parentNode !== home) home.insertBefore(pill, home.firstChild);
+    inner.classList.add('dksm-has-notes-tab');
+    const cur = cursor();
+    const n = cur ? notesAt(cur).length : 0;
+    pill.textContent = '✎' + (n ? n : '');
+    pill.title = !n ? 'Notes for the selected cells (N)' : (n === 1 ? '1 note' : n + ' notes') + ' on this cell (N)';
+  }
+
+  // ---- buttons ----
+  function installButtons() {
+    // Phone: the right end of the timer row, first page of the Menu tab.
+    const timer = document.querySelector('#puzzleSmallMenu li.sm-menu-timer');
+    if (timer && !timer.querySelector('.dksm-gn-button')) {
+      const b = el('span', 'dksm-gn-button');
+      b.setAttribute('role', 'button');
+      b.appendChild(el('span', 'dksm-gn-button-label', 'Notes'));
+      b.appendChild(el('span', 'dksm-gn-button-count'));
+      // The row itself pauses the timer: this part must not.
+      for (const type of ['mousedown', 'touchstart', 'touchend', 'mouseup']) b.addEventListener(type, (e) => e.stopPropagation());
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); noteAction(); });
+      timer.appendChild(b);
+    }
+    updateButtons();
+  }
+  // Show or hide the Notes buttons with the on/off switch.
+  function updateButtons() {
+    for (const b of document.querySelectorAll('.dksm-gn-button')) b.style.display = on() ? '' : 'none';
+    for (const c of document.querySelectorAll('.dksm-gn-button-count')) c.textContent = on() && data.notes.length ? String(data.notes.length) : '';
+  }
+  // N, the Notes button and the long-press Note: view the note the selection belongs to, else start a new one.
+  function noteAction() {
+    if (!on()) return;
+    const cells = selection().length ? selection() : (cursor() ? [cursor()] : []);
+    const playing = !(puzzle() && puzzle().hasBeenSolved);
+    if (!cells.length) { openFromButton(); return; }
+    // The notes holding every selected cell.
+    const common = data.notes.filter((n) => cells.every((c) => n.cells.some(([r, col]) => r === c.row && col === c.column)));
+    if (common.length) {
+      const last = common.find((n) => n.id === data.last);
+      openId = (last || common[0]).id;
+      editing = null;
+      view = 'list';
+      status = '';
+      decorateAll();
+      showPanel();
+      return;
+    }
+    if (playing) startNew(cells); else openFromButton();
+  }
+  // The Notes button: open the panel at the selection's note, or start one.
+  function openFromButton() {
+    if (!on()) return;
+    const cur = cursor();
+    const mine = cur ? notesAt(cur) : [];
+    openId = mine.length ? mine[0].id : (data.notes.some((n) => n.id === data.last) ? data.last : null);
+    editing = null;
+    decorateAll();
+    showPanel();
+  }
+  // Shortcuts' long-press popup gets a Notes tab (Shortcuts 0.4.0 and later; older ones get a "Note" button). The tab
+  // shows the note that holds every selected cell, ready to edit, or a new one for them: Save, All notes (the
+  // Notes panel) and Delete.
+  function fillNotePane(pane, pop) {
+    pane.textContent = '';
+    const cells = selection().length ? selection() : (cursor() ? [cursor()] : []);
+    const pairs = cells.map(rc);
+    const common = data.notes.filter((n) => cells.length && cells.every((c) => n.cells.some(([r, col]) => r === c.row && col === c.column)));
+    const note = common.find((n) => n.id === data.last) || common[0] || null;
+    const playing = !(puzzle() && puzzle().hasBeenSolved);
+    const ta = el('textarea', 'dksm-gn-pop-text');
+    ta.value = note ? note.text : (pairs.length ? cellsLabel(pairs) + ': ' : '');
+    ta.disabled = !cells.length;
+    pane.appendChild(ta);
+    const row = el('div', 'dksm-gn-pop-row');
+    const act = (text, cls, fn, disabled) => {
+      const b = el('button', 'dksm-unit-b ' + cls, text);
+      b.type = 'button';
+      b.disabled = !!disabled;
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (!b.disabled) fn(); });
+      row.appendChild(b);
+    };
+    const closePop = () => { const x = pop.querySelector('.dksm-unit-close'); if (x) x.click(); else pop.remove(); }; // Shortcuts tidies up
+    act('Save', 'dksm-gn-pop-save', () => {
+      const text = ta.value;
+      if (note) {
+        note.text = text;
+        note.updated = Date.now();
+        data.last = note.id;
+        persist();
+        decorateAll();
+        render();
+        flash(`Note ${letter(note.id)} saved`);
+      } else {
+        editing = { id: null, cells: pairs, text, keepCalc: false };
+        saveEdit(text, false);
+        flash('Note saved');
+      }
+      closePop();
+    }, !cells.length || (!note && !playing));
+    act('All notes', 'dksm-gn-pop-all', () => { closePop(); noteAction(); });
+    act('Delete', 'dksm-gn-pop-del', () => { deleteNote(note.id); flash(`Note ${letter(note.id)} deleted`); closePop(); }, !note);
+    pane.appendChild(row);
+    pane.appendChild(el('div', 'dksm-unit-hint', note ? `Note ${letter(note.id)}, for the selected cells.` : 'A new note for the selected cells.'));
+  }
+  // Add the Notes tab to the Shortcuts long-press menu whenever it opens.
+  function watchUnitPopup() {
+    new MutationObserver(() => {
+      const pop = document.getElementById('dksm-unit-popup');
+      if (!pop || !on() || pop.querySelector('.dksm-gn-popup, [data-tab="note"]')) return;
+      const tabs = pop.querySelector('.dksm-unit-tabs');
+      if (tabs) {
+        const tab = el('button', 'dksm-unit-tab', 'Notes');
+        tab.type = 'button';
+        tab.dataset.tab = 'note';
+        const pane = el('div', 'dksm-unit-pane');
+        pane.dataset.pane = 'note';
+        pane.hidden = true;
+        // Runs before Shortcuts' own tab handler (on the row), which then shows the pane.
+        tab.addEventListener('click', () => fillNotePane(pane, pop));
+        const close = tabs.querySelector('.dksm-unit-close');
+        tabs.insertBefore(tab, close || null);
+        pop.appendChild(pane);
+        return;
+      }
+      const b = el('button', 'dksm-gn-popup', 'Note');
+      b.type = 'button';
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pop.remove();
+        noteAction();
+      });
+      pop.appendChild(b);
+    }).observe(document.body, { childList: true });
+  }
+  // Desktop: N views the selection's note, or starts a new one (see noteAction).
+  function installKeys() {
+    window.addEventListener('keydown', (e) => {
+      if (!on() || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || (e.keyCode || e.which) !== 78) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (W.DKS.modal && W.DKS.modal.isVisible && W.DKS.modal.isVisible()) return;
+      e.preventDefault();
+      noteAction();
+    }, true);
+  }
+
+  // ---- hooking in ----
+  function install() {
+    const dks = W.DKS;
+    if (!dks || !dks.Puzzle || !dks.Cell || !dks.Board || !dks.puzzle || !dks.puzzle.board || !pid()) return false;
+    const t0 = performance.now();
+    loadIndex();
+    data = loadPuzzle(pid());
+    loadMs = performance.now() - t0;
+    if (data.notes.length) persist(); // marks this puzzle as just opened
+    const cp = dks.Cell.prototype;
+    if (!cp.render[PATCH_FLAG]) {
+      const render0 = cp.render;
+      cp.render = forPage(function () {
+        const result = render0.apply(this, arguments);
+        try { decorate(this); } catch (e) { /* never break the site */ }
+        return result;
+      });
+      cp.render[PATCH_FLAG] = true;
+    }
+    // The site empties the Combinations window each time it redraws it (a click away from the grid, a pause,
+    // a new selection): put the Notes tab back every time, not only when the selection changes.
+    const lp = dks.CombinationsList && dks.CombinationsList.prototype;
+    if (lp && typeof lp._render === 'function' && !lp._render[PATCH_FLAG]) {
+      const render1 = lp._render;
+      lp._render = forPage(function () {
+        const result = render1.apply(this, arguments);
+        try { if (W.DKS.puzzle && this === W.DKS.puzzle._combinations) updatePill(); } catch (e) { /* never break the site */ }
+        return result;
+      });
+      lp._render[PATCH_FLAG] = true;
+    }
+    const pp = dks.Puzzle.prototype;
+    if (!pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG]) {
+      const update = pp.updateControlsBasedOnHighlightedCells;
+      pp.updateControlsBasedOnHighlightedCells = forPage(function () {
+        const result = update.apply(this, arguments);
+        try { if (!editing && !confirmRemove) render(); else updatePill(); } catch (e) { /* ignore */ }
+        return result;
+      });
+      pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG] = true;
+    }
+    // Every timer tick the site takes focus away from any text box but its Calculator's: not from ours.
+    if (typeof pp.onTimerTick === 'function' && !pp.onTimerTick[PATCH_FLAG]) {
+      const tick = pp.onTimerTick;
+      pp.onTimerTick = forPage(function () {
+        const a = document.activeElement;
+        if (a && a.closest && a.closest('#' + PANEL_ID)) return undefined;
+        return tick.apply(this, arguments);
+      });
+      pp.onTimerTick[PATCH_FLAG] = true;
+    }
+    if (typeof pp.onPuzzleSolved === 'function' && !pp.onPuzzleSolved[PATCH_FLAG]) {
+      const solved = pp.onPuzzleSolved;
+      pp.onPuzzleSolved = forPage(function () {
+        const result = solved.apply(this, arguments);
+        try { if (data.notes.length) persist(); render(); } catch (e) { /* ignore */ }
+        return result;
+      });
+      pp.onPuzzleSolved[PATCH_FLAG] = true;
+    }
+    // Start Again (after the site's "Are you sure?") wipes this puzzle's notes.
+    const bp = dks.Board.prototype;
+    if (typeof bp.startAgain === 'function' && !bp.startAgain[PATCH_FLAG]) {
+      const again = bp.startAgain;
+      bp.startAgain = forPage(function () {
+        const result = again.apply(this, arguments);
+        try {
+          if (this === board() && data.notes.length) {
+            const n = data.notes.length;
+            data = { next: 0, last: null, notes: [] };
+            openId = null;
+            editing = null;
+            persist();
+            decorateAll();
+            render();
+            updateButtons();
+            flash(`Start Again: ${n} note${n === 1 ? '' : 's'} cleared.`);
+          }
+        } catch (e) { /* ignore */ }
+        return result;
+      });
+      bp.startAgain[PATCH_FLAG] = true;
+    }
+    installButtons();
+    installKeys();
+    watchUnitPopup();
+    watchKeyboard();
+    window.addEventListener('resize', () => { if (panelOpen) render(); else updatePill(); });
+    decorateAll();
+    render();
+    return true;
+  }
+
+  // Show or take away everything when the script is switched on or off.
+  function applyOnOff() {
+    if (!on()) hidePanel();
+    decorateAll();
+    render();
+  }
+
+  // ---- style ----
+  function installStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      #dksm-unit-popup .dksm-gn-pop-text { display: block; width: 100%; box-sizing: border-box; height: 92px; margin: 0; padding: 8px; border-radius: 6px;
+        border: 1px solid #dfe3ea; background: #f4f5f8; color: #222; font: 14px/1.35 system-ui, sans-serif; resize: none; }
+      html.dark-mode #dksm-unit-popup .dksm-gn-pop-text { background: #1f2430; color: #fff; border-color: #57627c; }
+      #dksm-unit-popup .dksm-gn-pop-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-top: 6px; }
+      .dksm-gn-marks { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 40%; display: flex; justify-content: center;
+        flex-wrap: wrap; gap: 1px 3px; font: 800 clamp(10px, 1.4vw + 5px, 15px)/1 system-ui, sans-serif;
+        pointer-events: none; z-index: 3; }
+      .dksm-gn-marks.dksm-gn-by-sum { left: 62%; width: 24%; flex-wrap: nowrap; }
+      .dksm-gn-marks span { display: block; }
+      .dksm-gn-marks .dksm-gn-more { color: #333; }
+      html.dark-mode .dksm-gn-marks .dksm-gn-more { color: #ddd; }
+      .dksm-gn-tint { position: absolute; inset: 0; opacity: .2; pointer-events: none; z-index: 2; }
+      #puzzleSmallMenu li.sm-menu-timer { position: relative; }
+      #puzzleSmallMenu li.sm-menu-timer .dksm-gn-button { position: absolute; top: 0; right: 0; bottom: 0; width: 46%;
+        display: flex; align-items: center; justify-content: center; gap: .3em; font-size: .9em;
+        border-left: 1px solid rgba(255,255,255,.18); }
+      #puzzleSmallMenu li.sm-menu-timer .dksm-gn-button-count:not(:empty) { min-width: 1.4em; padding: 0 .3em; border-radius: .7em;
+        background: #227832; color: #fff; font-size: .8em; line-height: 1.4em; text-align: center; }
+      #puzzleSmallMenu ul.second-page li.sm-menu-timer .dksm-gn-button { display: none !important; }
+      #${PANEL_ID} { box-sizing: border-box; font: 14px/1.35 system-ui, sans-serif; color: #222; background: #fff; }
+      html.dark-mode #${PANEL_ID} { background: #212632; color: #e8e8e8; }
+      #${PANEL_ID}.dksm-gn-overlay { position: fixed; z-index: 2147483640; overflow: auto; padding: 8px 10px 12px;
+        box-shadow: 0 -3px 12px rgba(0,0,0,.3); }
+      #${PANEL_ID} .dksm-gn-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+      #${PANEL_ID} h3 { margin: 0; font-size: 17px; }
+      #${PANEL_ID} button { padding: 5px 10px; font: inherit; cursor: pointer; border-radius: 4px;
+        border: 1px solid rgba(128,128,128,.5); background: transparent; color: inherit; }
+      #${PANEL_ID} button.dksm-gn-new, #${PANEL_ID} button.dksm-gn-save { background: #227832; border-color: #227832; color: #fff; font-weight: 600; }
+      #${PANEL_ID} button.dksm-gn-new { width: 100%; padding: 8px; margin-bottom: 6px; text-align: left; overflow-wrap: anywhere; }
+      #${PANEL_ID} .dksm-gn-hint { margin: 4px 0 8px; font-size: 13px; opacity: .75; }
+      #${PANEL_ID} .dksm-gn-section { margin: 8px 0 2px; font-size: 12px; font-weight: 700; opacity: .7; text-transform: uppercase; letter-spacing: .03em; }
+      #${PANEL_ID} .dksm-gn-item { border-top: 1px solid rgba(128,128,128,.3); }
+      #${PANEL_ID} .dksm-gn-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; cursor: pointer; }
+      #${PANEL_ID} .dksm-gn-badge { flex: none; min-width: 1.6em; padding: 0 .25em; box-sizing: border-box; text-align: center;
+        font-weight: 800; border: 2px solid; border-radius: 4px; line-height: 1.4; }
+      #${PANEL_ID} .dksm-gn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #${PANEL_ID} .dksm-gn-item-open .dksm-gn-title { font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; }
+      #${PANEL_ID} .dksm-gn-count { flex: none; font-size: 12px; opacity: .65; }
+      #${PANEL_ID} .dksm-gn-body { padding: 0 0 8px; }
+      #${PANEL_ID} .dksm-gn-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 4px; }
+      #${PANEL_ID} .dksm-gn-cells { font-size: 12px; opacity: .7; margin-bottom: 6px; }
+      #${PANEL_ID} .dksm-gn-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      #${PANEL_ID} textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 6px;
+        border-radius: 4px; border: 1px solid rgba(128,128,128,.6); background: transparent; color: inherit; resize: vertical; }
+      #${PANEL_ID} .dksm-gn-keep { display: block; margin-top: 6px; font-size: 13px; }
+      #${PANEL_ID} .dksm-gn-confirm p { margin: 4px 0 8px; }
+      #${PANEL_ID} .dksm-gn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px;
+        padding-top: 8px; border-top: 1px solid rgba(128,128,128,.3); font-size: 13px; }
+      #${PANEL_ID} .dksm-gn-limit select { font: inherit; color: inherit; background: transparent; }
+      html.dark-mode #${PANEL_ID} .dksm-gn-limit select option { background: #212632; }
+      #${PANEL_ID} .dksm-gn-head-actions { display: flex; gap: 6px; }
+      #${PANEL_ID} .dksm-gn-summary { font-size: 13px; margin-bottom: 8px; }
+      #${PANEL_ID} .dksm-gn-totals { font-weight: 700; font-size: 14px; }
+      #${PANEL_ID} .dksm-gn-timing { opacity: .75; }
+      #${PANEL_ID} .dksm-gn-filter { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
+      #${PANEL_ID} .dksm-gn-filter button.dksm-gn-on { background: #227832; border-color: #227832; color: #fff; font-weight: 600; }
+      #${PANEL_ID} .dksm-gn-bulk { margin: 0 0 6px; }
+      #${PANEL_ID} .dksm-gn-prow { border-top: 1px solid rgba(128,128,128,.3); padding: 6px 0; }
+      #${PANEL_ID} .dksm-gn-here .dksm-gn-pline b { color: #227832; }
+      html.dark-mode #${PANEL_ID} .dksm-gn-here .dksm-gn-pline b { color: #6fdc84; }
+      #${PANEL_ID} .dksm-gn-pinfo { opacity: .8; font-size: 13px; }
+      #${PANEL_ID} .dksm-gn-prow .dksm-gn-actions { margin-top: 4px; align-items: center; }
+      #${PANEL_ID} a.dksm-gn-open { padding: 5px 10px; border-radius: 4px; border: 1px solid rgba(128,128,128,.5); color: inherit; text-decoration: none; }
+      #${PANEL_ID} .dksm-gn-ask { font-weight: 600; }
+      #${PANEL_ID} .dksm-gn-quiet { flex-basis: 100%; }
+      #${PANEL_ID} .dksm-gn-tools { margin-top: 0; padding-top: 0; border-top: 0; }
+      #${PANEL_ID} .dksm-gn-tools + .dksm-gn-status { margin: 0 0 6px; }
+      #${PANEL_ID} button.dksm-gn-pdelete-yes, #${PANEL_ID} button.dksm-gn-delete-solved-yes { background: #b3261e; border-color: #b3261e; color: #fff; }
+      #${PANEL_ID} .dksm-gn-status { font-size: 13px; min-height: 1.2em; margin-top: 6px; }
+      #${PANEL_ID}.dksm-gn-side { border-radius: 6px; box-shadow: 0 4px 18px rgba(0,0,0,.35); border: 1px solid rgba(128,128,128,.35); }
+      #puzzleCombinations .controls-inner.dksm-has-notes-tab { padding-bottom: 26px; }
+      .dksm-tool-tab { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 5; display: inline-flex;
+        align-items: center; gap: 3px; padding: 3px 12px 2px; border-radius: 7px 7px 0 0; background: #227832; color: #fff !important;
+        font: 600 12px/1.4 system-ui, sans-serif; white-space: nowrap; cursor: pointer; user-select: none; text-decoration: none !important; }
+      .dksm-tool-tab:hover { filter: brightness(1.12); }
+      #puzzleCombinations .controls-inner.dksm-has-notes-tab:has(> .dksm-tab-row) { padding-bottom: 37px; }
+      .dksm-tab-row { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; align-items: flex-end; gap: 3px; padding: 0 3px; pointer-events: none; }
+      .dksm-tab-row > * { position: relative !important; left: auto !important; bottom: auto !important; transform: none !important; pointer-events: auto;
+        flex: 1 1 0; max-width: 64px; min-width: 0 !important; height: 33px !important; padding: 0 !important; font-size: 19px !important; border-radius: 8px 8px 0 0 !important; }
+      .dksm-tab-row > .dksm-tool-tab { justify-content: center; box-sizing: border-box; }
+      #dksm-notes-flash { position: fixed; z-index: 2147483645; left: 50%; top: 18%; transform: translateX(-50%); max-width: 90vw;
+        padding: 8px 14px; border-radius: 6px; background: rgba(34,120,50,.95); color: #fff; text-align: center;
+        font: 600 15px/1.3 system-ui, sans-serif; pointer-events: none; box-shadow: 0 3px 12px rgba(0,0,0,.3); }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  // ---- Tampermonkey menu: one on/off item, on puzzle pages ----
+  if (ON_PUZZLE && typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Cell notes: on / off', () => {
+      settings = Object.assign({}, settings, { enabled: !on() });
+      saveSettings();
+      applyOnOff();
+    });
+  }
+
+  // ---- DKS Scripts settings panel (scripts/dks-settings.user.js) ----
+  // Scripts can't read each other's Tampermonkey storage, so they talk through the page, two ways at once:
+  // attributes on a shared hidden element (#dksm-bus), which every script sees whatever sandbox it runs in,
+  // and page events carrying JSON strings. This script announces itself and its settings; the settings
+  // script sends back changes, which are saved here and applied at once.
+  const HUB_ID = 'cell-notes';
+  const HUB_SCHEMA = [
+    { key: 'enabled', label: 'On' },
+    { key: 'marks', label: 'Show note letters on the grid' },
+    { key: 'quietRemoval', label: 'Over the puzzle limit, remove the oldest notes without asking' },
+  ];
+  // The shared hidden element, made if no other script has made it yet.
+  function hubBus() {
+    let bus = document.getElementById('dksm-bus');
+    if (!bus) {
+      bus = document.createElement('div');
+      bus.id = 'dksm-bus';
+      bus.hidden = true;
+      (document.body || document.documentElement).appendChild(bus);
+    }
+    return bus;
+  }
+  // Tell the settings panel this script's name, version, settings and their values.
+  function hubAnnounce() {
+    const version = typeof GM_info !== 'undefined' && GM_info.script ? GM_info.script.version : '';
+    const json = JSON.stringify({ id: HUB_ID, name: 'Cell notes', version, settings: HUB_SCHEMA, values: settings });
+    try { hubBus().setAttribute('data-a-' + HUB_ID, json); } catch (err) { /* ignore */ }
+    document.dispatchEvent(new CustomEvent('dksm:announce', { detail: json }));
+  }
+  // A change from the settings panel: take only this script's own values, save them and apply them.
+  function hubApply(text) {
+    let msg = null;
+    try { msg = JSON.parse(text); } catch (err) { return; }
+    if (!msg || msg.id !== HUB_ID || !msg.values || typeof msg.values !== 'object') return;
+    const next = Object.assign({}, settings);
+    for (const { key } of HUB_SCHEMA) if (typeof msg.values[key] === 'boolean') next[key] = msg.values[key];
+    settings = next;
+    saveSettings();
+    if (ON_PUZZLE) applyOnOff();
+    hubAnnounce();
+  }
+  // Listen both ways: page events, and changes to the shared element's attributes.
+  document.addEventListener('dksm:hello', hubAnnounce);
+  document.addEventListener('dksm:set', (e) => hubApply(e.detail));
+  try {
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.attributeName === 'data-hello') hubAnnounce();
+        else if (r.attributeName === 'data-s-' + HUB_ID) hubApply(hubBus().getAttribute(r.attributeName));
+      }
+    }).observe(hubBus(), { attributes: true });
+  } catch (err) { /* ignore */ }
+  hubAnnounce();
+  if (!ON_PUZZLE) return; // the rest is the puzzle feature itself
+
+  // ---- start ----
+  // Wait (up to ~10s) for the site's puzzle; if it never appears, do nothing.
+  installStyle();
+  let tries = 0;
+  const wait = setInterval(() => {
+    tries += 1;
+    if (install() || tries > 40) clearInterval(wait);
+  }, 250);
+})();
