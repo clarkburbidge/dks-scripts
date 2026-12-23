@@ -2,7 +2,7 @@
 
 Read this before writing or changing any player-facing text: the Settings panel's Info and Instructions (`DOCS` in `scripts/dks-settings.user.js`), the promo sheet (`docs/promo/index.html`), and the README.
 
-It records how KillerFun (Clark) wants the docs to sound. Every rule here comes from his own edits or requests, with the date and what it replaced.
+It records how Clark (@KillerFundoku on YouTube) wants the docs to sound. Every rule here comes from his own edits or requests, with the date and what it replaced.
 
 ## How this guide grows
 

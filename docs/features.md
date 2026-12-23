@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.5.30
+## Settings (the DKS Scripts panel) · 0.5.31
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -169,7 +169,7 @@ Colours go in through Entry modes (below).
 | Selected coloured cells | Both | Colour at 75% under the pink highlight, outline round the selection | | main | ✓ |
 | Saved per puzzle | Both | In this browser | | main | ✓ |
 
-## Corner marks · 0.1.7
+## Corner marks · 0.1.8
 
 Corner marks go in through Entry modes (below).
 
@@ -178,18 +178,18 @@ Corner marks go in through Entry modes (below).
 | Corner marks | Both | Small digits in the corners of a cell (Snyder notation); the site's pencil marks stay in the middle. A mark is added to the selected cells, or taken off when they all have it | | main | ✓ |
 | Set order | Both | Smallest digit first: top right, bottom right, bottom left, top left (right of the cage sum), middle bottom, middle right, middle left; up to 7 (middle top is kept for Cell notes' letters) | | main | ✓ |
 | Hidden under a digit | Both | A placed digit hides the cell's marks; they come back when it goes | | main | ✓ |
-| Clear takes them off | Both | The site's Clear (CLEAR, or C) clears the selected cells' corner marks too; long-press Clear tab "Corner marks" (with Shortcuts) | | main | ✓ |
+| Clear takes them off | Both | The site's Clear (CLEAR, or C) clears the selected cells' corner marks too; long-press Clear tab "Corner marks" (with Shortcuts); Start Again takes every corner mark off | | main | ✓ |
 | Undo and saving | Both | Each change is one Undo step; kept per puzzle in this browser | | main | ✓ |
 
-## Entry modes · 0.1.3
+## Entry modes · 0.1.4
 
 Offers each mode only when its script (Cell colours, Corner marks) is installed and on. On its own it does nothing.
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Hold flag | Touchscreen | Select cells, hold a number key: tap its colour or corner mark to put it in, or the colour wheel or corner pad icon to switch pads. The keys enter digits when you lift your finger; small colour dots show each key's colour | Touchscreen: hold a number key for a flag ... (on) | main | ✓ |
-| Colour and corner pads | Touchscreen | A tap puts that colour or corner mark in; CLEAR takes them off (corner pad: white digits). Hold a key for its digit, the other pad, or the number pad icon | same | main | ✓ |
-| Hold FILL | Touchscreen | A long press on FILL (shown instead of CLEAR on a cell with no digit or marks) takes colours and corner marks off, one Undo step (on a pad, just its marks); a quick tap still fills | same | main | ✓ |
+| Colour and corner pads | Touchscreen | A tap puts that colour or corner mark in. These pads always show CLEAR (never FILL), and it takes off only that pad's marks (corner pad: white digits). Hold a key for its digit, the other pad, or the number pad icon | same | main | ✓ |
+| Hold FILL | Touchscreen | Number pad: CLEAR takes everything off; on a cell with no digit or pencil marks it shows FILL, and a long press on FILL takes just the colours and corner marks off, one Undo step; a quick tap still fills | same | main | ✓ |
 | Mode keys | Laptop/Desktop | A numbers, S corner marks, D colours (by key position); Escape back to numbers. In a mode a digit adds or takes off its mark, C clears them, Backspace still Undo | Laptop/Desktop: A numbers, S corner marks, D colours ... (on) | main | ✓ |
 | Mode tab | Laptop/Desktop | Tab beside ✎ and P-lock in Combinations: 123, corner icon or colour wheel; a click moves to the next mode | same | main | ✓ |
 | Colour bar | Laptop/Desktop | Colour mode only: a bar under the grid with each number's colour; click to colour the selected cells | same | main | ✓ |
@@ -210,7 +210,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 
 ## Ideas on the roadmap
 
-Not built yet, so not in the docs: more grid flashes like P-lock's, for Snapshots, Redo or Undo with nothing left, fade keys, hidden button keys, timer and Start Again keys, Fill, Cell notes and on/off toggles. KillerFun is considering them; see [roadmap.md](roadmap.md).
+Not built yet, so not in the docs: more grid flashes like P-lock's, for Snapshots, Redo or Undo with nothing left, fade keys, hidden button keys, timer and Start Again keys, Fill, Cell notes and on/off toggles. Clark is considering them; see [roadmap.md](roadmap.md).
 
 ## Not for players
 
