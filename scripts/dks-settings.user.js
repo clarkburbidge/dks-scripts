@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.30
+// @version      0.5.31
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -314,7 +314,8 @@
         'With Entry modes: Touchscreen, hold a number key and tap its corner mark, or tap the corner pad icon for the corner pad (1 2 3 4 shows over the grid). Laptop/Desktop: S switches the number keys to corner marks (A back to numbers), and the tab in Combinations shows the corner icon.',
         'A corner mark is added to the selected cells, or taken off when they all have it already, as with notes.',
         'The marks go in a set order, smallest digit first: top right, bottom right, bottom left, top left (right of the cage sum), then middle bottom, middle right and middle left. Up to 7 in a cell: the middle of the top edge is kept for Cell notes\' letters.',
-        'A cell with a digit hides its corner marks; they come back when the digit goes. The site\'s Clear (CLEAR, or C) takes the corner marks off the selected cells too.',
+        'A cell with a digit hides its corner marks; they come back when the digit goes. The site\'s Clear (CLEAR, or C) takes the corner marks off the selected cells too. On Touchscreen the number pad shows CLEAR instead of FILL while a selected cell has corner marks.',
+        'Start Again takes every corner mark off the puzzle as well.',
         'Touchscreen, with Shortcuts: long-press a cell, then Clear, then Corner marks to take them off a row, column, box, cage, band, stack, the selection or the whole grid. All clears them too. One Undo brings them back.',
         'Each change is one step on Undo. Corner marks are kept for each puzzle in this browser.',
       ],

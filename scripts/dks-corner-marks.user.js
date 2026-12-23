@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Corner marks
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.7
+// @version      0.1.8
 // @description  On Daily Killer Sudoku: corner pencil marks (Snyder notation), beside the site's centre marks. Put in through the Entry modes script: S switches the number keys to corner marks on Laptop/Desktop; on Touchscreen, hold a number key for its corner mark, or switch the number pad to a corner pad.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -34,8 +34,10 @@
 // - Keys and taps: none of its own; Entry modes passes them on.
 // - The site's code: it adds a step after the site draws a cell, to put that cell's corner marks back, and puts
 //   its changes on the site's Undo list. It wraps the site's Clear so that Clear also takes the selected cells'
-//   corner marks off, in the same Undo step; the site's Clear still runs as normal. It never changes your
-//   digits or notes.
+//   corner marks off, in the same Undo step; the site's Clear still runs as normal. After the site sets up
+//   the number pad for the selected cells, it shows CLEAR instead of FILL when one of them has corner marks.
+//   After the site's Start Again, it takes this puzzle's corner marks off too. It never changes your digits or
+//   notes.
 // - For Entry modes and Shortcuts, it offers small functions on the page: on, toggle (a corner mark for the
 //   selected cells), has and clear (used by the long-press menu's Clear tab).
 //
@@ -55,12 +57,15 @@
 //   Up to 7 marks a cell.
 // - A cell with a digit in it hides its corner marks (they come back when the digit goes).
 // - The site's Clear (CLEAR key, or C) also takes the corner marks off the selected cells, in the same Undo step.
+//   On Touchscreen the number pad shows CLEAR, not FILL, while a selected cell has corner marks.
+// - Start Again (after the site's "Are you sure?") takes every corner mark of the puzzle off.
 // - Each change is one step on the site's Undo. Marks are saved in this browser for each puzzle.
 // What it touches, in more detail:
 // - Network: nothing. Storage: this script's own Tampermonkey storage (settings, and the marks per puzzle).
 // - Page: small spans inside the site's cell elements, put back each time the site redraws a cell.
-// - Site code: wraps Cell.render (to put the marks back) and Board._toggleValueInHighlightedCells (so Clear takes
-//   the marks off too); adds stand-in entries to the site's Undo list. Offers W.__dksmCornerMarks to other scripts.
+// - Site code: wraps Cell.render (to put the marks back), Board._toggleValueInHighlightedCells (so Clear takes
+//   the marks off too), Board.startAgain (so Start Again does too) and Puzzle.updateControlsBasedOnHighlightedCells
+//   (CLEAR instead of FILL on the number pad); adds stand-in entries to the site's Undo list. Offers W.__dksmCornerMarks to other scripts.
 
 (function () {
   'use strict';
@@ -128,6 +133,16 @@
   function allCells() {
     const b = board();
     return b && b._cells ? [].concat(...b._cells) : [];
+  }
+  // True when one of the selected cells (without a digit) shows corner marks: the number pad then offers CLEAR.
+  function selectionHasMarks() {
+    const b = board();
+    if (!b || !on() || !Array.isArray(b.highlightedCells)) return false;
+    return b.highlightedCells.some((c) => !c.value && !c.isValueFixed && !!marks[keyOf(c)]);
+  }
+  // Ask the site to set up its number pad again (FILL or CLEAR) once the marks have changed.
+  function refreshPad() {
+    try { const p = puzzle(); if (p && typeof p.updateControlsBasedOnHighlightedCells === 'function') p.updateControlsBasedOnHighlightedCells(); } catch (e) { /* ignore */ }
   }
 
   // ---- drawing ----
@@ -220,6 +235,7 @@
     }
     saveMarks();
     paintAll();
+    refreshPad();
   }
   // A stand-in "cell" that holds the marks of these cells as they are now (taken once, here).
   function undoStand(keys) {
@@ -272,6 +288,7 @@
     }
     saveMarks();
     paintAll();
+    refreshPad();
     const p = puzzle();
     if (p) p._hasChangedSinceLastSave = true;
     return true;
@@ -294,6 +311,7 @@
         for (const k of keys) delete marks[k];
         saveMarks();
         paintAll();
+        refreshPad();
         return stand;
       },
     };
@@ -354,9 +372,43 @@
         for (const k of keys) delete marks[k];
         saveMarks();
         paintAll();
+        refreshPad();
         return result;
       });
       bp._toggleValueInHighlightedCells[PATCH_FLAG] = true;
+    }
+    // Start Again (the site's "Yes" after "Are you sure?") clears every cell and empties the Undo list: the
+    // corner marks of this puzzle go too.
+    if (bp && typeof bp.startAgain === 'function' && !bp.startAgain[PATCH_FLAG]) {
+      const again = bp.startAgain;
+      bp.startAgain = forPage(function () {
+        const result = again.apply(this, arguments);
+        try {
+          if (this === board() && Object.keys(marks).length) {
+            marks = {};
+            saveMarks();
+            paintAll();
+            refreshPad();
+          }
+        } catch (e) { /* ignore */ }
+        return result;
+      });
+      bp.startAgain[PATCH_FLAG] = true;
+    }
+    // The site shows FILL on the number pad when the selected cells hold no digit or pencil mark. Corner marks
+    // count too: with one in the selection, the pad shows CLEAR (which takes them off).
+    const pp = dks.Puzzle && dks.Puzzle.prototype;
+    if (pp && typeof pp.updateControlsBasedOnHighlightedCells === 'function' && !pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG]) {
+      const update = pp.updateControlsBasedOnHighlightedCells;
+      pp.updateControlsBasedOnHighlightedCells = forPage(function () {
+        const result = update.apply(this, arguments);
+        try {
+          const pad = this._numberPad;
+          if (pad && !this._isInCalculatorMode && typeof pad.showClearButton === 'function' && selectionHasMarks()) pad.showClearButton();
+        } catch (e) { /* never break the site */ }
+        return result;
+      });
+      pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG] = true;
     }
     loadMarks();
     paintAll();
