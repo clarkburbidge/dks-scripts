@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Entry modes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.3
+// @version      0.1.4
 // @description  On Daily Killer Sudoku: switch what the number keys give, for Cell colours and Corner marks. Touchscreen: hold a number key for a flag, or switch the number pad to a colour or corner pad. Laptop/Desktop: A numbers, S corner marks, D colours, with a tab in Combinations.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -33,8 +33,9 @@
 // - Keys and taps: on Laptop/Desktop it listens for A, S and D, and while colour or corner mode is on for 1 to 9,
 //   C and Escape (never while you type in a box or a site dialog is open); on Touchscreen, for holds on the
 //   number pad, FILL included. Other keys and taps go to the site. No key is recorded or saved.
-// - The site's code: none wrapped. A digit from the hold flag, and a short tap on FILL, go through the site's own
-//   number pad. Colours and corner marks are changed through the page functions Cell colours and Corner marks
+// - The site's code: one step after the site sets up its number pad for the selected cells: on the colour or
+//   corner pad (Touchscreen) the FILL/CLEAR key always shows CLEAR. A digit from the hold flag, and a short tap
+//   on FILL, go through the site's own number pad. Colours and corner marks are changed through the page functions Cell colours and Corner marks
 //   offer (on, toggle, has, clear), which put each change on the site's Undo.
 //
 // HOW IT WORKS, in more detail
@@ -48,11 +49,13 @@
 //     corner pad icon. Corner mode: its digit, its colour, the number pad icon, the colour wheel. A button shows
 //     only when its script is there.
 //   - Colour pad: every key its colour, its digit small in the corner. Corner pad: each digit small in the top
-//     right corner (white, as the pad is dark in both themes). CLEAR takes the colours or corner marks off.
+//     right corner (white, as the pad is dark in both themes). These pads always show CLEAR (never FILL), and it
+//     takes only the colours, or only the corner marks, off the selected cells.
 //   - With Cell colours, each number key carries a small dot of its colour.
 //   - Switching pads shows a sign over the grid for a second: the colour ring, 1 2 3 4 in the corners, or "123".
-//   - A long press on FILL (shown instead of CLEAR when a cell has no digit or marks) takes the colours and corner
-//     marks off the selected cells, in one Undo step (on the colour or corner pad, just those); a tap still fills.
+//   - Number pad: the site's own FILL/CLEAR (CLEAR takes everything off). A long press on FILL (shown instead of
+//     CLEAR when a cell has no digit or pencil marks) takes the colours and corner marks off the selected cells, in
+//     one Undo step; a tap still fills.
 // Laptop/Desktop:
 //   - A, S and D pick what the number keys 1 to 9 give, by the key's place on the keyboard: A numbers, S corner
 //     marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode, C clears those
@@ -199,6 +202,29 @@
     closeFlag();
     placePad();
     placeDesk();
+    refreshPad();
+  }
+  // Ask the site to set up its number pad again, so the FILL/CLEAR key follows the mode.
+  function refreshPad() {
+    try { const p = puzzle(); if (p && typeof p.updateControlsBasedOnHighlightedCells === 'function') p.updateControlsBasedOnHighlightedCells(); } catch (e) { /* ignore */ }
+  }
+  // After the site picks FILL or CLEAR for the selected cells: on the colour or corner pad, always CLEAR (which
+  // takes off only that pad's marks; the touch handler below sends it there).
+  const PATCH_FLAG = '__dksmEntryModes';
+  function hookControls() {
+    const dks = W.DKS;
+    const pp = dks && dks.Puzzle && dks.Puzzle.prototype;
+    if (!pp || typeof pp.updateControlsBasedOnHighlightedCells !== 'function' || pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG]) return;
+    const update = pp.updateControlsBasedOnHighlightedCells;
+    pp.updateControlsBasedOnHighlightedCells = forPage(function () {
+      const result = update.apply(this, arguments);
+      try {
+        const pad = this._numberPad;
+        if ((colourMode || cornerMode) && touch() && holdOn() && pad && !this._isInCalculatorMode && typeof pad.showClearButton === 'function') pad.showClearButton();
+      } catch (e) { /* never break the site */ }
+      return result;
+    });
+    pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG] = true;
   }
 
   // ---- Laptop/Desktop: A, S, D, the tab in Combinations, the colour bar under the grid ----
@@ -684,7 +710,7 @@
   let tries = 0;
   const wait = setInterval(() => {
     tries += 1;
-    if (puzzle() && puzzle().board) { placePad(); placeDesk(); }
+    if (puzzle() && puzzle().board) { hookControls(); placePad(); placeDesk(); }
     if (tries > 40) clearInterval(wait);
   }, 250);
 })();

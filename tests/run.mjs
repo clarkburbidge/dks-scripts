@@ -1133,14 +1133,14 @@ async function runCornersScenario(page, t) {
     const p2 = await marks();
     add('the corner pad (white digits, the corner sign over the grid): a tap on 6 puts corner mark 6',
       m1 === 'corner' && sign === 'corner' && white === 'rgb(232, 234, 238)' && p2.d === '136' && p2.v === 0, `${m1} ${sign} ${white} ${JSON.stringify(p2)}`);
-    // A cell with only corner marks: the pad shows CLEAR, not FILL.
+    // The corner pad always shows CLEAR, not FILL, even on a cell with only corner marks.
     const shows = () => page.evaluate(() => ({ clear: !!document.getElementById('numberPadButton20')?.offsetParent, fill: !!document.getElementById('numberPadButton21')?.offsetParent }));
     const sh1 = await shows();
     if (sh1.clear) await tapEl('#numberPadButton20');
     const p3 = await marks();
     await key('Backspace');
     const p4 = await marks();
-    add('corner pad: a cell with only corner marks shows CLEAR (not FILL); CLEAR takes them off; Undo puts them back', sh1.clear && !sh1.fill && p3.d === '' && p4.d === '136', `${JSON.stringify(sh1)} ${JSON.stringify(p3)} ${JSON.stringify(p4)}`);
+    add('corner pad: always CLEAR (not FILL, even on a cell with only corner marks); CLEAR takes the corner marks off; Undo puts them back', sh1.clear && !sh1.fill && p3.d === '' && p4.d === '136', `${JSON.stringify(sh1)} ${JSON.stringify(p3)} ${JSON.stringify(p4)}`);
     await hold(6);
     const f2 = await flag();
     await tapEl('#dksm-cc-flag .dksm-cc-numpad');
@@ -1167,14 +1167,15 @@ async function runCornersScenario(page, t) {
     const colOf = () => page.evaluate(([r, c]) => DKS.puzzle.board._cells[r][c].element[0].getAttribute('data-dksm-colour') || '', [ar, ac]);
     const want = C ? '3' : '';
     const q0 = await marks(), c0 = await colOf();
-    // Corner marks count for the site's FILL/CLEAR choice: CLEAR shows, and takes the colour and the marks off.
+    // The number pad keeps the site's own choice: FILL on a cell with only corner marks (and colours); a long
+    // press on it takes them off.
     const sh2 = await shows();
-    if (sh2.clear) await tapEl('#numberPadButton20');
+    if (sh2.fill) await hold(21);
     const q1 = await marks(), c1 = await colOf();
     await key('Backspace');
     const q2 = await marks(), c2 = await colOf();
-    add('number pad: a cell with corner marks shows CLEAR, not FILL; CLEAR takes the colour (with Cell colours) and the corner marks off; one Undo puts them back',
-      sh2.clear && !sh2.fill && q0.d === '13' && c0 === want && q1.d === '' && c1 === '' && q2.d === '13' && c2 === want, `${JSON.stringify(sh2)} ${q0.d}/${c0} ${q1.d}/${c1} ${q2.d}/${c2}`);
+    add('number pad: a cell with only corner marks shows the site\'s FILL; a long press on it takes the colour (with Cell colours) and the corner marks off; one Undo puts them back',
+      sh2.fill && !sh2.clear && q0.d === '13' && c0 === want && q1.d === '' && c1 === '' && q2.d === '13' && c2 === want, `${JSON.stringify(sh2)} ${q0.d}/${c0} ${q1.d}/${c1} ${q2.d}/${c2}`);
     if (C) await key('Backspace');
   } else {
     await key('5');
