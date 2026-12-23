@@ -1133,20 +1133,14 @@ async function runCornersScenario(page, t) {
     const p2 = await marks();
     add('the corner pad (white digits, the corner sign over the grid): a tap on 6 puts corner mark 6',
       m1 === 'corner' && sign === 'corner' && white === 'rgb(232, 234, 238)' && p2.d === '136' && p2.v === 0, `${m1} ${sign} ${white} ${JSON.stringify(p2)}`);
-    if (await page.locator('#numberPadButton20').isVisible()) {
-      await tapEl('#numberPadButton20');
-      const p3 = await marks();
-      await key('Backspace');
-      const p4 = await marks();
-      add('corner pad: CLEAR takes the corner marks off; Undo puts them back', p3.d === '' && p4.d === '136', `${JSON.stringify(p3)} ${JSON.stringify(p4)}`);
-    } else {
-      // The site shows FILL, not CLEAR, on a cell with only corner marks: a long press on it takes them off.
-      await hold(21);
-      const p3 = await marks();
-      await key('Backspace');
-      const p4 = await marks();
-      add('corner pad: a long press on FILL (the site shows it in place of CLEAR here) takes the corner marks off; Undo puts them back', p3.d === '' && p4.d === '136', `${JSON.stringify(p3)} ${JSON.stringify(p4)}`);
-    }
+    // The corner pad always shows CLEAR, not FILL, even on a cell with only corner marks.
+    const shows = () => page.evaluate(() => ({ clear: !!document.getElementById('numberPadButton20')?.offsetParent, fill: !!document.getElementById('numberPadButton21')?.offsetParent }));
+    const sh1 = await shows();
+    if (sh1.clear) await tapEl('#numberPadButton20');
+    const p3 = await marks();
+    await key('Backspace');
+    const p4 = await marks();
+    add('corner pad: always CLEAR (not FILL, even on a cell with only corner marks); CLEAR takes the corner marks off; Undo puts them back', sh1.clear && !sh1.fill && p3.d === '' && p4.d === '136', `${JSON.stringify(sh1)} ${JSON.stringify(p3)} ${JSON.stringify(p4)}`);
     await hold(6);
     const f2 = await flag();
     await tapEl('#dksm-cc-flag .dksm-cc-numpad');
@@ -1173,14 +1167,15 @@ async function runCornersScenario(page, t) {
     const colOf = () => page.evaluate(([r, c]) => DKS.puzzle.board._cells[r][c].element[0].getAttribute('data-dksm-colour') || '', [ar, ac]);
     const want = C ? '3' : '';
     const q0 = await marks(), c0 = await colOf();
-    if (await page.locator('#numberPadButton21').isVisible()) {
-      await hold(21);
-      const q1 = await marks(), c1 = await colOf();
-      await key('Backspace');
-      const q2 = await marks(), c2 = await colOf();
-      add('number pad: a long press on FILL takes the colour (with Cell colours) and the corner marks off; one Undo puts them back',
-        q0.d === '13' && c0 === want && q1.d === '' && c1 === '' && q2.d === '13' && c2 === want, `${q0.d}/${c0} ${q1.d}/${c1} ${q2.d}/${c2}`);
-    }
+    // The number pad keeps the site's own choice: FILL on a cell with only corner marks (and colours); a long
+    // press on it takes them off.
+    const sh2 = await shows();
+    if (sh2.fill) await hold(21);
+    const q1 = await marks(), c1 = await colOf();
+    await key('Backspace');
+    const q2 = await marks(), c2 = await colOf();
+    add('number pad: a cell with only corner marks shows the site\'s FILL; a long press on it takes the colour (with Cell colours) and the corner marks off; one Undo puts them back',
+      sh2.fill && !sh2.clear && q0.d === '13' && c0 === want && q1.d === '' && c1 === '' && q2.d === '13' && c2 === want, `${JSON.stringify(sh2)} ${q0.d}/${c0} ${q1.d}/${c1} ${q2.d}/${c2}`);
     if (C) await key('Backspace');
   } else {
     await key('5');
@@ -1195,7 +1190,18 @@ async function runCornersScenario(page, t) {
   await set(true); await page.waitForTimeout(200);
   const o2 = await marks();
   add('switched off: the corner marks go; switched on: they come back', o1.d === '' && o2.d === '13', `${JSON.stringify(o1)} ${JSON.stringify(o2)}`);
-  await key('Backspace'); await key('Backspace');
+  // Start Again (the site's "Yes") takes every corner mark of the puzzle off, saved ones too.
+  await page.evaluate(() => DKS.puzzle.startAgain());
+  await page.locator('#modal button.btn-danger').filter({ hasText: 'Yes' }).waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => {
+    const m = document.getElementById('modal');
+    const b = m && [...m.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Yes');
+    const i = b && /buttonAction\[(\d+)\]/.exec(b.getAttribute('onclick') || '');
+    if (i) m.buttonAction[Number(i[1])]();
+  });
+  await page.waitForTimeout(600);
+  const sa = await page.evaluate(() => document.querySelectorAll('.dksm-cm').length);
+  add('Start Again takes every corner mark off', o2.d === '13' && sa === 0, `${sa} marks left`);
   return checks;
 }
 

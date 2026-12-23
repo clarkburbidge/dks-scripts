@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Corner marks
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.7
+// @version      0.1.8
 // @description  On Daily Killer Sudoku: corner pencil marks (Snyder notation), beside the site's centre marks. Put in through the Entry modes script: S switches the number keys to corner marks on Laptop/Desktop; on Touchscreen, hold a number key for its corner mark, or switch the number pad to a corner pad.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -34,8 +34,8 @@
 // - Keys and taps: none of its own; Entry modes passes them on.
 // - The site's code: it adds a step after the site draws a cell, to put that cell's corner marks back, and puts
 //   its changes on the site's Undo list. It wraps the site's Clear so that Clear also takes the selected cells'
-//   corner marks off, in the same Undo step; the site's Clear still runs as normal. It never changes your
-//   digits or notes.
+//   corner marks off, in the same Undo step; the site's Clear still runs as normal. After the site's Start
+//   Again, it takes this puzzle's corner marks off too. It never changes your digits or notes.
 // - For Entry modes and Shortcuts, it offers small functions on the page: on, toggle (a corner mark for the
 //   selected cells), has and clear (used by the long-press menu's Clear tab).
 //
@@ -55,12 +55,14 @@
 //   Up to 7 marks a cell.
 // - A cell with a digit in it hides its corner marks (they come back when the digit goes).
 // - The site's Clear (CLEAR key, or C) also takes the corner marks off the selected cells, in the same Undo step.
+// - Start Again (after the site's "Are you sure?") takes every corner mark of the puzzle off.
 // - Each change is one step on the site's Undo. Marks are saved in this browser for each puzzle.
 // What it touches, in more detail:
 // - Network: nothing. Storage: this script's own Tampermonkey storage (settings, and the marks per puzzle).
 // - Page: small spans inside the site's cell elements, put back each time the site redraws a cell.
-// - Site code: wraps Cell.render (to put the marks back) and Board._toggleValueInHighlightedCells (so Clear takes
-//   the marks off too); adds stand-in entries to the site's Undo list. Offers W.__dksmCornerMarks to other scripts.
+// - Site code: wraps Cell.render (to put the marks back), Board._toggleValueInHighlightedCells (so Clear takes
+//   the marks off too), and Board.startAgain (so Start Again
+//   does too); adds stand-in entries to the site's Undo list. Offers W.__dksmCornerMarks to other scripts.
 
 (function () {
   'use strict';
@@ -294,7 +296,7 @@
         for (const k of keys) delete marks[k];
         saveMarks();
         paintAll();
-        return stand;
+            return stand;
       },
     };
     try {
@@ -354,9 +356,26 @@
         for (const k of keys) delete marks[k];
         saveMarks();
         paintAll();
-        return result;
+            return result;
       });
       bp._toggleValueInHighlightedCells[PATCH_FLAG] = true;
+    }
+    // Start Again (the site's "Yes" after "Are you sure?") clears every cell and empties the Undo list: the
+    // corner marks of this puzzle go too.
+    if (bp && typeof bp.startAgain === 'function' && !bp.startAgain[PATCH_FLAG]) {
+      const again = bp.startAgain;
+      bp.startAgain = forPage(function () {
+        const result = again.apply(this, arguments);
+        try {
+          if (this === board() && Object.keys(marks).length) {
+            marks = {};
+            saveMarks();
+            paintAll();
+                  }
+        } catch (e) { /* ignore */ }
+        return result;
+      });
+      bp.startAgain[PATCH_FLAG] = true;
     }
     loadMarks();
     paintAll();
