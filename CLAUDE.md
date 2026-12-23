@@ -1,6 +1,6 @@
 # DKS Scripts
 
-Tampermonkey userscripts that add features and fun to solving puzzles on dailykillersudoku.com. Owner: KillerFun (GitHub `clarkburbidge`).
+Tampermonkey userscripts that add features and fun to solving puzzles on dailykillersudoku.com. Owner: Clark (@KillerFundoku on YouTube; GitHub `clarkburbidge`).
 
 ## How the scripts hook in
 - Scripts match the whole site (`https://www.dailykillersudoku.com/*` and the bare domain) so the settings panel works on every page; each sets `ON_PUZZLE` (paths `/puzzle/`, `/m/`, `/k/`, `/d/puzzle/`), and off puzzle pages runs only its settings-panel block and then returns, with Tampermonkey menu commands and feature code on puzzle pages only. Every new script must do the same.

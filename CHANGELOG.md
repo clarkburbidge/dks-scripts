@@ -30,6 +30,12 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.5.31 (2026-12-23)
+
+- The author and copyright lines say Clark Burbidge.
+- Entry modes' Instructions: the colour and corner pads always show CLEAR, and it takes off only that pad's marks. On the number pad, CLEAR takes everything off, and a long press on FILL takes off just the colours and corner marks.
+- Corner marks' Instructions: Start Again takes every corner mark off the puzzle.
+
 ### 0.5.30 (2026-12-22)
 
 - Licensed under the GNU General Public License, version 3 (GPL-3.0): a copyright and a license line at the top of the script, with no change to how it works.
@@ -304,6 +310,10 @@ New script. Touchscreen and Laptop/Desktop.
 
 ## Corner marks
 
+### 0.1.8 (2026-12-23)
+
+- Start Again takes every corner mark off the puzzle as well.
+
 ### 0.1.7 (2026-12-22)
 
 - Licensed under the GNU General Public License, version 3 (GPL-3.0): a copyright and a license line at the top of the script, with no change to how it works.
@@ -324,6 +334,11 @@ New script. Corner pencil marks, as in Snyder notation: small digits in the corn
 - Each change is one Undo step. Marks are kept for each puzzle in this browser.
 
 ## Entry modes
+
+### 0.1.4 (2026-12-23)
+
+- On Touchscreen, the colour pad and the corner pad always show CLEAR (never FILL), and it takes off only that pad's marks: only the colours, or only the corner marks. Digits and pencil marks stay.
+- The number pad keeps the site's FILL and CLEAR: CLEAR takes everything off, and a long press on FILL takes off just the colours and corner marks.
 
 ### 0.1.3 (2026-12-22)
 

@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.5.30 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.4.6 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.11 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.7 · Entry modes 0.1.3 · Magnify 0.1.2
+**Versions covered:** Settings 0.5.31 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.4.6 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.11 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.4 · Magnify 0.1.2
 
 ## Before you start
 
@@ -218,6 +218,7 @@ Corner marks go in through Entry modes: on Laptop/Desktop S, on Touchscreen hold
 | X9 | Saved | Reload the puzzle; open it on the other layout | The marks come back on both layouts | [ ] | [ ] | [ ] |
 | X10 | Dark mode | Turn on dark mode | Marks easy to read | [ ] | [ ] | [ ] |
 | X11 | In Mag (new in 0.1.6) | Put corner marks in a cell, open Mag on its box | The marks keep their size, in their corners | [ ] | [ ] | [ ] |
+| X12 | Start Again (new in 0.1.8) | Put corner marks in a few cells; Start Again and confirm | Every corner mark is gone | [ ] | [ ] | [ ] |
 
 ## Entry modes (new in 0.1.0)
 
@@ -240,6 +241,9 @@ Install Cell colours and Corner marks too, unless a test says otherwise.
 | Y13 | One script only | Turn off Corner marks: hold a key, press S. Turn it on and turn off Cell colours: hold a key, press D | No corner buttons and S does nothing; then no colour buttons and D does nothing | [ ] | [ ] | [ ] |
 | Y14 | Settings off | Turn off "Touchscreen: hold a number key ..."; then "Laptop/Desktop: A numbers ..." | The number pad works as the site's own; A, S and D do nothing, and the tab and colour bar are gone | [ ] | [ ] | [ ] |
 | Y15 | Escape order (new in 0.1.2) | Laptop/Desktop: in D mode, press M, then Escape twice | First Escape closes Mag, the second goes back to numbers | [ ] | – | – |
+| Y16 | Corner pad shows CLEAR (new in 0.1.4) | Put corner marks (and nothing else) in a cell, select it, switch to the corner pad; tap CLEAR; Undo | The pad shows CLEAR, not FILL; CLEAR takes only the corner marks off; Undo brings them back | – | [ ] | [ ] |
+| Y17 | Colour pad shows CLEAR (new in 0.1.4) | Give a cell with a digit a colour, select it, switch to the colour pad; tap CLEAR | The pad shows CLEAR; only the colour goes, the digit stays | – | [ ] | [ ] |
+| Y18 | Number pad CLEAR and FILL (new in 0.1.4) | On the number pad: select a cell with a digit, a colour and a corner mark, tap CLEAR; Undo. Then a cell with only a colour and a corner mark: hold FILL | CLEAR takes everything off; the empty-of-digits cell shows FILL, and holding it takes just the colour and corner mark off | – | [ ] | [ ] |
 
 ## Magnify (new in 0.1.1)
 

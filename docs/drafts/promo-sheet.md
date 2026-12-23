@@ -33,7 +33,7 @@ Install **Settings** once, and a **DKS Scripts** item appears in the site's menu
 - **Your choice**: Install only the scripts you want, and turn any of them off.
 - **Stays with you**: Settings and notes are kept in your browser. Export them to move devices.
 
-*Footer:* Unofficial add-ons by KillerFun, not made by or affiliated with Daily Killer Sudoku. How to install is on the back.
+*Footer:* Unofficial add-ons by Clark (@KillerFundoku on YouTube), not made by or affiliated with Daily Killer Sudoku. How to install is on the back.
 
 ---
 
