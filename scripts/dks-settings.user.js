@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.31
+// @version      0.5.32
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -285,7 +285,8 @@
         'Touchscreen: select cells, then hold a number key. A flag shows that key\'s colour and corner mark (tap one to put it in the selected cells), then the colour wheel and corner pad icon (tap one to turn the number pad into that pad). Each switch shows a sign over the grid for a moment: the colour ring, 1 2 3 4 in the corners, or 123. A button shows only when its script is installed.',
         'On the colour or corner pad a tap puts that colour or corner mark in the selected cells. These pads always show CLEAR (never FILL), and it takes off only the colours, or only the corner marks; digits and pencil marks stay. Hold a key for its digit and the other pads, including the number pad icon to go back.',
         'With Cell colours, small colour dots on the number keys show which colour each key gives. The number keys enter their digit when you lift your finger.',
-        'On the number pad, CLEAR takes everything off the selected cells: digit, pencil marks, colours and corner marks. A cell with no digit or pencil marks shows FILL instead: hold FILL to take just the colours and corner marks off, in one Undo step. A quick tap still fills.',
+        'On the number pad, CLEAR takes everything off the selected cells: digit, pencil marks, colours and corner marks. A cell with no digit or pencil marks shows FILL instead, and a quick tap still fills.',
+        'Hold FILL or CLEAR for the clear flag, over the number pad: Digit, Pencil, Corner and Colour (and All on the colour and corner pads). Each takes just that off the selected cells, as one Undo step; one with nothing to clear is greyed. The flag stays open for another, until you tap outside it, tap All or press a key. So you can take a digit off and keep its corner marks, or take corner marks off and keep the digit.',
         'Laptop/Desktop: A, S and D pick what the number keys 1 to 9 give: A numbers, S corner marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode a digit adds that colour or corner mark to the selected cells (or takes it off if they all have it), C takes them off, A or Escape goes back to numbers (while Magnify\'s close-up is on, Escape closes that first), and Backspace is still Undo.',
         'Laptop/Desktop: the tab beside ✎ and P-lock in the Combinations window shows 123, the corner icon or the colour wheel (green border); click it for the next mode. In colour mode a colour bar under the grid shows each number\'s colour; click one to colour the selected cells. The site\'s keyboard list shows "A - Number mode", "S - Corner mark mode" and "D - Colour mode".',
       ],

@@ -1133,6 +1133,17 @@ async function runCornersScenario(page, t) {
     const p2 = await marks();
     add('the corner pad (white digits, the corner sign over the grid): a tap on 6 puts corner mark 6',
       m1 === 'corner' && sign === 'corner' && white === 'rgb(232, 234, 238)' && p2.d === '136' && p2.v === 0, `${m1} ${sign} ${white} ${JSON.stringify(p2)}`);
+    // The clear flag: a long press on CLEAR (or FILL) opens it over the number pad; on the corner pad it has All.
+    const cflag = () => page.evaluate(() => { const f = document.querySelector('#dksm-cc-flag.dksm-cc-clear-flag'); if (!f) return null; const key = [...document.querySelectorAll('#numberPadButton20, #numberPadButton21')].find((e) => e.offsetParent); const below = key ? f.getBoundingClientRect().top >= key.getBoundingClientRect().bottom : false; return [...f.querySelectorAll('button')].map((b) => b.dataset.clear + (b.disabled ? '-' : '')).join(' ') + (below ? ' (below)' : ' (not below)'); });
+    const tapClear = (k) => tapEl('#dksm-cc-flag button[data-clear="' + k + '"]');
+    await hold(20);
+    const cf1 = await cflag();
+    await tapClear('all');
+    const cf2 = await cflag(), p3a = await marks();
+    await key('Backspace');
+    const p3b = await marks();
+    add('corner pad: holding CLEAR opens the clear flag below it (Digit and Pencil greyed here, All on this pad); All takes the corner marks off and closes it; Undo puts them back',
+      cf1 === 'digit- pencil- corner' + (C ? ' colour-' : '') + ' all (below)' && cf2 === null && p3a.d === '' && p3b.d === '136', `${cf1} | ${cf2} ${p3a.d} ${p3b.d}`);
     // The corner pad always shows CLEAR, not FILL, even on a cell with only corner marks.
     const shows = () => page.evaluate(() => ({ clear: !!document.getElementById('numberPadButton20')?.offsetParent, fill: !!document.getElementById('numberPadButton21')?.offsetParent }));
     const sh1 = await shows();
@@ -1167,15 +1178,35 @@ async function runCornersScenario(page, t) {
     const colOf = () => page.evaluate(([r, c]) => DKS.puzzle.board._cells[r][c].element[0].getAttribute('data-dksm-colour') || '', [ar, ac]);
     const want = C ? '3' : '';
     const q0 = await marks(), c0 = await colOf();
-    // The number pad keeps the site's own choice: FILL on a cell with only corner marks (and colours); a long
-    // press on it takes them off.
+    // The number pad keeps the site's own FILL on a cell with only corner marks (and colours); holding it opens the
+    // clear flag (no All on the number pad). Each button is one Undo step, and the flag stays open for the next.
     const sh2 = await shows();
-    if (sh2.fill) await hold(21);
-    const q1 = await marks(), c1 = await colOf();
-    await key('Backspace');
+    await hold(21);
+    const nf1 = await cflag();
+    await tapClear('corner');
+    const q1 = await marks(), c1 = await colOf(), nf2 = await cflag();
+    if (C) await tapClear('colour');
+    const q1b = await colOf(), nf3 = await cflag();
+    for (let i = 0; i < (C ? 2 : 1); i++) await key('Backspace');
     const q2 = await marks(), c2 = await colOf();
-    add('number pad: a cell with only corner marks shows the site\'s FILL; a long press on it takes the colour (with Cell colours) and the corner marks off; one Undo puts them back',
-      sh2.fill && !sh2.clear && q0.d === '13' && c0 === want && q1.d === '' && c1 === '' && q2.d === '13' && c2 === want, `${JSON.stringify(sh2)} ${q0.d}/${c0} ${q1.d}/${c1} ${q2.d}/${c2}`);
+    add('number pad: FILL stays on a cell with only corner marks; holding it opens the clear flag (Digit, Pencil, Corner' + (C ? ', Colour' : '') + ', no All); Corner takes just the corner marks off and the flag stays open' + (C ? ', Colour then the colour, and it closes' : '') + '; each is one Undo step',
+      sh2.fill && !sh2.clear && nf1 === 'digit- pencil- corner' + (C ? ' colour' : '') + ' (below)' && q0.d === '13' && c0 === want && q1.d === '' && c1 === want
+        && (C ? nf2 === 'digit- pencil- corner- colour (below)' && q1b === '' && nf3 === null : nf2 === null) && q2.d === '13' && c2 === want,
+      `${JSON.stringify(sh2)} ${nf1} | ${q1.d}/${c1} ${nf2} | ${q1b} ${nf3} | ${q2.d}/${c2}`);
+    // A digit over corner marks: the flag's Digit takes just the digit off, and the corner marks show again.
+    await tapEl('#numberPadButton7');
+    await hold(20);
+    const df1 = await cflag();
+    await tapClear('digit');
+    const d1 = await marks(), df2 = await cflag();
+    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13' })));
+    const df3 = await cflag();
+    await key('Backspace');
+    const d2 = await marks();
+    add('clear flag on a digit over corner marks: Digit takes just the digit off (the corner marks show again; the flag stays open), a key closes it, and Undo puts the digit back',
+      df1 === 'digit pencil- corner' + (C ? ' colour' : '') + ' (below)' && d1.v === 0 && d1.d === '13' && df2 === 'digit- pencil- corner' + (C ? ' colour' : '') + ' (below)' && df3 === null && d2.v === 7,
+      `${df1} | ${JSON.stringify(d1)} ${df2} | ${df3} | ${JSON.stringify(d2)}`);
+    await key('Backspace');
     if (C) await key('Backspace');
   } else {
     await key('5');
@@ -1422,25 +1453,32 @@ async function runColoursScenario(page, t) {
     add('the number pad CLEAR takes the digit and the colours off together; one Undo puts both back',
       k0.v === 5 && !!k0.list && !!k1 && k1.v === 0 && k1.list === '' && k2.v === 5 && k2.list === k0.list, `${JSON.stringify(k0)} ${JSON.stringify(k1)} ${JSON.stringify(k2)}`);
     await key('Backspace');
-    // FILL (shown for a cell with no digit or marks): a long press takes the colours off; a tap still fills.
+    // FILL (shown for a cell with no digit or marks): a long press opens the clear flag, whose Colour takes the
+    // colours off (and closes it, with nothing left to clear); a tap still fills.
     const f0 = await page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; return { v: x.value, marks: x.pencilMarks.length, list: x.element[0].getAttribute('data-dksm-colour') || '', fill: !!document.getElementById('numberPadButton21') && document.getElementById('numberPadButton21').getBoundingClientRect().width > 0 && getComputedStyle(document.getElementById('numberPadButton21')).display !== 'none' }; }, [ar, ac]);
     let f1 = null, f2 = null, f3 = null;
     if (f0.fill && f0.list) {
       await hold(21);
+      const kinds = await page.evaluate(() => { const f = document.querySelector('#dksm-cc-flag.dksm-cc-clear-flag'); return f ? [...f.querySelectorAll('button')].map((b) => b.dataset.clear + (b.disabled ? '-' : '')).join(' ') : null; });
+      await tapEl('#dksm-cc-flag button[data-clear="colour"]');
       f1 = await st();
+      f1.kinds = kinds;
+      f1.open = await page.evaluate(() => !!document.getElementById('dksm-cc-flag'));
       await key('Backspace');
       f2 = await st();
       await tapEl('#numberPadButton21');
       f3 = await page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; return { marks: x.pencilMarks.length, list: x.element[0].getAttribute('data-dksm-colour') || '' }; }, [ar, ac]);
       await key('Backspace');
     }
-    add('a long press on FILL takes the colours off (Undo puts them back); a short tap still fills the notes and keeps the colour',
-      !!f1 && f1.list === '' && f1.v === 0 && f2.list === f0.list && f3.marks > 0 && f3.list === f0.list, `${JSON.stringify(f0)} ${JSON.stringify(f1)} ${JSON.stringify(f2)} ${JSON.stringify(f3)}`);
+    add('a long press on FILL opens the clear flag (Digit, Pencil greyed; Colour); Colour takes the colours off and closes it (Undo puts them back); a short tap still fills the notes and keeps the colour',
+      !!f1 && /^digit- pencil-( corner-)? colour$/.test(f1.kinds) && !f1.open && f1.list === '' && f1.v === 0 && f2.list === f0.list && f3.marks > 0 && f3.list === f0.list, `${JSON.stringify(f0)} ${JSON.stringify(f1)} ${JSON.stringify(f2)} ${JSON.stringify(f3)}`);
   }
   // Off through the settings bus.
   await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-cell-colours', JSON.stringify({ id: 'cell-colours', values: { enabled: false } })));
   await page.waitForTimeout(200);
   const off = await cell();
+  // Entry modes takes its pad away on its next half-second check.
+  await page.waitForFunction(() => !document.getElementById('dksm-cc-pad'), null, { timeout: 1500 }).catch(() => {});
   const offMode = await mode();
   await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-cell-colours', JSON.stringify({ id: 'cell-colours', values: { enabled: true } })));
   await page.waitForTimeout(200);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Entry modes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.4
+// @version      0.1.5
 // @description  On Daily Killer Sudoku: switch what the number keys give, for Cell colours and Corner marks. Touchscreen: hold a number key for a flag, or switch the number pad to a colour or corner pad. Laptop/Desktop: A numbers, S corner marks, D colours, with a tab in Combinations.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -32,10 +32,11 @@
 //   the hidden #dksm-bus element that the DKS Scripts settings panel shares.
 // - Keys and taps: on Laptop/Desktop it listens for A, S and D, and while colour or corner mode is on for 1 to 9,
 //   C and Escape (never while you type in a box or a site dialog is open); on Touchscreen, for holds on the
-//   number pad, FILL included. Other keys and taps go to the site. No key is recorded or saved.
+//   number pad, FILL and CLEAR included. Other keys and taps go to the site. No key is recorded or saved.
 // - The site's code: one step after the site sets up its number pad for the selected cells: on the colour or
 //   corner pad (Touchscreen) the FILL/CLEAR key always shows CLEAR. A digit from the hold flag, and a short tap
-//   on FILL, go through the site's own number pad. Colours and corner marks are changed through the page functions Cell colours and Corner marks
+//   on FILL (or on the number pad's CLEAR), go through the site's own number pad. The clear flag's Digit and Pencil
+//   change the selected cells as the site's own Clear does, and put them on the site's Undo first. Colours and corner marks are changed through the page functions Cell colours and Corner marks
 //   offer (on, toggle, has, clear), which put each change on the site's Undo.
 //
 // HOW IT WORKS, in more detail
@@ -53,9 +54,11 @@
 //     takes only the colours, or only the corner marks, off the selected cells.
 //   - With Cell colours, each number key carries a small dot of its colour.
 //   - Switching pads shows a sign over the grid for a second: the colour ring, 1 2 3 4 in the corners, or "123".
-//   - Number pad: the site's own FILL/CLEAR (CLEAR takes everything off). A long press on FILL (shown instead of
-//     CLEAR when a cell has no digit or pencil marks) takes the colours and corner marks off the selected cells, in
-//     one Undo step; a tap still fills.
+//   - Number pad: the site's own FILL/CLEAR (CLEAR takes everything off; a tap on FILL still fills).
+//   - A long press on FILL or CLEAR, on any pad, opens the clear flag over the number pad: Digit, Pencil, Corner
+//     (with Corner marks), Colour (with Cell colours), and All on the colour and corner pads. Each button clears
+//     that from the selected cells, as its own Undo step; one with nothing to clear is greyed. The flag stays open
+//     for another, until a tap outside it, All, a key or a mode switch.
 // Laptop/Desktop:
 //   - A, S and D pick what the number keys 1 to 9 give, by the key's place on the keyboard: A numbers, S corner
 //     marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode, C clears those
@@ -115,24 +118,48 @@
   const holdOn = () => on() && settings.holdPad !== false;
   const keysOn = () => on() && settings.keyboard !== false;
 
-  // A long press on FILL: on the number pad it takes the colours and corner marks off the selected cells, in one
-  // Undo step; on the colour pad just the colours, on the corner pad just the corner marks.
-  function clearByFill() {
-    if (colourMode) return colourSelection(0);
-    if (cornerMode) return cornerSelection(0);
-    const b = board(), p = puzzle();
-    if (!b || !p || !canPlay() || typeof p.addCellsToUndoList !== 'function') return false;
-    const keys = (Array.isArray(b.highlightedCells) ? b.highlightedCells : []).map(keyOf);
-    if (!keys.length) return false;
-    const json = JSON.stringify(keys);
+  // ---- the clear flag (Touchscreen: a long press on FILL or CLEAR) ----
+  // What each button clears from the selected cells: the digit, the pencil marks, the corner marks, the colours,
+  // or all of them. Each tap is one step on the site's Undo (the corner marks and colours through their scripts'
+  // stand-in cells, as Shortcuts' long-press Clear tab does).
+  const CLEAR_KINDS = [['digit', 'Digit'], ['pencil', 'Pencil'], ['corner', 'Corner'], ['colour', 'Colour'], ['all', 'All']];
+  const selected = () => { const b = board(); return b && Array.isArray(b.highlightedCells) ? b.highlightedCells.slice() : []; };
+  const keysJson = (cells) => JSON.stringify(cells.map(keyOf));
+  const hookHas = (h, cells) => { try { return !!(h && cells.length && h.has(keysJson(cells))); } catch (e) { return false; } };
+  // True when the selected cells have something for button kind k to clear.
+  function canClear(k, cells) {
+    const open = cells.filter((c) => !c.isValueFixed);
+    if (k === 'digit') return open.some((c) => c.value);
+    if (k === 'pencil') return open.some((c) => c.pencilMarks && c.pencilMarks.length);
+    if (k === 'corner') return hookHas(corners(), cells);
+    if (k === 'colour') return hookHas(colours(), cells);
+    return ['digit', 'pencil', 'corner', 'colour'].some((x) => canClear(x, cells));
+  }
+  function clearKind(k) {
+    const p = puzzle();
+    const cells = selected();
+    if (!p || !canPlay() || !cells.length || typeof p.addCellsToUndoList !== 'function') return false;
+    const values = k === 'digit' || k === 'all', marks = k === 'pencil' || k === 'all';
+    const hit = cells.filter((c) => !c.isValueFixed && ((values && c.value) || (marks && c.pencilMarks && c.pencilMarks.length)));
     const list = new W.Array();
-    try {
-      for (const h of [colours(), corners()]) {
-        if (h && h.has(json)) { const stand = h.clear(json); if (stand) list.push(stand); }
+    for (const c of hit) list.push(c);
+    for (const [kind, h] of [['corner', corners()], ['colour', colours()]]) {
+      if ((k === kind || k === 'all') && hookHas(h, cells)) {
+        try { const stand = h.clear(keysJson(cells)); if (stand) list.push(stand); } catch (e) { /* those stay */ }
       }
-      if (list.length) p.addCellsToUndoList(list);
-    } catch (e) { /* ignore */ }
-    return list.length > 0;
+    }
+    if (!list.length) return false;
+    // One Undo step: the site records each cell as it is now (the stand-ins recorded their marks before clearing).
+    p.addCellsToUndoList(list);
+    for (const c of hit) {
+      if (values) c.value = 0;
+      if (marks) c.pencilMarks.splice(0);
+      try { c.removeErrorTint(); } catch (e) { /* ignore */ }
+      c.render();
+    }
+    p._hasChangedSinceLastSave = true;
+    refreshPad();
+    return true;
   }
 
   // ---- Touchscreen: the number pad ----
@@ -505,6 +532,53 @@
     flagTimer = setTimeout(closeFlag, 4000);
   }
 
+  // The clear flag drops just below the held FILL or CLEAR key, over the number pad (never over the grid). It stays
+  // open after a tap, with the used button greyed, until a tap outside it, All, a key or a mode switch closes it.
+  // All shows only on the colour and corner pads (on the number pad a tap on CLEAR already clears everything).
+  function showClearFlag(d) {
+    closeFlag();
+    const r = visibleRect(padEl(d));
+    if (!r) return;
+    const f = document.createElement('div');
+    f.id = FLAG_ID;
+    f.className = 'dksm-cc-clear-flag';
+    const kinds = CLEAR_KINDS.filter(([k]) => (k !== 'corner' || corners()) && (k !== 'colour' || colours()) && (k !== 'all' || colourMode || cornerMode));
+    for (const [k, label] of kinds) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dksm-cc-clr' + (k === 'all' ? ' dksm-cc-clr-all' : '');
+      b.dataset.clear = k;
+      b.textContent = label;
+      f.appendChild(b);
+    }
+    const update = () => {
+      const cells = selected();
+      let any = false;
+      for (const b of f.querySelectorAll('button[data-clear]')) { b.disabled = !canClear(b.dataset.clear, cells); any = any || !b.disabled; }
+      return any;
+    };
+    if (!update()) return;
+    document.body.appendChild(f);
+    const fw = f.offsetWidth;
+    const left = Math.max(4, Math.min(window.innerWidth - fw - 4, r.left + r.width / 2 - fw / 2));
+    Object.assign(f.style, { left: left + 'px', top: Math.round(r.bottom + 8) + 'px' });
+    f.style.setProperty('--dksm-cc-arrow', Math.round(r.left + r.width / 2 - left) + 'px');
+    const act = (e) => {
+      const b = e.target.closest && e.target.closest('button[data-clear]');
+      e.preventDefault();
+      e.stopPropagation();
+      if (!b || b.disabled) return;
+      const k = b.dataset.clear;
+      if (clearKind(k)) { try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) { /* ignore */ } }
+      if (k === 'all' || !update()) closeFlag();
+    };
+    let lastTouch = 0;
+    f.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    f.addEventListener('touchend', (e) => { lastTouch = Date.now(); act(e); });
+    f.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+    f.addEventListener('click', (e) => { if (Date.now() - lastTouch > 600) act(e); else { e.preventDefault(); e.stopPropagation(); } });
+  }
+
   // Touchscreen holds on the number pad: a short tap still enters the digit when the finger lifts; a hold
   // opens the flag instead.
   function installPad() {
@@ -522,9 +596,8 @@
       if (!p || p._isInCalculatorMode) return;
       const d = keyAt(e.target);
       const digit = d >= 1 && d <= 9;
-      // FILL: a long press takes the colours off the selected cells (the site shows FILL, not CLEAR, on a cell
-      // with no digit or marks); a short tap still fills.
-      if (!digit && d !== FILL_KEY && !((colourMode || cornerMode) && d === CLEAR_KEY)) return;
+      // FILL and CLEAR: a long press opens the clear flag; a short tap does what it did.
+      if (!digit && d !== FILL_KEY && d !== CLEAR_KEY) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       clearTimeout(held && held.timer);
@@ -537,12 +610,13 @@
           showFlag(d);
           try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* ignore */ }
         }, LONG_PRESS_MS);
-      } else if (d === FILL_KEY) {
+      } else {
         const h = held;
         h.timer = setTimeout(() => {
           if (held !== h) return;
           h.long = true;
-          if (clearByFill()) { try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* ignore */ } }
+          showClearFlag(d);
+          try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* ignore */ }
         }, LONG_PRESS_MS);
       }
     }, { capture: true, passive: false });
@@ -554,13 +628,15 @@
       e.preventDefault();
       e.stopImmediatePropagation();
       if (h.long || e.type === 'touchcancel') return;
-      if (h.d === CLEAR_KEY) { if (cornerMode) cornerSelection(0); else colourSelection(0); return; }
+      if (h.d === CLEAR_KEY) { if (cornerMode) cornerSelection(0); else if (colourMode) colourSelection(0); else enterDigit(CLEAR_KEY); return; }
       if (h.d === FILL_KEY) { enterDigit(FILL_KEY); return; }
       if (colourMode) colourSelection(h.d);
       else if (cornerMode) cornerSelection(h.d);
       else enterDigit(h.d);
     };
     document.addEventListener('touchend', end, { capture: true, passive: false });
+    // A key closes the clear flag (Touchscreen with a keyboard).
+    window.addEventListener('keydown', () => { const f = document.getElementById(FLAG_ID); if (f && f.classList.contains('dksm-cc-clear-flag')) closeFlag(); }, true);
     document.addEventListener('touchcancel', end, { capture: true, passive: false });
     window.addEventListener('resize', () => setTimeout(placePad, 60));
     window.addEventListener('scroll', () => placePad(), { passive: true });
@@ -608,6 +684,10 @@
       #${FLAG_ID} .dksm-cc-cpad { background: #3d4558; display: grid; grid-template-columns: repeat(3, 10px); grid-auto-rows: 10px; gap: 2px; place-content: center; }
       #${FLAG_ID} .dksm-cc-cpad i { position: relative; background: rgba(232,234,238,.25); border-radius: 2px; }
       #${FLAG_ID} .dksm-cc-cpad i::after { content: ""; position: absolute; top: 1px; right: 1px; width: 3px; height: 3px; border-radius: 50%; background: #e8eaee; }
+      #${FLAG_ID}.dksm-cc-clear-flag::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #2a3040; }
+      #${FLAG_ID} button.dksm-cc-clr { width: auto; min-width: 58px; padding: 0 8px; background: #3d4558; color: #fff; font: 600 15px/46px system-ui, sans-serif; }
+      #${FLAG_ID} button.dksm-cc-clr-all { background: #8a2f2f; }
+      #${FLAG_ID} button.dksm-cc-clr[disabled] { opacity: .35; cursor: default; }
       #${TAB_ID} { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; background: #2b313c;
         box-shadow: inset 0 0 0 2px #2fa046; color: #e8eaee !important; cursor: pointer; user-select: none; text-decoration: none !important; }
       #${TAB_ID}:hover { filter: brightness(1.2); }
