@@ -31,6 +31,14 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.5.36 (2026-12-25)
+
+- Cell notes' Instructions: the order strip, and Save beside the close in the long-press Notes tab.
+
+### 0.5.35 (2026-12-25)
+
+- Cell notes' Instructions: the "Start with" buttons.
+
 ### 0.5.34 (2026-12-24)
 
 - The Long-press menu's install link, so the panel can install it and show "Update to x.y.z".
@@ -183,6 +191,16 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - With nothing faded and no Calculator, Fill is the site's own. Undo works as usual.
 
 ## Cell notes
+
+### 0.4.13 (2026-12-25)
+
+- **Order strip:** after you pick a "Start with" button, a strip of the note's cells shows under the starters. Drag a cell onto another, or tap one and then the other, to swap them. The signs stay where they are.
+- Touchscreen: the long-press menu's Notes tab has a Save at the top, next to the close, so you can save while the on-screen keyboard is up.
+- The author line says Clark Burbidge.
+
+### 0.4.12 (2026-12-25)
+
+- **Start with buttons** above a new note: A, B: (the usual start), A + B =, A − B =, A = B +, A = B − and A = B. The cells go in the order you selected them. With three or more cells the sign goes between each cell after the first, such as "R5C4 = R5C5 + R5C6 +". A tap changes only the note's first line, so the rest is kept. With one cell, only A, B: works.
 
 ### 0.4.11 (2026-12-22)
 

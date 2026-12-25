@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.5.34
+## Settings (the DKS Scripts panel) · 0.5.36
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -124,14 +124,16 @@ Touchscreen only. Moved out of Shortcuts in Shortcuts 0.5.0; Cell notes' Notes t
 | One-innie, one-outie pairs | Both | Select whole units only: each pair is listed under the sums | | main | ✓ |
 | Overlap warning | Both | Overlapping units, e.g. row 9 + column 3: says why it can't count | | main | ✓ |
 
-## Cell notes · 0.4.11
+## Cell notes · 0.4.13
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Write a note on any group of cells | Both | Select cells, then the green ✎ tab on the bottom edge of the Combinations window (Touchscreen: inside the Comb tab), or N. Touchscreen also: the Notes button in the Menu tab, or Note in the long-press popup | | main | ✓ |
+| Start with buttons | Both | Above a new note: A, B: / A + B = / A − B = / A = B + / A = B − / A = B, cells in the order selected; with 3 or more cells the sign goes between each after the first; replaces only the first line; one cell: only A, B: | | main | ✓ |
+| Order strip | Both | Under the starters once you pick one: drag a cell onto another, or tap one then the other, to swap them; signs stay put | | main | ✓ |
 | Note box above the on-screen keyboard | Touchscreen | Automatic while you type a note | | main | ✓ |
 | Notes tab shows the cell's notes | Both | ✎, or ✎2 when the selected cell has two notes, on every layout. Tap to see them | | main | ✓ |
-| Notes in the long-press menu | Touchscreen | Long-press, Notes tab: the note holding every selected cell, ready to edit, or a new one; Save, All notes, Delete | | main | ✓ |
+| Notes in the long-press menu | Touchscreen | Long-press, Notes tab: the note holding every selected cell, ready to edit, or a new one; Save (also at the top, beside ✕), All notes, Delete | | main | ✓ |
 | Notes opens the note you selected | Both | N, the Notes button, the long-press menu's Notes tab or the ✎ tab: if every selected cell is in one note, it opens that note; with no noted cell selected, it starts a new note; a mix of notes, or noted and plain cells, starts a new note. Cancel in a new note goes to the list | | main | ✓ |
 | Letter marks on the grid | Both | Automatic: coloured letter in the middle of the top edge of each cell (up to 3, then 2 and +; right of the cage sum in a sum cell), never reused in a puzzle | Show note letters on the grid (on) | main | ✓ |
 | Notes list | Both | Open a note to tint its cells | | main | ✓ |

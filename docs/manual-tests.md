@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.5.34 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.5.0 · Long-press menu 0.1.1 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.11 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
+**Versions covered:** Settings 0.5.36 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.5.0 · Long-press menu 0.1.1 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.13 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
 
 ## Before you start
 
@@ -154,6 +154,11 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | E11 | Notes in the long-press menu (new in 0.4.7) | Select two noted cells in one note, long-press, Notes tab; edit, Save. Then on plain cells: write, Save; All notes; Delete | Opens that note ready to edit; a new note for plain cells; All notes opens the Notes panel; Delete removes it | – | [ ] | [ ] |
 | E12 | Notes box in dark mode (new in 0.4.8) | Turn on dark mode in Preferences, select a cell, long-press, Notes tab | The Notes box has a dark background and white text | – | [ ] | [ ] |
 | E13 | Letter place (new in 0.4.10) | Put four notes on one cell; put a note on a cell with a cage sum; add corner marks to a noted cell | Letters in the middle of the top edge: 2 letters and a + for four notes; in the sum cell one letter right of the sum; corner marks stay clear of the letters | [ ] | [ ] | [ ] |
+| E14 | Start with (new in 0.4.12) | Select R5C4 then R5C5, open a new note; tap each Start with button in turn; then type a second line and tap A + B = again. Test upright and sideways | "R5C4, R5C5:", "R5C4 + R5C5 =", "R5C4 − R5C5 =", "R5C4 = R5C5 +", "R5C4 = R5C5 −", "R5C4 = R5C5"; each tap changes only the first line, so the second line stays | [ ] | [ ] | [ ] |
+| E15 | Start with three cells (new in 0.4.12) | Select R5C4, R5C5, R5C6 in that order, new note, tap A = B + | "R5C4 = R5C5 + R5C6 +" | [ ] | [ ] | [ ] |
+| E16 | Start with one cell (new in 0.4.12) | Select one cell, new note, tap each Start with button | Only A, B: works; the others do nothing | [ ] | [ ] | [ ] |
+| E17 | Order strip (new in 0.4.13) | After E15, drag R5C6 onto R5C4 in the strip; then tap R5C5 and then R5C6. Test upright and sideways | The strip shows under the starters; the cells swap each time and the first line follows, with the signs where they were | [ ] | [ ] | [ ] |
+| E18 | Save at the top (new in 0.4.13) | Long-press a cell, Notes tab, type a note with the on-screen keyboard up; tap Save beside ✕ | The note is saved without closing the keyboard first | – | [ ] | [ ] |
 | E2 | Note box and keyboard | Write a note | The box moves above the on-screen keyboard | – | [ ] | [ ] |
 | E3 | Tab shows the count (new in 0.4.5) | Select a cell with two notes, then a plain cell | ✎2, then ✎, on both layouts; the tabs are one 33px row | [ ] | [ ] | [ ] |
 | E4 | Opens the note you selected | Select a noted cell, tap the tab; then select a noted and a plain cell | Opens that note; a mix starts a new note | [ ] | [ ] | [ ] |
