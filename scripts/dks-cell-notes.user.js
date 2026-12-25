@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.4.11
+// @version      0.4.12
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -46,8 +46,10 @@
 
 // Notes on groups of cells, for remembering how you got somewhere.
 //   New note: select any cells, then the Notes button (Touchscreen: right end of the timer row in the Menu tab, or
-//             the Notes tab in the Shortcuts long-press menu; Laptop/Desktop: the Notes panel under the Calculator, or N).
-//             It starts as "R4C3, R5C3: "; everything after its letter is yours to change.
+//             the Notes tab in the Long-press menu; Laptop/Desktop: the Notes panel under the Calculator, or N).
+//             It starts as "R4C3, R5C3: "; everything after its letter is yours to change. "Start with" buttons
+//             swap that first line for a starter: A, B: / A + B = / A - B = / A = B + / A = B - / A = B, with the
+//             cells in the order you selected them (the sign goes between each cell after the first).
 //   View:     the same button or key, when every selected cell is in one note (one cell of B, or several of
 //             B's cells), opens B instead of starting a new note. Cells from two notes, or noted and plain
 //             cells together, start a new note. No selection: the list.
@@ -125,6 +127,45 @@
       rows.get(r).push(c + 1);
     }
     return [...rows].map(([r, cs]) => 'R' + (r + 1) + 'C' + cs.join('')).join(', ');
+  }
+  // Note starters (Clark's templates): a tap puts the selected cells, in the order they were selected, into the
+  // note's first line. Every starter but the first puts its sign between each cell after the first.
+  const STARTERS = [
+    ['A, B:', (l, pairs) => cellsLabel(pairs) + ': '],
+    ['A + B =', (l) => l.join(' + ') + ' = '],
+    ['A \u2212 B =', (l) => l.join(' - ') + ' = '],
+    ['A = B +', (l) => l[0] + ' = ' + l.slice(1).join(' + ') + ' + '],
+    ['A = B \u2212', (l) => l[0] + ' = ' + l.slice(1).join(' - ') + ' - '],
+    ['A = B', (l) => l.join(' = ')],
+  ];
+  // The "Start with" row of starter buttons for a new note on these cells. A tap swaps the note's first line for
+  // the starter (the rest is kept) and puts the cursor at its end; changed(text) passes the new text on.
+  function starterRow(pairs, ta, changed, btnClass) {
+    const wrap = el('div', 'dksm-gn-starters');
+    wrap.appendChild(el('div', 'dksm-gn-starters-label', 'Start with'));
+    const row = el('div', 'dksm-gn-starters-row');
+    const labels = pairs.map(([r, c]) => 'R' + (r + 1) + 'C' + (c + 1));
+    STARTERS.forEach(([name, make], i) => {
+      const b = el('button', 'dksm-gn-starter' + (btnClass ? ' ' + btnClass : ''), name);
+      b.type = 'button';
+      b.setAttribute('data-starter', String(i));
+      b.disabled = !pairs.length || (i > 0 && pairs.length < 2);
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (b.disabled) return;
+        const first = make(labels, pairs);
+        const nl = ta.value.indexOf('\n');
+        ta.value = first + (nl === -1 ? '' : ta.value.slice(nl));
+        row.querySelectorAll('.dksm-gn-starter').forEach((x) => x.classList.toggle('dksm-on', x === b));
+        changed(ta.value);
+        ta.focus();
+        try { ta.setSelectionRange(first.length, first.length); } catch (err) { /* some inputs refuse */ }
+      });
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    return wrap;
   }
   // A note's first line with text, for its title in the list.
   const firstLine = (t) => (String(t || '').split('\n').find((l) => l.trim()) || '').trim();
@@ -835,6 +876,7 @@
     ta.value = editing.text;
     ta.setAttribute('aria-label', 'Note ' + letter(id));
     ta.addEventListener('input', () => { editing.text = ta.value; });
+    if (editing.id == null) box.appendChild(starterRow(editing.cells, ta, (t) => { editing.text = t; }));
     box.appendChild(ta);
     const snap = readCalc();
     const old = editing.id != null && (data.notes.find((x) => x.id === editing.id) || {}).calc;
@@ -982,7 +1024,7 @@
     decorateAll();
     showPanel();
   }
-  // Shortcuts' long-press popup gets a Notes tab (Shortcuts 0.4.0 and later; older ones get a "Note" button). The tab
+  // The Long-press menu (or Shortcuts 0.4.0-0.4.x) gets a Notes tab (older Shortcuts get a "Note" button). The tab
   // shows the note that holds every selected cell, ready to edit, or a new one for them: Save, All notes (the
   // Notes panel) and Delete.
   function fillNotePane(pane, pop) {
@@ -995,6 +1037,7 @@
     const ta = el('textarea', 'dksm-gn-pop-text');
     ta.value = note ? note.text : (pairs.length ? cellsLabel(pairs) + ': ' : '');
     ta.disabled = !cells.length;
+    if (!note && cells.length) pane.appendChild(starterRow(pairs, ta, () => {}, 'dksm-unit-b'));
     pane.appendChild(ta);
     const row = el('div', 'dksm-gn-pop-row');
     const act = (text, cls, fn, disabled) => {
@@ -1004,7 +1047,7 @@
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (!b.disabled) fn(); });
       row.appendChild(b);
     };
-    const closePop = () => { const x = pop.querySelector('.dksm-unit-close'); if (x) x.click(); else pop.remove(); }; // Shortcuts tidies up
+    const closePop = () => { const x = pop.querySelector('.dksm-unit-close'); if (x) x.click(); else pop.remove(); }; // the menu tidies up
     act('Save', 'dksm-gn-pop-save', () => {
       const text = ta.value;
       if (note) {
@@ -1027,7 +1070,7 @@
     pane.appendChild(row);
     pane.appendChild(el('div', 'dksm-unit-hint', note ? `Note ${letter(note.id)}, for the selected cells.` : 'A new note for the selected cells.'));
   }
-  // Add the Notes tab to the Shortcuts long-press menu whenever it opens.
+  // Add the Notes tab to the long-press menu whenever it opens.
   function watchUnitPopup() {
     new MutationObserver(() => {
       const pop = document.getElementById('dksm-unit-popup');
@@ -1040,7 +1083,7 @@
         const pane = el('div', 'dksm-unit-pane');
         pane.dataset.pane = 'note';
         pane.hidden = true;
-        // Runs before Shortcuts' own tab handler (on the row), which then shows the pane.
+        // Runs before the menu's own tab handler (on the row), which then shows the pane.
         tab.addEventListener('click', () => fillNotePane(pane, pop));
         const close = tabs.querySelector('.dksm-unit-close');
         tabs.insertBefore(tab, close || null);
@@ -1179,6 +1222,12 @@
       #dksm-unit-popup .dksm-gn-pop-text { display: block; width: 100%; box-sizing: border-box; height: 92px; margin: 0; padding: 8px; border-radius: 6px;
         border: 1px solid #dfe3ea; background: #f4f5f8; color: #222; font: 14px/1.35 system-ui, sans-serif; resize: none; }
       html.dark-mode #dksm-unit-popup .dksm-gn-pop-text { background: #1f2430; color: #fff; border-color: #57627c; }
+      .dksm-gn-starters-label { font-size: 12px; opacity: .7; margin: 0 0 4px; }
+      .dksm-gn-starters-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 6px; }
+      #dksm-unit-popup .dksm-gn-starter { height: 34px; font-size: 14px; }
+      #${PANEL_ID} .dksm-gn-starter { padding: 6px 4px; white-space: nowrap; }
+      .dksm-gn-starter:disabled { opacity: .35; cursor: default; }
+      .dksm-gn-starter.dksm-on { font-weight: 700; box-shadow: inset 0 0 0 2px currentColor; }
       #dksm-unit-popup .dksm-gn-pop-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-top: 6px; }
       .dksm-gn-marks { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 40%; display: flex; justify-content: center;
         flex-wrap: wrap; gap: 1px 3px; font: 800 clamp(10px, 1.4vw + 5px, 15px)/1 system-ui, sans-serif;

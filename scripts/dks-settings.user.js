@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.34
+// @version      0.5.35
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -268,6 +268,7 @@
         'If every selected cell is in one note, Notes opens that note. With no noted cell selected, or a mix, it starts a new one. Cancel in a new note goes to the list.',
         'The tab reads ✎2 when the selected cell has two notes; tap it to see them.',
         'A note starts with its cells, such as "R4C3, R5C3: "; write the rest. On Touchscreen the note box moves up above the on-screen keyboard.',
+        'Or tap a "Start with" button above a new note to begin it another way, with the cells in the order you selected them: A, B: (the usual start), A + B =, A − B =, A = B +, A = B − or A = B. With three or more cells the sign goes between each cell after the first, such as "R5C4 = R5C5 + R5C6 +". The rest of the note is kept.',
         'Each note gets a letter that is never reused in the puzzle, so "see C" stays true. Open a note in the list to tint its cells.',
         'A note can keep the Calculator\'s size, total and fades, and put them back later.',
         'Saved notes (from the list) shows every puzzle with notes: open, export or delete them, archive solved ones, and set how many puzzles to keep (200 to start). Start Again wipes the puzzle\'s notes.',

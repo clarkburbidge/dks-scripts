@@ -3013,6 +3013,33 @@ async function runNotesScenario(page, t) {
   // (Marks are drawn right to left: the page order "A B" shows as "B A".)
   add('a second note on a shared cell: both letters there', (await marks(4, 2)) === 'A B' && (await marks(4, 4)) === 'B', `${await marks(4, 2)} / ${await marks(4, 4)}`);
 
+  step = '2b';
+  // 2b. "Start with" starters (0.4.12): three cells, in the order selected; the sign goes between each cell after
+  // the first, and the rest of the note is kept. Cancel: nothing saved.
+  await select([[6, 5], [6, 3], [6, 4]]);
+  await noteButton();
+  {
+    const n = await page.locator('#dksm-notes .dksm-gn-starter').count();
+    await page.keyboard.type('\nmore');
+    await press('#dksm-notes .dksm-gn-starter[data-starter="3"]');
+    const v1 = await page.locator('#dksm-notes textarea').inputValue().catch(() => null);
+    await press('#dksm-notes .dksm-gn-starter[data-starter="2"]');
+    const v2 = await page.locator('#dksm-notes textarea').inputValue().catch(() => null);
+    const focus = await page.evaluate(() => document.activeElement && document.activeElement.tagName);
+    add('Start with: 6 starters; A = B + and A − B = use the selection order and keep the rest of the note',
+      n === 6 && v1 === 'R7C6 = R7C4 + R7C5 + \nmore' && v2 === 'R7C6 - R7C4 - R7C5 = \nmore' && focus === 'TEXTAREA', `${n} starters, "${v1}", "${v2}", focus ${focus}`);
+  }
+  await press('#dksm-notes .dksm-gn-cancel');
+  await close();
+  await select([[6, 5]]);
+  await noteButton();
+  {
+    const dis = await page.evaluate(() => [...document.querySelectorAll('#dksm-notes .dksm-gn-starter')].map((b) => b.disabled ? 0 : 1).join(''));
+    add('Start with, one cell: only A, B: works', dis === '100000', dis);
+  }
+  await press('#dksm-notes .dksm-gn-cancel');
+  await close();
+
   step = '3';
   // 3. Tapping a cell that has notes: a "2 notes" tab; the list shows that cell's notes first, first open.
   await close();
