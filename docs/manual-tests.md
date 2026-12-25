@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.5.31 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.4.6 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.11 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.4 · Magnify 0.1.2
+**Versions covered:** Settings 0.5.32 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.4.6 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.11 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
 
 ## Before you start
 
@@ -230,7 +230,7 @@ Install Cell colours and Corner marks too, unless a test says otherwise.
 | Y2 | Digits on lift | Tap and lift 5 on a cell | 5 goes in when you lift your finger; small colour dots on the keys | – | [ ] | [ ] |
 | Y3 | Corner pad | Hold a key, tap the corner pad icon; tap 3; then CLEAR | 1 2 3 4 over the grid; the pad's digits are white; 3 goes in a corner; CLEAR takes the corner marks off | – | [ ] | [ ] |
 | Y4 | Colour pad and back | Hold a key, tap the colour wheel; tap 6; hold a key, tap the number pad icon | The colour ring over the grid; the cells turn blue; 123 over the grid and the number pad is back | – | [ ] | [ ] |
-| Y5 | Hold FILL | Give an empty cell a colour and a corner mark, select it, hold FILL; Undo; tap FILL on an empty cell | The hold takes both off in one step; Undo brings both back; the tap fills as usual | – | [ ] | [ ] |
+| Y5 | FILL still fills | Select an empty cell; tap FILL quickly | The cell fills as the site does; no flag opens | – | [ ] | [ ] |
 | Y6 | Mode keys | Select cells: D then 4; S then 4; A then 4; D then Escape | Green colour; corner mark 4; digit 4; Escape back to numbers | [ ] | – | – |
 | Y7 | C and Backspace in a mode | In D mode press C; in S mode press C; then Backspace | C clears only colours, then only corner marks; Backspace is still Undo | [ ] | – | – |
 | Y8 | Mode tab | Click the tab beside ✎ and P-lock a few times | 123, the corner icon, the colour wheel (green border), then 123 again; the mode follows | [ ] | – | – |
@@ -243,7 +243,10 @@ Install Cell colours and Corner marks too, unless a test says otherwise.
 | Y15 | Escape order (new in 0.1.2) | Laptop/Desktop: in D mode, press M, then Escape twice | First Escape closes Mag, the second goes back to numbers | [ ] | – | – |
 | Y16 | Corner pad shows CLEAR (new in 0.1.4) | Put corner marks (and nothing else) in a cell, select it, switch to the corner pad; tap CLEAR; Undo | The pad shows CLEAR, not FILL; CLEAR takes only the corner marks off; Undo brings them back | – | [ ] | [ ] |
 | Y17 | Colour pad shows CLEAR (new in 0.1.4) | Give a cell with a digit a colour, select it, switch to the colour pad; tap CLEAR | The pad shows CLEAR; only the colour goes, the digit stays | – | [ ] | [ ] |
-| Y18 | Number pad CLEAR and FILL (new in 0.1.4) | On the number pad: select a cell with a digit, a colour and a corner mark, tap CLEAR; Undo. Then a cell with only a colour and a corner mark: hold FILL | CLEAR takes everything off; the empty-of-digits cell shows FILL, and holding it takes just the colour and corner mark off | – | [ ] | [ ] |
+| Y18 | Number pad CLEAR (new in 0.1.4) | On the number pad: select a cell with a digit, a colour and a corner mark, tap CLEAR; Undo | CLEAR takes everything off; Undo brings it all back | – | [ ] | [ ] |
+| Y19 | Clear flag on the corner pad (new in 0.1.5) | Give two cells corner marks and a colour, select them, switch to the corner pad; hold CLEAR; tap All | A flag opens just below CLEAR, over the number pad, with Digit, Pencil, Corner, Colour and All; All clears them and closes the flag | – | [ ] | [ ] |
+| Y20 | Clear flag from FILL (new in 0.1.5) | On the number pad, select a cell with only corner marks and a colour; hold FILL; tap Corner, then Colour; then Undo twice | Digit and Pencil are greyed; Corner takes the corner marks off and the flag stays open; Colour takes the colour off and the flag closes (nothing left); each Undo brings one back | – | [ ] | [ ] |
+| Y21 | Take a digit off, keep corner marks (new in 0.1.5) | Put corner marks in a cell, then a digit over them; hold CLEAR; tap Digit; tap outside the flag | The digit goes and the corner marks show again; the tap outside closes the flag | – | [ ] | [ ] |
 
 ## Magnify (new in 0.1.1)
 
