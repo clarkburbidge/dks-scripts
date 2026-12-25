@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.33
+// @version      0.5.34
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -84,7 +84,7 @@
     { id: 'button-visibility', name: 'Hide play buttons', url: GIST + 'cd5b43e45217091c8fe2ecae017daa0d/raw/dks-button-visibility.user.js' },
     { id: 'calculator-keeps-selection', name: 'Calculator keeps selection', url: GIST + 'c81ec8b2b1933cef27ff1677e227179d/raw/dks-calculator-keeps-selection.user.js' },
     { id: 'shortcuts', name: 'Shortcuts', url: GIST + 'd014744fcc30b0a8cd69f2b28c352f1e/raw/dks-shortcuts.user.js' },
-    { id: 'long-press-menu', name: 'Long-press menu', url: '' },
+    { id: 'long-press-menu', name: 'Long-press menu', url: GIST + '291d9b529766b4dc8ff853be4db4f611/raw/dks-long-press-menu.user.js' },
     { id: 'p-lock', name: 'P-lock', url: GIST + '5ef989b5a38ed9e72a4859692ffc4f78/raw/dks-p-lock.user.js' },
     { id: 'snapshots', name: 'Snapshots', url: GIST + '3afdce4f92ea278ede985279c70c89f2/raw/dks-snapshots.user.js' },
     { id: 'peers-conflicts', name: 'Peers and conflicts', url: GIST + '97de7f9d9f777b61213378f17cf985d2/raw/dks-peers-conflicts.user.js' },

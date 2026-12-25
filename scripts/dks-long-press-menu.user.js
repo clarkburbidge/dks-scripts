@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         DKS Scripts: Long-press menu
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.0
+// @version      0.1.1
 // @description  On Daily Killer Sudoku, Touchscreen: long-press a cell for a menu to select a row, column, box, cage, band or stack (with + to add the next ones), or clear values, pencil marks, corner marks or colours from them. Cell notes and Magnify add their tabs to it. A tap selects when you lift your finger, so a long press keeps the selection.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
+// @updateURL    https://gist.github.com/clarkburbidge/291d9b529766b4dc8ff853be4db4f611/raw/dks-long-press-menu.user.js
+// @downloadURL  https://gist.github.com/clarkburbidge/291d9b529766b4dc8ff853be4db4f611/raw/dks-long-press-menu.user.js
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue
