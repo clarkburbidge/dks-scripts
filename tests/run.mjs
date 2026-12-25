@@ -37,6 +37,7 @@ const IS_BUTTONS = SCRIPT === 'dks-button-visibility';
 const IS_HUB = SCRIPT === 'dks-settings';
 const IS_CALC = SCRIPT === 'dks-calculator-keeps-selection';
 const IS_KEYS = SCRIPT === 'dks-shortcuts';
+const IS_LPM = SCRIPT === 'dks-long-press-menu';
 const IS_SNAP = SCRIPT === 'dks-snapshots';
 const IS_PEERS = SCRIPT === 'dks-peers-conflicts';
 const IS_INNIES = SCRIPT === 'dks-innies-outies';
@@ -209,8 +210,10 @@ const shim = (src) => {
 // keys and tab), each without the other, to show neither needs it; Entry modes with both, for the flag's full set.
 // P-lock is tested with Cell notes, whose Notes tab its desktop tab sits beside; Shortcuts too, whose phone
 // tabs share a row with it.
+// Shortcuts and the Long-press menu are tested together (the menu moved out of Shortcuts; its checks are in the
+// Shortcuts scenario), and Magnify with the Long-press menu, not Shortcuts, for its Mag tab.
 const companions = (IS_HUB ? ['dks-mobile-info-bar', 'dks-signed-out-border', 'dks-button-visibility']
-  : IS_CALC ? ['dks-combination-fill'] : IS_PLOCK || IS_KEYS ? ['dks-cell-notes'] : IS_CORNERS ? ['dks-entry-modes'] : IS_MAG ? ['dks-shortcuts', 'dks-entry-modes', 'dks-corner-marks'] : IS_COLOURS ? ['dks-entry-modes'] : IS_ENTRY ? ['dks-cell-colours', 'dks-corner-marks'] : [])
+  : IS_CALC ? ['dks-combination-fill'] : IS_PLOCK ? ['dks-cell-notes'] : IS_KEYS ? ['dks-cell-notes', 'dks-long-press-menu'] : IS_LPM ? ['dks-shortcuts', 'dks-cell-notes'] : IS_CORNERS ? ['dks-entry-modes'] : IS_MAG ? ['dks-long-press-menu', 'dks-entry-modes', 'dks-corner-marks'] : IS_COLOURS ? ['dks-entry-modes'] : IS_ENTRY ? ['dks-cell-colours', 'dks-corner-marks'] : [])
   .map((n) => fs.readFileSync(path.join(here, '..', 'scripts', n + '.user.js'), 'utf8'));
 const injected = [userscript, ...companions].map(shim).join(';\n');
 
@@ -1967,7 +1970,7 @@ async function runShortcutsScenario(page, t) {
       // column. The selection stays, Row shows the overlap dot, and Column adds the second column.
       await tapCell(ar, ac);
       await key('i');
-      await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-shortcuts', JSON.stringify({ id: 'shortcuts', values: { addUnits: true } })));
+      await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-long-press-menu', JSON.stringify({ id: 'long-press-menu', values: { addUnits: true } })));
       await page.waitForTimeout(100);
       const popped = await longPress(ar, nc);
       const held = await page.evaluate(() => {
@@ -1980,7 +1983,7 @@ async function runShortcutsScenario(page, t) {
       add('add units: long-press beside a selected column keeps it, and Column adds the second column',
         popped && held.kept === pick.size && held.rowOverlap && sel2.length === 2 * pick.size && cols2.has(ac) && cols2.has(nc),
         `${JSON.stringify(held)}; then ${sel2.length} cells in columns ${[...cols2].join(',')}`);
-      await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-shortcuts', JSON.stringify({ id: 'shortcuts', values: { addUnits: false } })));
+      await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-long-press-menu', JSON.stringify({ id: 'long-press-menu', values: { addUnits: false } })));
       await key('Escape');
     }
   }
@@ -2004,7 +2007,7 @@ async function runShortcutsScenario(page, t) {
       await wait(60);
       return { afterStart, pending, end: sel(), pendingAfter: !!document.querySelector('.dksm-hold-pending') };
     }, pts);
-    const setHold = (v) => page.evaluate((v) => document.getElementById('dksm-bus').setAttribute('data-s-shortcuts', JSON.stringify({ id: 'shortcuts', values: { holdKeeps: v } })), v);
+    const setHold = (v) => page.evaluate((v) => document.getElementById('dksm-bus').setAttribute('data-s-long-press-menu', JSON.stringify({ id: 'long-press-menu', values: { holdKeeps: v } })), v);
     await key('g'); // the cage is selected
     const cageSel = (await selected()).map(([r, c]) => r + ',' + c).sort().join(' ');
     const tap = await gesture([p1]);
@@ -4055,11 +4058,11 @@ async function runTask(browser, t) {
       const e = document.querySelector('.puzzle-portrait-prompt');
       return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;
     });
-    if ((IS_BUTTONS || IS_FILL || IS_CALC || IS_KEYS || IS_SNAP || IS_PEERS || IS_INNIES || IS_NOTES || IS_ADVCALC || IS_PLOCK || IS_COLOURS || IS_CORNERS || IS_ENTRY || IS_MAG) && rotateScreen) {
+    if ((IS_BUTTONS || IS_FILL || IS_CALC || IS_KEYS || IS_LPM || IS_SNAP || IS_PEERS || IS_INNIES || IS_NOTES || IS_ADVCALC || IS_PLOCK || IS_COLOURS || IS_CORNERS || IS_ENTRY || IS_MAG) && rotateScreen) {
       after = await page.evaluate(measure);
       result.checks = [{ name: 'site shows "rotate to portrait"; grid checks not run', ok: true, info: true },
         { name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' }];
-    } else if ((IS_BUTTONS || IS_FILL || IS_CALC || IS_KEYS || IS_SNAP || IS_PEERS || IS_INNIES || IS_NOTES || IS_ADVCALC || IS_PLOCK || IS_COLOURS || IS_CORNERS || IS_ENTRY || IS_MAG) && touchesAccount) {
+    } else if ((IS_BUTTONS || IS_FILL || IS_CALC || IS_KEYS || IS_LPM || IS_SNAP || IS_PEERS || IS_INNIES || IS_NOTES || IS_ADVCALC || IS_PLOCK || IS_COLOURS || IS_CORNERS || IS_ENTRY || IS_MAG) && touchesAccount) {
       after = await page.evaluate(measure);
       result.checks = [{ name: 'interactive checks skipped: live and signed in (would change the saved game)', ok: true, info: true },
         { name: 'profile signed-in state as expected', ok: after.signedIn, detail: after.signedIn ? 'signed in' : 'signed out' }];
@@ -4109,7 +4112,7 @@ async function runTask(browser, t) {
       result.checks = await runSnapshotsScenario(page, t);
       after = await page.evaluate(measure);
       result.checks.push({ name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' });
-    } else if (IS_KEYS) {
+    } else if (IS_KEYS || IS_LPM) {
       await page.waitForFunction(() => DKS.Puzzle.prototype.undo.__dksmShortcuts, null, { timeout: 10000 });
       result.checks = await runShortcutsScenario(page, t);
       after = await page.evaluate(measure);
