@@ -1905,6 +1905,37 @@ async function runShortcutsScenario(page, t) {
       await tapEl('#dksm-unit-popup .dksm-unit-close');
       add('✕ closes the menu', !(await popOpen()));
 
+      // With Cell notes (0.4.13): the Notes tab has the Start with row, and a Save beside the ✕ that saves the note.
+      if (await page.evaluate(() => !!document.querySelector('#dksm-bus[data-a-cell-notes]'))) {
+        await longPress(ar, ac);
+        const hiddenBefore = await page.evaluate(() => { const b = document.querySelector('#dksm-unit-popup .dksm-gn-pop-topsave'); return b ? b.hidden : null; });
+        await tapEl('#dksm-unit-popup [data-tab="note"]');
+        await page.waitForTimeout(100);
+        const pane = await page.evaluate(() => {
+          const b = document.querySelector('#dksm-unit-popup .dksm-gn-pop-topsave');
+          return { top: b ? !b.hidden && !b.disabled && b.getBoundingClientRect().width > 0 : null,
+            starters: document.querySelectorAll('#dksm-unit-popup .dksm-gn-starter').length,
+            text: (document.querySelector('#dksm-unit-popup .dksm-gn-pop-text') || {}).value };
+        });
+        await page.evaluate(() => { const t = document.querySelector('#dksm-unit-popup .dksm-gn-pop-text'); t.value += 'top save'; });
+        await tapEl('#dksm-unit-popup .dksm-gn-pop-topsave');
+        await page.waitForTimeout(150);
+        const saved = await page.evaluate(([r, c]) => {
+          const m = DKS.puzzle.board._cells[r][c].element[0].querySelector('.dksm-gn-marks');
+          return { closed: !document.getElementById('dksm-unit-popup'), mark: m ? m.textContent : '' };
+        }, [ar, ac]);
+        add('Notes tab: Start with row (6), Save beside ✕ shows on the Notes tab only and saves the note',
+          hiddenBefore === true && pane.top === true && pane.starters === 6 && saved.closed && saved.mark !== '',
+          `hidden first ${hiddenBefore}; ${JSON.stringify(pane)}; ${JSON.stringify(saved)}`);
+        await page.evaluate(() => { const p = document.getElementById('dksm-unit-popup'); if (p) p.remove(); });
+        // Delete it again (the Delete under the note), so later checks see no notes.
+        await longPress(ar, ac);
+        await tapEl('#dksm-unit-popup [data-tab="note"]');
+        await tapEl('#dksm-unit-popup .dksm-gn-pop-del');
+        await page.waitForTimeout(150);
+        await page.evaluate(() => { const p = document.getElementById('dksm-unit-popup'); if (p) p.remove(); });
+      }
+
       // Clear tab: pencil marks in the pressed cell, a value in the next cell of its row.
       const setCells = () => page.evaluate(([r, c, c2]) => {
         const b = DKS.puzzle.board;
@@ -3012,6 +3043,56 @@ async function runNotesScenario(page, t) {
   await close();
   // (Marks are drawn right to left: the page order "A B" shows as "B A".)
   add('a second note on a shared cell: both letters there', (await marks(4, 2)) === 'A B' && (await marks(4, 4)) === 'B', `${await marks(4, 2)} / ${await marks(4, 4)}`);
+
+  step = '2b';
+  // 2b. "Start with" starters (0.4.12): three cells, in the order selected; the sign goes between each cell after
+  // the first, and the rest of the note is kept. Cancel: nothing saved.
+  await select([[6, 5], [6, 3], [6, 4]]);
+  await noteButton();
+  {
+    const n = await page.locator('#dksm-notes .dksm-gn-starter').count();
+    await page.keyboard.type('\nmore');
+    await press('#dksm-notes .dksm-gn-starter[data-starter="3"]');
+    const v1 = await page.locator('#dksm-notes textarea').inputValue().catch(() => null);
+    await press('#dksm-notes .dksm-gn-starter[data-starter="2"]');
+    const v2 = await page.locator('#dksm-notes textarea').inputValue().catch(() => null);
+    const focus = await page.evaluate(() => document.activeElement && document.activeElement.tagName);
+    // The order strip: a tap on one cell then another swaps them; a drag onto another swaps them too.
+    const chip = (pos) => `#dksm-notes .dksm-gn-order .dksm-gn-cellchip[data-pos="${pos}"]`;
+    const chips = () => page.evaluate(() => [...document.querySelectorAll('#dksm-notes .dksm-gn-order .dksm-gn-cellchip')].map((c) => c.textContent).join(' '));
+    const strip0 = await chips();
+    await press(chip(0));
+    await press(chip(2));
+    const v3 = (await page.locator('#dksm-notes textarea').inputValue().catch(() => '')).split('\n')[0];
+    const s1 = await chips();
+    let v4 = '';
+    if (!fingers) {
+      const a = await page.locator(chip(0)).boundingBox();
+      const b = await page.locator(chip(1)).boundingBox();
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2, { steps: 3 });
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForTimeout(150);
+      v4 = (await page.locator('#dksm-notes textarea').inputValue().catch(() => '')).split('\n')[0];
+    }
+    add('Start with: the order strip swaps cells by tap then tap' + (fingers ? '' : ', and by dragging one onto another'),
+      strip0 === 'R7C6 R7C4 R7C5' && s1 === 'R7C5 R7C4 R7C6' && v3 === 'R7C5 - R7C4 - R7C6 = ' && (fingers || v4 === 'R7C4 - R7C5 - R7C6 = '),
+      `strip "${strip0}" then "${s1}", "${v3}", drag "${v4}"`);
+    add('Start with: 6 starters; A = B + and A − B = use the selection order and keep the rest of the note',
+      n === 6 && v1 === 'R7C6 = R7C4 + R7C5 + \nmore' && v2 === 'R7C6 - R7C4 - R7C5 = \nmore' && focus === 'TEXTAREA', `${n} starters, "${v1}", "${v2}", focus ${focus}`);
+  }
+  await press('#dksm-notes .dksm-gn-cancel');
+  await close();
+  await select([[6, 5]]);
+  await noteButton();
+  {
+    const dis = await page.evaluate(() => [...document.querySelectorAll('#dksm-notes .dksm-gn-starter')].map((b) => b.disabled ? 0 : 1).join(''));
+    add('Start with, one cell: only A, B: works', dis === '100000', dis);
+  }
+  await press('#dksm-notes .dksm-gn-cancel');
+  await close();
 
   step = '3';
   // 3. Tapping a cell that has notes: a "2 notes" tab; the list shows that cell's notes first, first open.
