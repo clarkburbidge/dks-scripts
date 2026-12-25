@@ -28,7 +28,8 @@ Scripts will notify of a new update in the Settings panel, and perform the updat
 | Combination-aware Fill | Fill (or F) enters only the digits still possible: the combinations you haven't faded, or the Calculator's | Both |
 | Hide play buttons | Hide the play buttons you don't use, and switch off their keys | Both |
 | Calculator keeps selection | Tapping into the Calculator no longer clears your selected cells, and its size box fills in | Both |
-| Shortcuts | Redo (Shift+Backspace, or Redo beside Undo on Touchscreen), whole-unit selection, a long-press menu on Touchscreen to select or clear a unit or write a note, double-tap, fade keys (Alt plus any digit 1 to 9), button keys, Touchscreen tabs in Combinations (fade by the next digit, Show/Hide, Reset), and "Intro & Shortcuts" on Laptop/Desktop | Both |
+| Shortcuts | Redo (Shift+Backspace, or Redo beside Undo on Touchscreen), whole-unit selection keys (R, I, B, G), double-tap, fade keys (Alt plus any digit 1 to 9), button keys, Touchscreen tabs in Combinations (fade by the next digit, Show/Hide, Reset), and "Intro & Shortcuts" on Laptop/Desktop | Both |
+| Long-press menu | Long-press a cell to select or clear a row, column, box, cage, band or stack, write a note (with Cell notes) or open Mag (with Magnify); a tap selects when you lift your finger | Touchscreen |
 | P-lock | Lock digit entry to values or to pencil marks: Alt+P, a long press on the ↑ promote button, or the "P ↗ P" tab beside ✎ | Both |
 | Snapshots | Save the grid before a guess and roll back in one tap; Undo reverses a rollback | Both |
 | Peers and conflicts | Tints the selected cell's row, column, box and cage, and shows clashes between your own entries in red | Both |
@@ -55,6 +56,7 @@ Open a link and choose **Install**. Installing Settings first is easiest: it off
 - Hide play buttons: https://gist.github.com/clarkburbidge/cd5b43e45217091c8fe2ecae017daa0d/raw/dks-button-visibility.user.js
 - Calculator keeps selection: https://gist.github.com/clarkburbidge/c81ec8b2b1933cef27ff1677e227179d/raw/dks-calculator-keeps-selection.user.js
 - Shortcuts: https://gist.github.com/clarkburbidge/d014744fcc30b0a8cd69f2b28c352f1e/raw/dks-shortcuts.user.js
+- Long-press menu: https://gist.github.com/clarkburbidge/291d9b529766b4dc8ff853be4db4f611/raw/dks-long-press-menu.user.js
 - P-lock: https://gist.github.com/clarkburbidge/5ef989b5a38ed9e72a4859692ffc4f78/raw/dks-p-lock.user.js
 - Snapshots: https://gist.github.com/clarkburbidge/3afdce4f92ea278ede985279c70c89f2/raw/dks-snapshots.user.js
 - Peers and conflicts: https://gist.github.com/clarkburbidge/97de7f9d9f777b61213378f17cf985d2/raw/dks-peers-conflicts.user.js

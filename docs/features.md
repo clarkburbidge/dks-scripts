@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.5.32
+## Settings (the DKS Scripts panel) · 0.5.36
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -68,17 +68,13 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Tapping the Calculator keeps your selected cells | Both | Tap its Sum or Size box | | main | ✓ |
 | Size fills in from the selection | Both | Tap the Sum box with cells selected; a size you typed is left alone | Fill in the size from the selected cells (on) | main | ✓ |
 
-## Shortcuts · 0.4.6
+## Shortcuts · 0.5.0
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Redo | Both | Laptop/Desktop: Shift+Backspace (Backspace is the site's Undo), or Redo in the Puzzle Menu. Touchscreen: Redo at the right of the Undo row in the Menu tab. Shown with the site's Undo icon, mirrored | Redo (on) | main | ✓ |
-| Select a row, column, box or cage | Both | Laptop/Desktop: R, I, B, G. Touchscreen: long-press a cell, Select tab: Row, Column, Box, Cage, Band, Stack | Select R/I/B/G ... long-press menu (on) | main | ✓ |
-| Long-press menu | Touchscreen | Long-press a cell: tabs Select, Clear, Notes and ✕; follows light/dark mode; closes on ✕, a tap outside or any key; two fingers on the grid select cells as the site does and never open it | same | main | ✓ |
-| Grow the selection | Touchscreen | Select tab: + above/below Row adds the next row, + either side of Column the next column, 8 + round Box the box on that side; greyed off the grid; hold to tint; menu stays open | same | main | ✓ |
-| Clear tab | Touchscreen | Clear in Row, Column, Box, Cage, Band, Stack, Selection or Grid (red); Clear what Values, Pencil marks, Colours (with Cell colours), Corner marks (with Corner marks) or All; one Undo step | same | main | ✓ |
-| Select on release | Touchscreen | A tap selects the cell when you lift your finger (light highlight while down); a long press keeps the selection and the popup opens over it; drags and two fingers as before | Touchscreen: a tap selects when you lift your finger ... (on) | main | ✓ |
-| Add to the selection | Both | Laptop/Desktop: Shift+R, I, B or G. Touchscreen: with cells selected, long-press another cell; the menu's Row, Column, Box and Cage add to the selection (amber dot shows overlap) | Add to the selection (off) | main | ✓ |
+| Select a row, column, box or cage | Laptop/Desktop, or Touchscreen with a keyboard | R, I, B, G (Touchscreen: the Long-press menu) | Select R row, I column, B box, G cage (on) | main | ✓ |
+| Add to the selection | Laptop/Desktop, or Touchscreen with a keyboard | Shift+R, I, B or G (Touchscreen: the Long-press menu) | Add to the selection: Shift+R/I/B/G (off) | main | ✓ |
 | Show every cell with a digit | Both | Double-click or double-tap a placed digit: dashed magenta ring where placed, dotted where in notes; gone at the next tap or key | Double-tap a digit (on) | main | ✓ |
 | Fade combinations by key | Laptop/Desktop, or Touchscreen with a keyboard | Alt plus any digit 1 to 9 fades every combination with it; Shift+Alt plus the digit, every one without. Acts on the Calculator when you're using it, otherwise the Combinations panel. Each fade flashes a green "−9" / "!9" sign for a second (over the number pad if on screen, else over the grid). Undo reverses it | Fade keys (on) | main | ✓ |
 | Button keys | Laptop/Desktop, or Touchscreen with a keyboard | T pause or start the timer, K open the Calculator, Alt+A Start Again (the site still asks) | Button keys (on) | main | ✓ |
@@ -87,6 +83,19 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | − and ! tabs: fade by the next digit | Touchscreen | Tabs on the bottom edge of the Combinations window and of the Calculator window (sharing its width, up to 64px each); each fades that window's combinations. Tap − (or !): the next number-pad digit fades every combination with it (without it) instead of going in; tap again to stop; hold to keep on (lock). A green sign shows over the number pad while on, and each fade flashes "−9" / "!9" | Touchscreen: − and ! tabs in Combinations and the Calculator ... (on) | main | ✓ |
 | Show/Hide tab | Touchscreen | Eye tab in Combinations: show or hide the combinations, like the Laptop/Desktop Hide button | Touchscreen: Show/Hide tab in Combinations (on) | main | ✓ |
 | Reset tab | Touchscreen | Arrows tab in Combinations or in the Calculator: every combination of that window back, one Undo step each, as the site's Reset | Touchscreen: Reset tab in Combinations and the Calculator (on) | main | ✓ |
+
+## Long-press menu · 0.1.1
+
+Touchscreen only. Moved out of Shortcuts in Shortcuts 0.5.0; Cell notes' Notes tab and Magnify's Mag tab need this script.
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Long-press menu | Touchscreen | Long-press a cell: tabs Select, Clear, Notes (with Cell notes), Mag (with Magnify) and ✕; follows light/dark mode; closes on ✕, a tap outside or any key; two fingers on the grid select cells as the site does and never open it | Long-press menu (on) | main | ✓ |
+| Select a unit | Touchscreen | Long-press a cell, Select tab: Row, Column, Box, Cage, Band, Stack | same | main | ✓ |
+| Grow the selection | Touchscreen | Select tab: + above/below Row adds the next row, + either side of Column the next column, 8 + round Box the box on that side; greyed off the grid; hold to tint; menu stays open | same | main | ✓ |
+| Clear tab | Touchscreen | Clear in Row, Column, Box, Cage, Band, Stack, Selection or Grid (red); Clear what Values, Pencil marks, Colours (with Cell colours), Corner marks (with Corner marks) or All; one Undo step | same | main | ✓ |
+| Select on release | Touchscreen | A tap selects the cell when you lift your finger (light highlight while down); a long press keeps the selection and the popup opens over it; drags and two fingers as before | A tap selects when you lift your finger, so a long press keeps the selection (on) | main | ✓ |
+| Add to the selection | Touchscreen | With cells selected, long-press another cell; the menu's Row, Column, Box and Cage add to the selection (amber dot shows overlap) | With cells selected, the menu's Row, Column, Box and Cage add to the selection (off) | main | ✓ |
 
 ## Snapshots · 0.1.5
 
@@ -115,14 +124,16 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | One-innie, one-outie pairs | Both | Select whole units only: each pair is listed under the sums | | main | ✓ |
 | Overlap warning | Both | Overlapping units, e.g. row 9 + column 3: says why it can't count | | main | ✓ |
 
-## Cell notes · 0.4.11
+## Cell notes · 0.4.13
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Write a note on any group of cells | Both | Select cells, then the green ✎ tab on the bottom edge of the Combinations window (Touchscreen: inside the Comb tab), or N. Touchscreen also: the Notes button in the Menu tab, or Note in the long-press popup | | main | ✓ |
+| Start with buttons | Both | Above a new note: A, B: / A + B = / A − B = / A = B + / A = B − / A = B, cells in the order selected; with 3 or more cells the sign goes between each after the first; replaces only the first line; one cell: only A, B: | | main | ✓ |
+| Order strip | Both | Under the starters once you pick one: drag a cell onto another, or tap one then the other, to swap them; signs stay put | | main | ✓ |
 | Note box above the on-screen keyboard | Touchscreen | Automatic while you type a note | | main | ✓ |
 | Notes tab shows the cell's notes | Both | ✎, or ✎2 when the selected cell has two notes, on every layout. Tap to see them | | main | ✓ |
-| Notes in the long-press menu | Touchscreen | Long-press, Notes tab: the note holding every selected cell, ready to edit, or a new one; Save, All notes, Delete | | main | ✓ |
+| Notes in the long-press menu | Touchscreen | Long-press, Notes tab: the note holding every selected cell, ready to edit, or a new one; Save (also at the top, beside ✕), All notes, Delete | | main | ✓ |
 | Notes opens the note you selected | Both | N, the Notes button, the long-press menu's Notes tab or the ✎ tab: if every selected cell is in one note, it opens that note; with no noted cell selected, it starts a new note; a mix of notes, or noted and plain cells, starts a new note. Cancel in a new note goes to the list | | main | ✓ |
 | Letter marks on the grid | Both | Automatic: coloured letter in the middle of the top edge of each cell (up to 3, then 2 and +; right of the cage sum in a sum cell), never reused in a puzzle | Show note letters on the grid (on) | main | ✓ |
 | Notes list | Both | Open a note to tint its cells | | main | ✓ |
@@ -178,7 +189,7 @@ Corner marks go in through Entry modes (below).
 | Corner marks | Both | Small digits in the corners of a cell (Snyder notation); the site's pencil marks stay in the middle. A mark is added to the selected cells, or taken off when they all have it | | main | ✓ |
 | Set order | Both | Smallest digit first: top right, bottom right, bottom left, top left (right of the cage sum), middle bottom, middle right, middle left; up to 7 (middle top is kept for Cell notes' letters) | | main | ✓ |
 | Hidden under a digit | Both | A placed digit hides the cell's marks; they come back when it goes | | main | ✓ |
-| Clear takes them off | Both | The site's Clear (CLEAR, or C) clears the selected cells' corner marks too; long-press Clear tab "Corner marks" (with Shortcuts); Start Again takes every corner mark off | | main | ✓ |
+| Clear takes them off | Both | The site's Clear (CLEAR, or C) clears the selected cells' corner marks too; long-press Clear tab "Corner marks" (with the Long-press menu); Start Again takes every corner mark off | | main | ✓ |
 | Undo and saving | Both | Each change is one Undo step; kept per puzzle in this browser | | main | ✓ |
 
 ## Entry modes · 0.1.5
@@ -201,7 +212,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Mag close-up | Both | One box and the ring of cells round it (5 by 5) fill the grid's space, about 1.8x; digits, marks, colours, corner marks, notes and the long-press menu all work in it; the grid keeps its place | | main | ✓ |
-| Way in | Both | Touchscreen: long-press a cell, then Mag (last tab before ✕; with Shortcuts). Laptop/Desktop: M at the cursor's box | Laptop/Desktop: M for Mag ... (on) | main | ✓ |
+| Way in | Both | Touchscreen: long-press a cell, then Mag (last tab before ✕; with the Long-press menu). Laptop/Desktop: M at the cursor's box | Laptop/Desktop: M for Mag ... (on) | main | ✓ |
 | Edge and corner tabs | Both | R / C one row or column, B a box; corners: B a box diagonally, RC one row and one column; greyed at the grid's edge | | main | ✓ |
 | Map | Both | Top right: the whole grid small, cells in view lit; tap (✕ badge) to go back to the whole grid | | main | ✓ |
 | Moving by keys and wheel | Laptop/Desktop | Arrows move the cursor and the view follows; Ctrl+arrows a box; Home, Page Up, End, Page Down a box diagonally (Ctrl: one row and column); wheel a row, Shift+wheel a column | same | main | ✓ |
