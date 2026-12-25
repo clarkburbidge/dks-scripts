@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.5.31
+## Settings (the DKS Scripts panel) · 0.5.32
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -181,7 +181,7 @@ Corner marks go in through Entry modes (below).
 | Clear takes them off | Both | The site's Clear (CLEAR, or C) clears the selected cells' corner marks too; long-press Clear tab "Corner marks" (with Shortcuts); Start Again takes every corner mark off | | main | ✓ |
 | Undo and saving | Both | Each change is one Undo step; kept per puzzle in this browser | | main | ✓ |
 
-## Entry modes · 0.1.4
+## Entry modes · 0.1.5
 
 Offers each mode only when its script (Cell colours, Corner marks) is installed and on. On its own it does nothing.
 
@@ -189,7 +189,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 | --- | --- | --- | --- | --- | --- |
 | Hold flag | Touchscreen | Select cells, hold a number key: tap its colour or corner mark to put it in, or the colour wheel or corner pad icon to switch pads. The keys enter digits when you lift your finger; small colour dots show each key's colour | Touchscreen: hold a number key for a flag ... (on) | main | ✓ |
 | Colour and corner pads | Touchscreen | A tap puts that colour or corner mark in. These pads always show CLEAR (never FILL), and it takes off only that pad's marks (corner pad: white digits). Hold a key for its digit, the other pad, or the number pad icon | same | main | ✓ |
-| Hold FILL | Touchscreen | Number pad: CLEAR takes everything off; on a cell with no digit or pencil marks it shows FILL, and a long press on FILL takes just the colours and corner marks off, one Undo step; a quick tap still fills | same | main | ✓ |
+| Clear flag | Touchscreen | Hold FILL or CLEAR on any pad: a flag below the key, over the number pad, with Digit, Pencil, Corner (with Corner marks), Colour (with Cell colours), and All on the colour and corner pads. Each clears just that from the selected cells, one Undo step; greyed when nothing to clear; stays open until a tap outside, All, a key or nothing left. Number pad CLEAR still takes everything off; a quick tap on FILL still fills | same | main | ✓ |
 | Mode keys | Laptop/Desktop | A numbers, S corner marks, D colours (by key position); Escape back to numbers. In a mode a digit adds or takes off its mark, C clears them, Backspace still Undo | Laptop/Desktop: A numbers, S corner marks, D colours ... (on) | main | ✓ |
 | Mode tab | Laptop/Desktop | Tab beside ✎ and P-lock in Combinations: 123, corner icon or colour wheel; a click moves to the next mode | same | main | ✓ |
 | Colour bar | Laptop/Desktop | Colour mode only: a bar under the grid with each number's colour; click to colour the selected cells | same | main | ✓ |

@@ -30,6 +30,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.5.32 (2026-12-24)
+
+- Entry modes' Instructions: hold FILL or CLEAR for the clear flag (Digit, Pencil, Corner, Colour, and All on the colour and corner pads), in place of the old long press on FILL.
+
 ### 0.5.31 (2026-12-23)
 
 - The author and copyright lines say Clark Burbidge.
@@ -334,6 +338,13 @@ New script. Corner pencil marks, as in Snyder notation: small digits in the corn
 - Each change is one Undo step. Marks are kept for each puzzle in this browser.
 
 ## Entry modes
+
+### 0.1.5 (2026-12-24)
+
+- **Clear flag (Touchscreen):** hold FILL or CLEAR, on any pad, for a flag just below the key, over the number pad. Its buttons are Digit, Pencil, Corner (with Corner marks) and Colour (with Cell colours), and All on the colour and corner pads.
+- Each button takes just that off the selected cells, as one Undo step, so you can take a digit off and keep its corner marks, or take corner marks off and keep the digit. A button with nothing to clear is greyed.
+- The flag stays open for another, until you tap outside it, tap All, press a key, or nothing is left to clear.
+- This replaces the long press on FILL that took colours and corner marks off together. A quick tap on FILL still fills.
 
 ### 0.1.4 (2026-12-23)
 
