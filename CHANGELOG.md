@@ -20,6 +20,7 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - [Advanced calculator](#advanced-calculator)
 - [Peers and conflicts](#peers-and-conflicts)
 - [Shortcuts](#shortcuts)
+- [Long-press menu](#long-press-menu)
 - [P-lock](#p-lock)
 - [Calculator keeps selection](#calculator-keeps-selection)
 - [Hide play buttons](#hide-play-buttons)
@@ -29,6 +30,15 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 ---
 
 ## Settings
+
+### 0.5.34 (2026-12-24)
+
+- The Long-press menu's install link, so the panel can install it and show "Update to x.y.z".
+
+### 0.5.33 (2026-12-24)
+
+- A row for the new **Long-press menu** script, with its Info and Instructions tabs.
+- Shortcuts' Instructions are keys only now; Cell colours, Corner marks and Magnify say "with the Long-press menu" where they said "with Shortcuts".
 
 ### 0.5.32 (2026-12-24)
 
@@ -446,6 +456,10 @@ New script. Touchscreen and Laptop/Desktop.
 
 ## Shortcuts
 
+### 0.5.0 (2026-12-24)
+
+- Keys only for selecting: R, I, B, G, and Shift+R, I, B or G to add to the selection. The Touchscreen long-press menu, and its "a tap selects when you lift your finger" setting, moved to the new **Long-press menu** script.
+
 ### 0.4.6 (2026-12-22)
 
 - Licensed under the GNU General Public License, version 3 (GPL-3.0): a copyright and a license line at the top of the script, with no change to how it works.
@@ -508,6 +522,24 @@ New script. Touchscreen and Laptop/Desktop.
 - **Button keys:** T pauses or starts the timer, K opens the Calculator, Alt+A starts again (the site still asks).
 - On Laptop/Desktop, the keys that are switched on are listed with the site's own, under "Other keyboard shortcuts".
 - Each part has its own setting, all on by default.
+
+## Long-press menu
+
+### 0.1.1 (2026-12-24)
+
+- Its install link, so Tampermonkey and the DKS Scripts panel can update it.
+
+### 0.1.0 (2026-12-24)
+
+New script: the Touchscreen long-press menu, moved out of Shortcuts so the menu and the tabs other scripts add to it need only this script.
+
+- Long-press a cell for a menu with tabs: **Select**, **Clear**, and **Notes** (with Cell notes) and **Mag** (with Magnify). ✕, a tap outside or any key closes it.
+- Select: Row, Column, Box, Cage, Band or Stack, with + buttons to add the next row, column or box out.
+- Clear: a row, column, box, cage, band, stack, the selection or the whole grid; then Values, Pencil marks, Corner marks (with Corner marks), Colours (with Cell colours) or All, as one Undo step.
+- A tap selects the cell when you lift your finger, so a long press keeps your selection (setting, on).
+- With cells selected, the menu's Row, Column, Box and Cage can add to the selection (setting, off).
+- Two fingers on the grid still select cells as the site does, and never open the menu.
+- Use Shortcuts 0.5.0 or later with it: older Shortcuts have their own copy of the menu.
 
 ## P-lock
 

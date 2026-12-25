@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.5.32 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.4.6 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.11 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
+**Versions covered:** Settings 0.5.34 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.5.0 · Long-press menu 0.1.1 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.11 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
 
 ## Before you start
 
@@ -82,15 +82,8 @@ This list is updated with every new feature or change, at the same time as the f
 | # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
 | --- | --- | --- | --- | --- | --- | --- |
 | C1 | Redo | Enter a digit, Undo (Backspace), then Shift+Backspace or Redo (Laptop/Desktop: Puzzle Menu; Touchscreen: right of the Undo row in the Menu tab) | The digit comes back; Redo shows the Undo icon mirrored | [ ] | [ ] | [ ] |
-| C2 | Select a unit | Laptop/Desktop: R, I, B, G on a cell. Touchscreen: long-press a cell, Select tab, then Row, Column, Box, Cage, Band, Stack | The row, column, box, cage, band (three rows of boxes) or stack (three columns of boxes) is selected | [ ] | [ ] | [ ] |
-| C20 | Select on release (new in 0.3.0) | Select three cells. Put a finger on another cell and hold; then lift. Then tap a cell; then drag across three cells | While held: a light highlight, the three cells stay selected and the popup opens over them. A tap selects on lift. A drag selects from the first cell as before | – | [ ] | [ ] |
-| C21 | Select on release off (new in 0.3.0) | Turn off "Touchscreen: a tap selects when you lift your finger ..."; long-press a cell | The site selects the pressed cell as your finger lands | – | [ ] | [ ] |
-| C3 | Add to the selection | Turn the setting on. Laptop/Desktop: Shift+R/I/B/G. Touchscreen: with cells selected, long-press another cell, Select tab, Row (then Column, Box, Cage) | The unit is added to the selection; an amber dot shows an overlap | [ ] | [ ] | [ ] |
-| C22 | Long-press menu (new in 0.4.2) | Select cells, long-press another cell; switch tabs; then close with ✕, a tap outside, and a key, in turn; repeat in dark mode | Tabs Select, Clear, Notes and ✕; the selection stays; closes each way; dark in dark mode. Tablet: the menu sits well on the wider screen, upright and sideways | – | [ ] | [ ] |
-| C23 | Grow the selection (new in 0.4.2) | Long-press a cell in row 1, Select tab: + below Row twice; + right of Column; a + round Box; hold a + before letting go; try a + at the grid's edge | Rows 2 and 3 added one at a time, then a column, then a box; holding tints what it adds; the edge + is greyed; the menu stays open | – | [ ] | [ ] |
-| C24 | Clear tab (new in 0.4.2) | Fill a box with values, marks and colours; long-press in it, Clear tab: Box, then Values; then Pencil marks; Colours; then Grid, All; then Undo | Each clears only what it names; Grid is red; Colours shows only with Cell colours installed; each Clear is one Undo step | – | [ ] | [ ] |
-| C25 | Clear corner marks (new in 0.4.4) | Give a box some corner marks; long-press in it, Clear tab: Box, then Corner marks; then All; then Undo | Corner marks offered (with Corner marks installed); each clears the box's corner marks; All clears them with everything else; one Undo brings them back | – | [ ] | [ ] |
-| C26 | Two fingers never open the menu (new in 0.4.5) | Put two fingers on the grid, the second a moment after the first, and hold them still for a second; then use two fingers to select as you usually do | No long-press menu opens; two fingers select cells just as the site does without the scripts | – | [ ] | [ ] |
+| C2 | Select a unit | R, I, B, G on a cell | The row, column, box or cage is selected | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C3 | Add to the selection | Turn the setting on. Shift+R/I/B/G | The unit is added to the selection | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C4 | Show every cell with a digit | Double-click or double-tap a placed digit; then tap anywhere | Magenta dashed rings where it's placed, dotted where it's in notes; gone at the next tap | [ ] | [ ] | [ ] |
 | C5 | Fade keys | Select a cage; Alt plus a digit, then Shift+Alt plus a digit; then Undo | Combinations with (then without) that digit fade; Undo brings them back | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C6 | Fade keys on the Calculator | Use the Calculator, then Alt plus a digit | Its combinations fade, not the cage's | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
@@ -107,6 +100,23 @@ This list is updated with every new feature or change, at the same time as the f
 | C17 | Calculator − and ! (new in 0.2.9) | Open the Calculator (Calc tab), set a size and total; tap − then a digit, ! then a digit; hold − to lock | The Calculator's combinations fade, not the cage's; the sign and lock as in Combinations | – | [ ] | [ ] |
 | C18 | Calculator Reset (new in 0.2.9) | Fade two Calculator combinations, tap the Calculator's Reset tab | The Calculator's combinations come back; the Combinations window is unchanged | – | [ ] | [ ] |
 | C19 | Calculator tab row (new in 0.2.9) | Open the Calc tab | Tabs in order: ∑+, −, !, Reset | – | [ ] | [ ] |
+
+## Long-press menu (new in 0.1.0)
+
+Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| U1 | Long-press menu | Select cells, long-press another cell; switch tabs; then close with ✕, a tap outside, and a key, in turn; repeat in dark mode | Tabs Select, Clear, Notes and ✕; the selection stays; closes each way; dark in dark mode. Tablet: the menu sits well on the wider screen, upright and sideways | – | [ ] | [ ] |
+| U2 | Select a unit | Long-press a cell, Select tab, then Row, Column, Box, Cage, Band, Stack | The row, column, box, cage, band (three rows of boxes) or stack (three columns of boxes) is selected | – | [ ] | [ ] |
+| U3 | Grow the selection | Long-press a cell in row 1, Select tab: + below Row twice; + right of Column; a + round Box; hold a + before letting go; try a + at the grid's edge | Rows 2 and 3 added one at a time, then a column, then a box; holding tints what it adds; the edge + is greyed; the menu stays open | – | [ ] | [ ] |
+| U4 | Add to the selection | Turn on "With cells selected, the menu's Row, Column, Box and Cage add to the selection". With cells selected, long-press another cell, Select tab, Row (then Column, Box, Cage) | The unit is added to the selection; an amber dot shows an overlap | – | [ ] | [ ] |
+| U5 | Clear tab | Fill a box with values, marks and colours; long-press in it, Clear tab: Box, then Values; then Pencil marks; Colours; then Grid, All; then Undo | Each clears only what it names; Grid is red; Colours shows only with Cell colours installed; each Clear is one Undo step | – | [ ] | [ ] |
+| U6 | Clear corner marks | Give a box some corner marks; long-press in it, Clear tab: Box, then Corner marks; then All; then Undo | Corner marks offered (with Corner marks installed); each clears the box's corner marks; All clears them with everything else; one Undo brings them back | – | [ ] | [ ] |
+| U7 | Select on release | Select three cells. Put a finger on another cell and hold; then lift. Then tap a cell; then drag across three cells | While held: a light highlight, the three cells stay selected and the popup opens over them. A tap selects on lift. A drag selects from the first cell as before | – | [ ] | [ ] |
+| U8 | Select on release off | Turn off "A tap selects when you lift your finger, so a long press keeps the selection"; long-press a cell | The site selects the pressed cell as your finger lands | – | [ ] | [ ] |
+| U9 | Two fingers never open the menu | Put two fingers on the grid, the second a moment after the first, and hold them still for a second; then use two fingers to select as you usually do | No long-press menu opens; two fingers select cells just as the site does without the scripts | – | [ ] | [ ] |
+| U10 | Without Shortcuts (new in 0.1.0) | Turn Shortcuts off in the DKS Scripts panel; long-press a cell; open the Notes and Mag tabs | The menu still opens with Select, Clear, Notes (with Cell notes) and Mag (with Magnify), and each works | – | [ ] | [ ] |
 
 ## Snapshots
 
@@ -250,7 +260,7 @@ Install Cell colours and Corner marks too, unless a test says otherwise.
 
 ## Magnify (new in 0.1.1)
 
-Install Shortcuts too (the Touchscreen way in is its long-press menu).
+Install the Long-press menu too (the Touchscreen way in is its Mag tab).
 
 | # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
 | --- | --- | --- | --- | --- | --- | --- |
