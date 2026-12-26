@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.5.36 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.5.0 · Long-press menu 0.1.1 · Snapshots 0.1.5 · Peers and conflicts 0.1.5 · Innies and outies 0.2.2 · Cell notes 0.4.13 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
+**Versions covered:** Settings 0.5.37 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.5.0 · Long-press menu 0.1.1 · Snapshots 0.1.5 · Peers and conflicts 0.1.6 · Innies and outies 0.2.2 · Cell notes 0.4.13 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
 
 ## Before you start
 
@@ -135,6 +135,10 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | P2 | Repeated digit | Put the same digit twice in a row | Both in red | [ ] | [ ] | [ ] |
 | P3 | Cage adds up wrong | Fill a cage with digits that don't add up to its total | The cage tints red | [ ] | [ ] | [ ] |
 | P4 | Ruled-out notes | Note 5 in a cell, place 5 in its row | The note 5 turns red | [ ] | [ ] | [ ] |
+| P5 | Naked set in a cage (new in 0.1.6) | Turn on "Red notes that a naked set in a cage rules out". In a cage of 3 or more cells, note 2 5 in two cells and 2 5 7 in a third; then do the same with two cells in one row of the cage | The 2 and 5 in the third cell turn red; with the pair in one row, 2 and 5 also turn red in notes elsewhere in that row | [ ] | [ ] | [ ] |
+| P6 | Three-cell set and a whole cage (new in 0.1.6) | Note 1 2, 2 3 and 1 3 in three cells of a 4-cell cage, and 1 4 in the fourth; then in a 2-cell 17 cage note 8 9 in both cells | The 1 in the fourth cell turns red; 8 and 9 turn red in other notes of any row, column or box holding the whole 17 cage | [ ] | [ ] | [ ] |
+| P7 | Naked set across cages (new in 0.1.6) | Turn on "Red notes that a naked set across cages rules out". In one row, note 3 6 in two cells of different cages, and 3 6 8 in another cell of the row | The 3 and 6 in the other cell turn red | [ ] | [ ] | [ ] |
+| P8 | What doesn't count (new in 0.1.6) | With both on: put a set in corner marks only; then add a fifth note to a cell of a set; then turn both switches off | Corner marks make nothing red; a cell with 5 notes isn't part of a set; switched off, the red notes from sets go | [ ] | [ ] | [ ] |
 
 ## Innies and outies
 

@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.5.36
+## Settings (the DKS Scripts panel) · 0.5.37
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -105,7 +105,7 @@ Touchscreen only. Moved out of Shortcuts in Shortcuts 0.5.0; Cell notes' Notes t
 | Snapshot keys | Laptop/Desktop, or Touchscreen with a keyboard | Alt+N take, Alt+Backspace roll back to the newest | Keys (on) | main | ✓ |
 | Limits | Both | 10 per puzzle, 30 most recent puzzles, this browser only | | main | ✓ |
 
-## Peers and conflicts · 0.1.5
+## Peers and conflicts · 0.1.6
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -113,6 +113,8 @@ Touchscreen only. Moved out of Shortcuts in Shortcuts 0.5.0; Cell notes' Notes t
 | Red repeated digits | Both | Automatic | Red digits where a digit repeats (on) | main | ✓ |
 | Red tint on cages that add up wrong | Both | Automatic | Red tint on cages that add up wrong (on) | main | ✓ |
 | Red notes that a placed digit rules out | Both | Automatic | Red notes ... (on) | main | ✓ |
+| Red notes from a naked set in a cage | Both | Automatic: 2 to 4 cells of one cage noted with only that many digits between them (or a whole cage down to one combination); those digits go red in the rest of the cage and of any row, column or box holding the whole set. Notes only, cells with 4 or fewer notes | Red notes that a naked set in a cage rules out (off) | main | ✓ |
+| Red notes from a naked set across cages | Both | Automatic: the same kind of set in a row, column or box with its cells in different cages; its digits go red in the rest of that unit | Red notes that a naked set across cages rules out (off) | main | ✓ |
 
 ## Innies and outies · 0.2.2
 
