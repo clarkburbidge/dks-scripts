@@ -138,7 +138,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | P5 | Naked set in a cage (new in 0.1.6) | Turn on "Red notes that a naked set in a cage rules out". In a cage of 3 or more cells, note 2 5 in two cells and 2 5 7 in a third; then do the same with two cells in one row of the cage | The 2 and 5 in the third cell turn red; with the pair in one row, 2 and 5 also turn red in notes elsewhere in that row | [ ] | [ ] | [ ] |
 | P6 | Three-cell set and a whole cage (new in 0.1.6) | Note 1 2, 2 3 and 1 3 in three cells of a 4-cell cage, and 1 4 in the fourth; then in a 2-cell 17 cage note 8 9 in both cells | The 1 in the fourth cell turns red; 8 and 9 turn red in other notes of any row, column or box holding the whole 17 cage | [ ] | [ ] | [ ] |
 | P7 | Naked set across cages (new in 0.1.6) | Turn on "Red notes that a naked set across cages rules out". In one row, note 3 6 in two cells of different cages, and 3 6 8 in another cell of the row | The 3 and 6 in the other cell turn red | [ ] | [ ] | [ ] |
-| P8 | What doesn't count (new in 0.1.6) | With both on: put a set in corner marks only; then add a fifth note to a cell of a set; then turn both switches off | Corner marks make nothing red; a cell with 5 notes isn't part of a set; switched off, the red notes from sets go | [ ] | [ ] | [ ] |
+| P8 | What doesn't count (new in 0.1.6) | With both on: put a pair in corner marks only, not notes; then make a set in notes and turn both switches off | Corner marks make nothing red; switched off, the red notes from sets go | [ ] | [ ] | [ ] |
 
 ## Innies and outies
 
