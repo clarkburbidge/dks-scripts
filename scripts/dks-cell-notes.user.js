@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.4.13
+// @version      0.4.14
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -89,8 +89,10 @@
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O
   // Light mode / dark mode. Chosen for contrast on plain, selected and tinted cells, and to differ from the
   // site's colours and the other scripts' (green, navy, pink, magenta, blue, orange, red).
-  const COLOURS = [['#005f56', '#4dd0c4'], ['#005a80', '#6fd3ff'], ['#6a1b9a', '#c9a0ff'],
-    ['#6d4c41', '#d2b49c'], ['#525c00', '#cddc39'], ['#6e5200', '#ffd54f']];
+  // In the order notes take them (Clark, Dec 26): each next note jumps to the most different colour, so notes
+  // side by side stand apart by colour as well as letter: teal, brown, blue, amber, purple, olive.
+  const COLOURS = [['#005f56', '#4dd0c4'], ['#6d4c41', '#d2b49c'], ['#005a80', '#6fd3ff'],
+    ['#6e5200', '#ffd54f'], ['#6a1b9a', '#c9a0ff'], ['#525c00', '#cddc39']];
 
   // ---- storage (Tampermonkey; falls back to nothing saved) ----
   const get = (k, d) => { try { return typeof GM_getValue === 'function' ? GM_getValue(k, d) : d; } catch (e) { return d; } };
