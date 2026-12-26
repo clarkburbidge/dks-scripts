@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Peers and conflicts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.5
+// @version      0.1.6
 // @description  On Daily Killer Sudoku: tint the selected cell's row, column, box and cage, and show rule breaks in your own entries in red (repeated digits, cages that add up wrong, notes that clash with a placed digit).
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -20,8 +20,8 @@
 // ============================================================================================
 // WHAT THIS SCRIPT DOES
 // Tints the selected cell's row, column, box and cage, and shows clashes between your own entries in
-// red: a digit placed twice in a unit, a cage that can no longer add up, and notes that a placed digit
-// rules out. It never compares anything with the solution, so it can't act as a hint. Each part is a setting.
+// red: a digit placed twice in a unit, a cage that can no longer add up, notes that a placed digit
+// rules out, and (two settings, off to start) notes that a naked set in your own notes rules out. It never compares anything with the solution, so it can't act as a hint. Each part is a setting.
 //
 // WHAT IT TOUCHES (a summary for anyone checking the code before installing)
 // - Network: none. It never sends or fetches anything.
@@ -43,7 +43,9 @@
 //   - a digit placed twice in a row, column, box or cage: both digits turn red;
 //   - a cage whose placed digits already go over its sum, or are all filled and don't add up to it: the
 //     cage gets a pale red tint (its sum is drawn on the site's canvas, so it can't be recoloured);
-//   - a note that a placed digit in the same row, column, box or cage rules out: that note digit is red.
+//   - a note that a placed digit in the same row, column, box or cage rules out: that note digit is red;
+//   - (settings, off to start) a note ruled out by a naked pair, triple or quad in your notes: in a cage
+//     (cageSets, also a cage noted down to one combination), or across cages in a row, column or box (houseSets).
 // Everything updates whenever the site updates its controls: after every tap, key, Undo or Fill.
 
 (function () {
@@ -58,7 +60,7 @@
   // then one switch per part. A marker so site routines are never wrapped twice, the style's id, and the
   // classes this script puts on cells.
   const SETTINGS_KEY = 'dksm.peers';
-  const DEFAULTS = { enabled: true, peers: true, repeats: true, cageSums: true, noteClash: true };
+  const DEFAULTS = { enabled: true, peers: true, repeats: true, cageSums: true, noteClash: true, cageSets: false, houseSets: false };
   const PATCH_FLAG = '__dksmPeers';
   const STYLE_ID = 'dksm-peers-style';
   const CLASSES = ['dksm-peer', 'dksm-peer-cage', 'dksm-repeat', 'dksm-cage-bad'];
@@ -186,6 +188,75 @@
       }
     }
 
+    // Notes ruled out by a naked set in the player's own notes (Clark, Dec 26; both off to start). A set is k cells
+    // (2 to 4) noted with only k digits between them, so those digits must go in those cells. "No question": only
+    // cells with notes, the notes as written, nothing guessed and nothing removed.
+    //   cageSets: the set lies in one cage: its digits turn red in the rest of the cage, and in the rest of any
+    //             row, column or box holding the whole set. A whole cage noted down to one combination (every
+    //             cell noted, the noted digits exactly one set of digits adding to its sum) counts too.
+    //   houseSets: the set lies in a row, column or box across cages: its digits turn red in the rest of it.
+    if (on('cageSets') || on('houseSets')) {
+      const noted = (c) => !c.value && Array.isArray(c.pencilMarks) && c.pencilMarks.length > 0;
+      const redden = (c, digits) => {
+        if (!noted(c)) return;
+        const hit = digits.filter((d) => c.pencilMarks.indexOf(d) !== -1);
+        if (!hit.length) return;
+        if (!nextClash.has(c)) nextClash.set(c, new Set());
+        for (const d of hit) nextClash.get(c).add(d);
+      };
+      const lines = [];
+      for (let i = 0; i < n; i++) {
+        lines.push(cells.filter((c) => c.row === i), cells.filter((c) => c.column === i));
+      }
+      const boxes = new Map();
+      for (const c of cells) { const b = boxOf(c, n); if (!boxes.has(b)) boxes.set(b, []); boxes.get(b).push(c); }
+      const houses = lines.concat([...boxes.values()]);
+      const union = (group) => [...new Set([].concat(...group.map((c) => c.pencilMarks)))];
+      // Every set of 2 to 4 noted cells among these cells, each with at most 4 notes, holding only as many digits.
+      const setsIn = (list) => {
+        const pool = list.filter((c) => noted(c) && c.pencilMarks.length <= 4);
+        const out = [];
+        const rec = (from, group) => {
+          if (group.length >= 2 && union(group).length === group.length) out.push(group);
+          if (group.length === 4) return;
+          for (let i = from; i < pool.length; i++) rec(i + 1, group.concat([pool[i]]));
+        };
+        rec(0, []);
+        return out;
+      };
+      // A set's digits turn red in the rest of every row, column or box holding all of it.
+      const outInHouses = (group, digits) => {
+        for (const h of houses) if (group.every((c) => h.includes(c))) for (const c of h) if (!group.includes(c)) redden(c, digits);
+      };
+      if (on('cageSets')) {
+        for (const cage of board._cages || []) {
+          if (!cage || !cage.cells || cage.cells.length < 2) continue;
+          const groups = setsIn(cage.cells);
+          // The whole cage noted down to one combination (more than 4 cells, or notes the subsets miss).
+          if (cage.sum && cage.cells.every((c) => c.value || noted(c))) {
+            const digits = new Set();
+            for (const c of cage.cells) (c.value ? [c.value] : c.pencilMarks).forEach((d) => digits.add(d));
+            const total = [...digits].reduce((t, d) => t + d, 0);
+            if (digits.size === cage.cells.length && total === cage.sum) groups.push(cage.cells.slice());
+          }
+          for (const group of groups) {
+            const digits = union(group.filter((c) => !c.value)).concat(group.filter((c) => c.value).map((c) => c.value));
+            for (const c of cage.cells) if (!group.includes(c)) redden(c, digits);
+            outInHouses(group, digits);
+          }
+        }
+      }
+      if (on('houseSets')) {
+        for (const h of houses) {
+          for (const group of setsIn(h)) {
+            if (group.every((c) => c.cage && c.cage === group[0].cage)) continue; // one cage: the cage switch's job
+            const digits = union(group);
+            for (const c of h) if (!group.includes(c)) redden(c, digits);
+          }
+        }
+      }
+    }
+
     // Apply classes.
     for (const c of cells) {
       const el = c.element && c.element[0];
@@ -283,6 +354,8 @@
     { key: 'repeats', label: 'Red digits where a digit repeats' },
     { key: 'cageSums', label: 'Red tint on cages that add up wrong' },
     { key: 'noteClash', label: 'Red notes that a placed digit rules out' },
+    { key: 'cageSets', label: 'Red notes that a naked set in a cage rules out' },
+    { key: 'houseSets', label: 'Red notes that a naked set across cages rules out' },
   ];
   // The shared hidden element, made if no other script has made it yet.
   function hubBus() {
