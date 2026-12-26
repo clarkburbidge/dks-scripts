@@ -2587,6 +2587,57 @@ async function runPeersScenario(page, t) {
   add('removing the placed digit clears the red note', noteRed2 === 0, `${noteRed2} red`);
   await page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; x.pencilMarks = []; DKS.puzzle.updateControlsBasedOnHighlightedCells(); }, pick.C);
 
+  // Naked sets in the player's notes (0.1.6; both switches off to start). Cage: A and O (A's 2-cell cage)
+  // noted only p q; E, an empty cell outside the cage sharing a row, column or box with both, noted p r.
+  // At large: A and B (A's row, another cage) noted only p q; F, another empty cell of that row, noted q r.
+  const setBus = (values) => page.evaluate((values) => {
+    document.getElementById('dksm-bus').setAttribute('data-s-peers-conflicts', JSON.stringify({ id: 'peers-conflicts', values }));
+  }, values);
+  const sets = await page.evaluate(([A, O, B]) => {
+    const b = DKS.puzzle.board;
+    const all = [].concat(...b._cells);
+    const cell = ([r, c]) => b._cells[r][c];
+    const a = cell(A); const o = cell(O); const bb = cell(B);
+    const box = (x) => Math.floor(x.row / 3) * 3 + Math.floor(x.column / 3);
+    const same = (x, y, z) => (x.row === y.row && y.row === z.row) || (x.column === y.column && y.column === z.column) || (box(x) === box(y) && box(y) === box(z));
+    const free = (x) => !x.value && !x.pencilMarks.length && !x.isValueFixed;
+    const E = all.find((x) => free(x) && x.cage !== a.cage && x !== bb && same(a, o, x));
+    const F = all.find((x) => free(x) && x.row === a.row && x !== a && x !== bb && x !== E && x.cage !== a.cage && x.cage !== bb.cage);
+    if (!E || !F) return null;
+    return { E: [E.row, E.column], F: [F.row, F.column] };
+  }, [pick.A, pick.O, pick.B]);
+  if (sets) {
+    const [p, q, r] = [1, 2, 3];
+    const setNotes = (list) => page.evaluate((list) => {
+      const b = DKS.puzzle.board;
+      for (const [[rr, cc], m] of list) { b._cells[rr][cc].pencilMarks = m; b._cells[rr][cc].render(); }
+      DKS.puzzle.updateControlsBasedOnHighlightedCells();
+    }, list);
+    const reds = (rc) => page.evaluate(([rr, cc]) => [...DKS.puzzle.board._cells[rr][cc].element[0].querySelectorAll('.dksm-note-clash')].map((e) => e.textContent).join(''), rc);
+    await setNotes([[pick.A, [p, q]], [pick.O, [p, q]], [sets.E, [p, r]]]);
+    await page.waitForTimeout(120);
+    const off = await reds(sets.E);
+    await setBus({ cageSets: true });
+    await page.waitForTimeout(150);
+    const onE = await reds(sets.E);
+    const onA = await reds(pick.A);
+    add('cage set switch (off to start): a naked pair in a cage turns its digits red in a row, column or box holding it, not in the pair',
+      off === '' && onE === String(p) && onA === '', `off "${off}", on: E "${onE}", A "${onA}"`);
+    await setNotes([[pick.O, []], [sets.E, []], [pick.A, [p, q]], [pick.B, [p, q]], [sets.F, [q, r]]]);
+    await page.waitForTimeout(120);
+    const cageOnly = await reds(sets.F);
+    await setBus({ houseSets: true });
+    await page.waitForTimeout(150);
+    const atLarge = await reds(sets.F);
+    add('sets at large switch: a naked pair across two cages in a row turns its digits red in the rest of the row (only when on)',
+      cageOnly === '' && atLarge === String(q), `cage switch only "${cageOnly}", both "${atLarge}"`);
+    await setBus({ cageSets: false, houseSets: false });
+    await page.waitForTimeout(150);
+    const back = await reds(sets.F);
+    add('both set switches off: no red from sets', back === '', `"${back}"`);
+    await setNotes([[pick.A, []], [pick.B, []], [sets.F, []]]);
+  } else checks.push({ name: 'naked sets: no suitable cells on this page; not tested', ok: true, info: true });
+
   // Cage that adds up wrong: two different digits whose total isn't the cage sum.
   const [x, y] = [[1, 2], [1, 3], [2, 4]].find(([a, b]) => a + b !== pick.sum);
   await tapCell(pick.A);
