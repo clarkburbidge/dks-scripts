@@ -31,6 +31,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.5.38 (2026-12-26)
+
+- Cell notes' Instructions: the order the note colours come in.
+
 ### 0.5.37 (2026-12-26)
 
 - Peers and conflicts' Info and Instructions: the two new naked-set switches.
@@ -195,6 +199,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - With nothing faded and no Calculator, Fill is the site's own. Undo works as usual.
 
 ## Cell notes
+
+### 0.4.14 (2026-12-26)
+
+- Each new note gets the colour most different from the one before it: teal, brown, blue, amber, purple, olive (it was teal, blue, purple, brown, olive, amber). The colours themselves are the same, and notes you already have change colour once.
 
 ### 0.4.13 (2026-12-25)
 

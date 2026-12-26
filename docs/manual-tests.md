@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.5.37 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.5.0 · Long-press menu 0.1.1 · Snapshots 0.1.5 · Peers and conflicts 0.1.6 · Innies and outies 0.2.2 · Cell notes 0.4.13 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
+**Versions covered:** Settings 0.5.38 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.2.5 · Calculator keeps selection 0.1.6 · Shortcuts 0.5.0 · Long-press menu 0.1.1 · Snapshots 0.1.5 · Peers and conflicts 0.1.6 · Innies and outies 0.2.2 · Cell notes 0.4.14 · P-lock 0.1.6 · Advanced calculator 0.1.13 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.1.5 · Magnify 0.1.2
 
 ## Before you start
 
@@ -163,6 +163,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | E16 | Start with one cell (new in 0.4.12) | Select one cell, new note, tap each Start with button | Only A, B: works; the others do nothing | [ ] | [ ] | [ ] |
 | E17 | Order strip (new in 0.4.13) | After E15, drag R5C6 onto R5C4 in the strip; then tap R5C5 and then R5C6. Test upright and sideways | The strip shows under the starters; the cells swap each time and the first line follows, with the signs where they were | [ ] | [ ] | [ ] |
 | E18 | Save at the top (new in 0.4.13) | Long-press a cell, Notes tab, type a note with the on-screen keyboard up; tap Save beside ✕ | The note is saved without closing the keyboard first | – | [ ] | [ ] |
+| E19 | Note colours (new in 0.4.14) | On a puzzle with no notes, write six notes on different cells | Letters A to F come out teal, brown, blue, amber, purple, olive; each easy to tell from the one before | [ ] | [ ] | [ ] |
 | E2 | Note box and keyboard | Write a note | The box moves above the on-screen keyboard | – | [ ] | [ ] |
 | E3 | Tab shows the count (new in 0.4.5) | Select a cell with two notes, then a plain cell | ✎2, then ✎, on both layouts; the tabs are one 33px row | [ ] | [ ] | [ ] |
 | E4 | Opens the note you selected | Select a noted cell, tap the tab; then select a noted and a plain cell | Opens that note; a mix starts a new note | [ ] | [ ] | [ ] |
