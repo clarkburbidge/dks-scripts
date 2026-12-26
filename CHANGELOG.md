@@ -31,6 +31,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.5.37 (2026-12-26)
+
+- Peers and conflicts' Info and Instructions: the two new naked-set switches.
+
 ### 0.5.36 (2026-12-25)
 
 - Cell notes' Instructions: the order strip, and Save beside the close in the long-press Notes tab.
@@ -455,6 +459,14 @@ New script. Touchscreen and Laptop/Desktop.
 - With too many empty cells it stops after about 8 seconds and suggests adding notes first.
 
 ## Peers and conflicts
+
+### 0.1.6 (2026-12-26)
+
+Two new switches, both off until you turn them on, on every layout. Both read only your notes as written, and only cells with 4 or fewer notes. They never use the solution and never change anything. Corner marks don't count.
+
+- **Red notes that a naked set in a cage rules out:** 2 to 4 cells of one cage noted with only that many digits between them, such as two cells noted 2 5, or three noted 1 2, 2 3 and 1 3. Those digits turn red in the rest of the cage, and in the rest of any row, column or box that holds the whole set. A whole cage noted down to one combination counts too, such as a 2-cell 17 noted 8 9.
+- **Red notes that a naked set across cages rules out:** the same kind of set in a row, column or box when its cells are in different cages. Its digits turn red in the rest of that row, column or box.
+- The author line says Clark Burbidge.
 
 ### 0.1.5 (2026-12-22)
 
