@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Snapshots
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.5
+// @version      0.2.0
 // @description  On Daily Killer Sudoku, save the grid before a guess and roll back to it in one tap. Rolling back is one step on the Undo list. Saved per puzzle in this browser.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -20,7 +20,8 @@
 // ============================================================================================
 // WHAT THIS SCRIPT DOES
 // Saves the grid as it is now (a snapshot) before you try a guess, and rolls back to it in one tap.
-// Undo reverses a rollback. Alt+N takes a snapshot and Alt+Backspace rolls back to the newest (a setting).
+// Undo reverses a rollback. Z opens the list, Alt+N takes a snapshot and Alt+Backspace rolls back to the
+// newest (a setting).
 //
 // WHAT IT TOUCHES (a summary for anyone checking the code before installing)
 // - Network: none. It never sends or fetches anything.
@@ -30,8 +31,9 @@
 //   digits and notes it had. Nothing about you or your account.
 // - The page: a Snapshots button or menu item, its panel, a short message over the grid, and one style.
 //   It also uses the hidden #dksm-bus element that the DKS Scripts settings panel shares.
-// - Keys: it listens for Alt+N and Alt+Backspace only (and not while you type in a box); every other
-//   key goes to the site. No key is recorded or saved.
+// - Keys: it listens for Z, Alt+N and Alt+Backspace (and not while you type in a box), and, while its
+//   list is open, for the list's own keys (arrows, T, R, D, Y, C, Esc); every other key goes to the site.
+//   No key is recorded or saved.
 // - The site's code: it uses the site's own routines to read the grid and load it back, and adds the
 //   rollback to the site's Undo list. The timer and the hint count are never touched.
 //
@@ -44,7 +46,7 @@
 // notes on the Undo list as one step, so Undo reverses a rollback. The timer and hint count are not touched.
 //
 // Where: Touchscreen, the right of the "More..." row in the Menu tab; Laptop/Desktop, "Snapshots..." in the Puzzle Menu;
-// the Tampermonkey menu. Keys: Alt+N takes a snapshot, Alt+Backspace rolls back to the newest one.
+// the Tampermonkey menu. Keys: Z opens the list, Alt+N takes a snapshot, Alt+Backspace rolls back to the newest one.
 // Kept: 10 per puzzle, for the 30 puzzles used most recently, in this browser only (export/import in the
 // DKS Scripts panel moves settings, not snapshots).
 
@@ -64,6 +66,153 @@
   const PER_PUZZLE = 10;
   const PUZZLES_KEPT = 30;
   const PANEL_ID = 'dksm-snapshots-panel';
+  // Firefox: a function handed to the page must be exported to it, or the page can't call it.
+  const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
+
+  // ---- Keyboard pop-ups: the rules every DKS Scripts pop-up shares (each script keeps its own copy) ----
+  // A pop-up that takes the keyboard carries data-dksm-pop (when it opened) and data-dksm-keys (its keys, for the
+  // / list). The keyboard goes inside on open; Tab and Shift+Tab go round inside it; arrows move between its
+  // buttons; Enter or Space presses one; a button's underlined letter presses it. Esc closes the newest pop-up,
+  // wherever the keyboard is. No key pressed inside reaches the grid. On close the keyboard goes back to the grid,
+  // with the selection as it was.
+  const POP_SEL = '[data-dksm-pop]';
+  let popSeq = 0;
+  const isTyping = (t) => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !/^(checkbox|radio|button)$/.test(t.type || ''));
+  const inPop = (e) => !!(e && e.target && e.target.closest && e.target.closest(POP_SEL));
+  // The newest open pop-up (any script's), or null.
+  function newestPop() {
+    let best = null, at = -1;
+    for (const el of document.querySelectorAll(POP_SEL)) {
+      const v = parseFloat(el.getAttribute('data-dksm-pop')) || 0;
+      if (el.isConnected && v > at) { best = el; at = v; }
+    }
+    return best;
+  }
+  // A button's key: its letter underlined (the first one in its own word) and kept in data-dksm-key.
+  function keyLabel(btn, text, letter) {
+    btn.textContent = '';
+    const i = letter ? text.toLowerCase().indexOf(letter.toLowerCase()) : -1;
+    if (i < 0) { btn.textContent = text; return btn; }
+    btn.dataset.dksmKey = letter.toLowerCase();
+    const u = document.createElement('u');
+    u.className = 'dksm-key';
+    u.textContent = text[i];
+    btn.append(text.slice(0, i), u, text.slice(i + 1));
+    return btn;
+  }
+  const focusables = (el) => [...el.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => !x.disabled && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  // The button nearest in an arrow's direction from the focused one.
+  function arrowMove(el, from, dir) {
+    const list = focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
+    if (!list.length) return;
+    if (!from || list.indexOf(from) < 0) { list[0].focus(); return; }
+    const a = from.getBoundingClientRect();
+    const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, score = Infinity;
+    for (const b of list) {
+      if (b === from) continue;
+      const r = b.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
+      const main = dir === 'ArrowRight' ? dx : dir === 'ArrowLeft' ? -dx : dir === 'ArrowDown' ? dy : -dy;
+      const side = dir === 'ArrowRight' || dir === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+      if (main < 4) continue;
+      const s = main + side * 2.5;
+      if (s < score) { score = s; best = b; }
+    }
+    if (best) best.focus();
+  }
+  // Make a pop-up take the keyboard. o: { close(), keys: [[key, what]...], first: element to focus,
+  // toggle: the letter that opened it (closes it too), name: the title for the / list, onKey(e, typing): its own
+  // keys first (true: used), arrows(e): its own arrow keys (true: used) }.
+  function kbdPop(el, o) {
+    el.setAttribute('data-dksm-pop', String(Date.now() + (++popSeq) / 1000));
+    if (o.keys) el.setAttribute('data-dksm-keys', JSON.stringify({ name: o.name || '', rows: o.keys }));
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (el.__dksmPopKeys) return;
+    el.__dksmPopKeys = true;
+    el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const typing = isTyping(t);
+      e.stopPropagation(); // nothing pressed inside reaches the grid
+      if (e.key === 'Escape' || e.key === '/' || e.key === '?') return; // handled on the window (see popEscape)
+      if (e.key === 'Tab') {
+        const list = focusables(el);
+        if (!list.length) return;
+        const i = list.indexOf(document.activeElement);
+        const next = e.shiftKey ? (i <= 0 ? list[list.length - 1] : list[i - 1]) : (i < 0 || i === list.length - 1 ? list[0] : list[i + 1]);
+        e.preventDefault();
+        next.focus();
+        return;
+      }
+      if (o.onKey && o.onKey(e, typing) === true) { e.preventDefault(); return; }
+      if (typing) return;
+      if (/^Arrow/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (o.arrows && o.arrows(e) === true) { e.preventDefault(); return; }
+        e.preventDefault();
+        arrowMove(el, document.activeElement, e.key);
+        return;
+      }
+      if (e.key.length === 1 && /[a-z]/i.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        const b = [...el.querySelectorAll('[data-dksm-key="' + k + '"]')].find((x) => !x.disabled && x.getClientRects().length);
+        if (b) { e.preventDefault(); b.focus(); b.click(); return; }
+        if (o.toggle && k === o.toggle.toLowerCase()) { e.preventDefault(); o.close(); return; }
+      }
+    });
+    el.addEventListener('keyup', (e) => { if (e.key !== 'Shift') e.stopPropagation(); });
+  }
+  // On open: the keyboard goes inside. (After the element is on the page.)
+  function popFocus(el, first) {
+    const f = first || focusables(el)[0] || el;
+    try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  // On close: the keyboard goes back to the grid, with the selection as it was.
+  function popClosed(el) {
+    if (el) el.removeAttribute('data-dksm-pop');
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected || (el && el.contains(a))) {
+      try { if (a && a.blur) a.blur(); } catch (e) { /* ignore */ }
+      const p = W.DKS && W.DKS.puzzle;
+      if (p && typeof p.focus === 'function' && !newestPop()) { try { p.focus(); } catch (e) { /* ignore */ } }
+    }
+  }
+  // Esc closes the newest pop-up, if it is this script's, wherever the keyboard is.
+  function popEscape(isMine, close) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && e.keyCode !== 27) return;
+      const top = newestPop();
+      if (!top || !isMine(top)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    }, true);
+  }
+  // The site takes focus away from any text box but its Calculator's every second; not from a pop-up.
+  function popKeepFocus() {
+    const pp = W.DKS && W.DKS.Puzzle && W.DKS.Puzzle.prototype;
+    if (!pp || typeof pp.onTimerTick !== 'function' || pp.onTimerTick.__dksmPopFocus) return;
+    const tick = pp.onTimerTick;
+    pp.onTimerTick = forPage(function () {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest(POP_SEL)) return undefined;
+      return tick.apply(this, arguments);
+    });
+    pp.onTimerTick.__dksmPopFocus = true;
+  }
+  // Titles use the site's own condensed heading font.
+  function popTitleFont() {
+    const h = document.querySelector('#puzzleCombinations h2, .puzzle h2, h2');
+    if (h) document.documentElement.style.setProperty('--dksm-title-font', getComputedStyle(h).fontFamily);
+  }
+
+  // Each button's key (its underlined letter), kept in one table so it can be translated later.
+  const KEYS = { take: 't', rollBack: 'r', del: 'd', yes: 'y', cancel: 'c' };
+  // The keys the / list shows while the list is open.
+  const PANEL_KEYS = [['Up, Down', 'Move through the snapshots'], ['T', 'Take a snapshot'], ['R', 'Roll back to the one picked'],
+    ['D', 'Delete it (asks first: Y yes, C cancel)'], ['Esc or Z', 'Close']];
+  let confirmSnap = null; // a snapshot's id, waiting for "Yes, delete"
+
   const STYLE_ID = 'dksm-snapshots-style';
 
   // ---- settings: saved in Tampermonkey's storage for this script only ----
@@ -238,9 +387,10 @@
     return e;
   }
   // Make a button with its text and what it does when pressed.
-  function button(text, cls, onClick) {
+  function button(text, cls, onClick, key) {
     const b = el('button', cls, text);
     b.type = 'button';
+    if (key) keyLabel(b, text, key);
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(); });
     return b;
   }
@@ -257,46 +407,88 @@
     if (document.getElementById(PANEL_ID)) { closePanel(); return; }
     const panel = el('div');
     panel.id = PANEL_ID;
+    panel.className = 'dksm-pop';
     panel.setAttribute('role', 'dialog');
     // Taps in the panel must not reach the site, which would take focus away from the puzzle.
     for (const type of ['mousedown', 'touchstart']) panel.addEventListener(type, (e) => e.stopPropagation());
     document.body.appendChild(panel);
     status = '';
+    confirmSnap = null;
+    kbdPop(panel, { close: closePanel, toggle: 'z', name: 'Snapshots', keys: PANEL_KEYS, arrows: rowArrows, onKey: panelKey });
     renderPanel();
+    popFocus(panel, panel.querySelector('.dksm-snap') || panel.querySelector('.dksm-take'));
   }
-  // Close the Snapshots panel.
+  // Close the Snapshots panel; the keyboard goes back to the grid.
   function closePanel() {
     const panel = document.getElementById(PANEL_ID);
-    if (panel) panel.remove();
+    if (panel) { panel.remove(); popClosed(panel); }
+  }
+  // Up and down move through the snapshots.
+  function rowArrows(e) {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return false;
+    const panel = document.getElementById(PANEL_ID);
+    const rows = [...panel.querySelectorAll('.dksm-snap')];
+    if (!rows.length) return false;
+    const at = rows.indexOf(document.activeElement && document.activeElement.closest ? document.activeElement.closest('.dksm-snap') : null);
+    const to = at < 0 ? (e.key === 'ArrowDown' ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)));
+    rows[to].focus();
+    rows[to].scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  // R and D act on the snapshot picked (or the newest).
+  function panelKey(e, typing) {
+    if (typing || e.altKey || e.ctrlKey || e.metaKey) return false;
+    const k = e.key.toLowerCase();
+    if (k !== KEYS.rollBack && k !== KEYS.del) return false;
+    const panel = document.getElementById(PANEL_ID);
+    const row = (document.activeElement && document.activeElement.closest && document.activeElement.closest('.dksm-snap')) || panel.querySelector('.dksm-snap');
+    const b = row && row.querySelector('[data-dksm-key="' + k + '"]');
+    if (b) b.click();
+    return true;
   }
   // Fill the panel: Take snapshot, then each snapshot with Roll back and Delete.
   function renderPanel() {
     const panel = document.getElementById(PANEL_ID);
     if (!panel) return;
+    // The keyboard keeps its place when the list is drawn again.
+    const a = document.activeElement;
+    const had = a && panel.contains(a) ? ((a.closest('.dksm-snap') || {}).dataset || {}).snap || a.className : null;
     panel.textContent = '';
-    panel.appendChild(el('h3', null, 'Snapshots'));
-    panel.appendChild(button('Take snapshot', 'dksm-take', takeSnapshot));
+    panel.appendChild(el('h3', 'dksm-pop-title', 'Snapshots'));
+    const x = button('\u2715', 'dksm-done dksm-pop-x', closePanel);
+    x.setAttribute('aria-label', 'Close');
+    panel.appendChild(x);
+    panel.appendChild(button('Take snapshot', 'dksm-take dksm-pop-main', takeSnapshot, KEYS.take));
     const list = snapshots();
     if (!list.length) panel.appendChild(el('p', 'dksm-empty', 'No snapshots for this puzzle yet. Take one before a guess; roll back if it goes wrong.'));
     for (const s of list) {
       const row = el('div', 'dksm-snap');
       row.dataset.snap = String(s.id);
+      row.tabIndex = 0;
       const text = el('div', 'dksm-snap-text');
       text.appendChild(el('b', null, 'Snapshot ' + s.id));
       text.appendChild(el('span', null, ' · ' + timeText(s.at) + ' · ' + s.digits + ' digits, ' + s.notes + ' notes'));
       row.appendChild(text);
-      row.appendChild(button('Roll back', 'dksm-rollback', () => rollBack(s.id)));
-      const del = button('×', 'dksm-delete', () => deleteSnapshot(s.id));
-      del.title = 'Delete';
-      del.setAttribute('aria-label', 'Delete snapshot ' + s.id);
-      row.appendChild(del);
+      const acts = el('div', 'dksm-snap-acts');
+      if (confirmSnap === s.id) {
+        // Deleting asks first.
+        acts.appendChild(button('Yes, delete', 'dksm-delete-yes dksm-pop-final', () => { confirmSnap = null; deleteSnapshot(s.id); }, KEYS.yes));
+        acts.appendChild(button('Cancel', 'dksm-delete-no', () => { confirmSnap = null; renderPanel(); }, KEYS.cancel));
+      } else {
+        acts.appendChild(button('Roll back', 'dksm-rollback', () => rollBack(s.id), KEYS.rollBack));
+        const del = button('Delete', 'dksm-delete dksm-pop-red', () => { confirmSnap = s.id; renderPanel(); }, KEYS.del);
+        del.setAttribute('aria-label', 'Delete snapshot ' + s.id);
+        acts.appendChild(del);
+      }
+      row.appendChild(acts);
       panel.appendChild(row);
     }
-    if (settings.keys) panel.appendChild(el('p', 'dksm-keys', 'Keys: Alt+N take a snapshot, Alt+Backspace roll back to the newest.'));
+    if (settings.keys) panel.appendChild(el('p', 'dksm-keys', 'Keys: Z this list, Alt+N take a snapshot, Alt+Backspace roll back to the newest.'));
     panel.appendChild(el('div', 'dksm-status', status));
-    const foot = el('div', 'dksm-foot');
-    foot.appendChild(button('Done', 'dksm-done', closePanel));
-    panel.appendChild(foot);
+    if (had != null) {
+      const back = panel.querySelector(confirmSnap != null ? '.dksm-delete-yes' : '[data-snap="' + had + '"]') || panel.querySelector('.dksm-snap') || panel.querySelector('.dksm-take');
+      if (back) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    }
   }
 
   // ---- menu entries ----
@@ -338,11 +530,29 @@
   // ---- keys ----
   function installKeys() {
     let swallowUp = 0;
+    // Z opens the list (and closes it again); never while typing, or while another pop-up has the keyboard.
+    window.addEventListener('keydown', (e) => {
+      if (settings.enabled === false || !settings.keys || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key || '').toLowerCase() !== 'z') return;
+      if (isTyping(e.target) || inPop(e) || newestPop()) return;
+      if (W.DKS.modal && W.DKS.modal.isVisible && W.DKS.modal.isVisible()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openPanel();
+    }, true);
+    // A click away from the list closes it.
+    document.addEventListener('mousedown', (e) => {
+      const p = document.getElementById(PANEL_ID);
+      if (p && !p.contains(e.target) && !(e.target.closest && e.target.closest('.dksm-snap-button, .dksm-snap-item'))) closePanel();
+    }, true);
+    popEscape((top) => top.id === PANEL_ID, () => { if (confirmSnap != null) { confirmSnap = null; renderPanel(); } else closePanel(); });
+    popKeepFocus();
+    popTitleFont();
     window.addEventListener('keydown', (e) => {
       if (settings.enabled === false || !settings.keys || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       if (W.DKS.modal && W.DKS.modal.isVisible && W.DKS.modal.isVisible()) return;
+      if (inPop(e) && !(t && t.closest && t.closest('#' + PANEL_ID))) return;
       const code = e.keyCode || e.which;
       if (code === 78) takeSnapshot(); // Alt+N
       else if (code === 8) { const s = snapshots()[0]; if (s) rollBack(s.id); } // Alt+Backspace
@@ -375,21 +585,35 @@
       #puzzleSmallMenu ul.second-page li.sm-menu-more .dksm-snap-button { display: none !important; }
       #puzzleMenu li.dksm-snap-item { cursor: pointer; }
       #puzzleMenu li.dksm-snap-item .dksm-snap-icon { display: inline-block; width: 1.25em; text-align: center; margin-right: 1em; }
+      /* The look every DKS Scripts pop-up shares. */
+      .dksm-pop { --p-bg: #fff; --p-ink: #222; --p-mut: #667; --p-btn: #e6e9f0; --p-line: #cfd3dc; --p-red-bg: #f3d4d4; --p-red: #7a1d1d; }
+      html.dark-mode .dksm-pop { --p-bg: #212632; --p-ink: #e8e8e8; --p-mut: #b8c0d4; --p-btn: #3d4558; --p-line: #3d4558; --p-red-bg: #5c2a2e; --p-red: #ffd9d9; }
+      .dksm-pop { box-sizing: border-box; background: var(--p-bg); color: var(--p-ink); border: 1px solid var(--p-line); border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(0,0,0,.3); font: 15px/1.4 system-ui, sans-serif; padding: 12px 14px 14px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      .dksm-pop .dksm-pop-title { font: 700 18px/36px var(--dksm-title-font, system-ui), sans-serif; margin: 0 0 8px; padding: 0 44px 0 0; color: var(--p-ink); white-space: nowrap; }
+      .dksm-pop button { box-sizing: border-box; background: var(--p-btn); color: var(--p-ink); border: 0; border-radius: 6px; min-height: 34px; padding: 4px 12px;
+        font: 500 15px/1.2 system-ui, sans-serif; text-shadow: none; box-shadow: none; cursor: pointer; }
+      html.touchscreen-layout .dksm-pop button { min-height: 40px; }
+      .dksm-pop button.dksm-pop-main, .dksm-pop button.dksm-pop-on { background: #227832; color: #fff; font-weight: 600; }
+      .dksm-pop button.dksm-pop-red { background: var(--p-red-bg); color: var(--p-red); }
+      .dksm-pop button.dksm-pop-final { background: #b3261e; color: #fff; font-weight: 600; }
+      .dksm-pop button:disabled { opacity: .4; cursor: default; }
+      .dksm-pop .dksm-pop-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; min-height: 0; padding: 0; background: transparent; color: var(--p-mut); font-size: 18px; line-height: 1; z-index: 2; }
+      html.touchscreen-layout .dksm-pop .dksm-pop-x { width: 40px; height: 40px; }
+      .dksm-pop input[type=checkbox] { accent-color: #227832; }
+      .dksm-pop u.dksm-key { text-decoration: underline 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; }
+      .dksm-pop :focus-visible { outline: 3px solid #5b8def; outline-offset: 1px; }
       #${PANEL_ID} { position: fixed; z-index: 2147483646; left: 50%; top: 50%; transform: translate(-50%, -50%);
-        width: min(360px, 92vw); max-height: 86vh; overflow: auto; padding: 14px 16px; border-radius: 8px;
-        font: 15px/1.4 system-ui, sans-serif; background: #fff; color: #222; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
-      html.dark-mode #${PANEL_ID} { background: #212632; color: #e8e8e8; }
-      #${PANEL_ID} h3 { margin: 0 0 10px; font-size: 17px; }
-      #${PANEL_ID} button { padding: 6px 12px; font: inherit; cursor: pointer; border-radius: 4px;
-        border: 1px solid rgba(128,128,128,.5); background: transparent; color: inherit; }
-      #${PANEL_ID} button.dksm-take { width: 100%; padding: 10px; margin-bottom: 8px; background: #227832; border-color: #227832; color: #fff; font-weight: 600; }
-      #${PANEL_ID} .dksm-snap { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid rgba(128,128,128,.3); }
-      #${PANEL_ID} .dksm-snap-text { flex: 1; font-size: 14px; }
-      #${PANEL_ID} .dksm-snap-text span { opacity: .75; }
-      #${PANEL_ID} button.dksm-delete { padding: 4px 9px; font-size: 18px; line-height: 1; }
+        width: min(380px, 92vw); max-height: 86vh; overflow: auto; }
+      #${PANEL_ID} h3 { margin: 0 44px 12px 0; }
+      #${PANEL_ID} button.dksm-take { width: 100%; margin-bottom: 8px; }
+      #${PANEL_ID} .dksm-snap { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 8px 4px; border-top: 1px solid var(--p-line); border-radius: 6px; }
+      #${PANEL_ID} .dksm-snap:focus-visible { outline: 3px solid #5b8def; outline-offset: -1px; }
+      #${PANEL_ID} .dksm-snap-text { flex: 1 1 140px; font-size: 14px; }
+      #${PANEL_ID} .dksm-snap-text span { color: var(--p-mut); }
+      #${PANEL_ID} .dksm-snap-acts { display: flex; gap: 6px; }
       #${PANEL_ID} .dksm-empty, #${PANEL_ID} .dksm-keys { font-size: 13px; opacity: .75; margin: 8px 0; }
       #${PANEL_ID} .dksm-status { font-size: 13px; min-height: 1.4em; margin-top: 6px; }
-      #${PANEL_ID} .dksm-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
       #dksm-snapshots-flash { position: fixed; z-index: 2147483645; left: 50%; top: 18%; transform: translateX(-50%);
         padding: 8px 14px; border-radius: 6px; background: rgba(34,120,50,.95); color: #fff;
         font: 600 15px/1.3 system-ui, sans-serif; pointer-events: none; box-shadow: 0 3px 12px rgba(0,0,0,.3); }
@@ -411,7 +635,7 @@
   const HUB_ID = 'snapshots';
   const HUB_SCHEMA = [
     { key: 'enabled', label: 'On' },
-    { key: 'keys', label: 'Keys: Alt+N take a snapshot, Alt+Backspace roll back' },
+    { key: 'keys', label: 'Keys: Z the list, Alt+N take a snapshot, Alt+Backspace roll back' },
   ];
   // The shared hidden element, made if no other script has made it yet.
   function hubBus() {

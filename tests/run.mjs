@@ -600,6 +600,13 @@ async function runButtonsScenario(page, t) {
   add('settings panel opens with all four ticked', opened === 4, `${opened} ticked`);
   await page.locator('#dksm-buttons-panel input[data-key=promote]').click({ timeout: 3000 }).catch(() =>
     page.evaluate(() => { const b = document.querySelector('#dksm-buttons-panel input[data-key=promote]'); b.checked = false; b.dispatchEvent(new Event('change')); }));
+  // Keys (0.3.0): the keyboard is in the window; Q unticks Question mark; Esc closes it.
+  await page.evaluate(() => { const b = document.querySelector('#dksm-buttons-panel input[data-key=hint]'); if (b) b.focus(); });
+  await page.keyboard.press('q');
+  const qOff = await page.evaluate(() => !document.querySelector('#dksm-buttons-panel input[data-key=question]').checked);
+  await page.keyboard.press('Escape');
+  const shut = await page.evaluate(() => !document.getElementById('dksm-buttons-panel'));
+  add('keys: Q unticks Question mark, Esc closes the window', qOff && shut, `Q off ${qOff}, closed ${shut}`);
   await page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; x.value = 5; x.pencilMarks = []; x.render(); DKS.puzzle.board._moveCursor(x); DKS.puzzle.focus(); }, cell); // the panel click took focus and the selection
   await page.keyboard.press('p');
   c2 = await cellState();
@@ -662,6 +669,21 @@ async function runHubScenario(page, t) {
     const afterEsc = await keysOpen();
     add('? key list: hold to peek (closes on release), tap keeps it open, Escape closes; only the site\'s keys with no keyed scripts on',
       held && !afterHold && tapped && !afterEsc && /The site/.test(g) && !/Shortcuts/.test(g), `held ${held} [${g}], after release ${afterHold}, tapped ${tapped}, after Escape ${afterEsc}`);
+    // 0.6.0: / works too; Alt+/ opens the panel with the keyboard inside; down moves through the rows; Esc closes it.
+    await page.keyboard.press('/');
+    await page.waitForTimeout(100);
+    const slash = await keysOpen();
+    await page.keyboard.press('/');
+    await page.waitForTimeout(100);
+    await page.keyboard.press('Alt+Slash');
+    await page.waitForTimeout(300);
+    const inside = await page.evaluate(() => { const p = document.getElementById('dksm-settings-panel'); return !!p && p.contains(document.activeElement); });
+    await page.keyboard.press('ArrowDown');
+    const moved = await page.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains('dksm-head'); });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    const shut = await page.evaluate(() => !document.getElementById('dksm-settings-panel') || getComputedStyle(document.getElementById('dksm-settings-panel')).display === 'none');
+    add('/ opens the key list too; Alt+/ opens the panel with the keyboard inside; arrows move; Esc closes it', slash && inside && moved && shut, `/ ${slash}, inside ${inside}, moved ${moved}, closed ${shut}`);
   }
   // Gists: Settings and the border have a newer version out; the others don't.
   await page.evaluate(() => {
@@ -705,10 +727,10 @@ async function runHubScenario(page, t) {
     return { after: i > 0 ? items[i - 1] : null, items: items.slice(0, 5).join(', ') };
   });
   add('main menu has the item after Preferences', nav.after === 'Preferences', nav.items);
-  await click('#dksm-settings-panel .dksm-done');
+  await click('#dksm-settings-panel .dksm-close');
   await page.waitForTimeout(150);
   const timer2 = await timerState();
-  if (timer0 === false) add('the puzzle timer pauses while the panel is open and starts again on Done', timer1 === true && timer2 === false, `before ${timer0}, open ${timer1}, closed ${timer2}`);
+  if (timer0 === false) add('the puzzle timer pauses while the panel is open and starts again on ✕', timer1 === true && timer2 === false, `before ${timer0}, open ${timer1}, closed ${timer2}`);
   else checks.push({ name: 'timer not running before the panel opened (' + timer0 + '); pause not tested', ok: true, info: true });
   await click('#nav li.dksm-settings-item');
   await page.waitForTimeout(200);
@@ -805,23 +827,23 @@ async function runHubScenario(page, t) {
   add('switches are the logo green', look.accent === 'rgb(34, 120, 50)', look.accent);
   const touchWidth = Math.min(look.vw * 0.92, Math.max(360, look.vw * 0.8), 720);
   add('panel width: up to 80% of a desktop browser; Touchscreen 80% up to 720px on a tablet, 360px on a phone', look.touch ? Math.abs(look.width - touchWidth) <= 1 : !look.wide ? look.width <= 360.5 : look.width > 360 && look.width <= look.vw * 0.8 + 1, `${Math.round(look.width)} of ${look.vw} (touch ${look.touch})`);
-  // Only the list scrolls: the top (title, disclaimer, view buttons) and the bottom (Export, Import, Done) stay put.
+  // Only the list scrolls: the top (title, disclaimer, view buttons) and the bottom (Export, Import) stay put.
   const fixedBars = await page.evaluate(() => {
     const p = document.querySelector('#dksm-settings-panel');
     const list = p.querySelector('.dksm-list');
     const r = (sel) => p.querySelector(sel).getBoundingClientRect().top;
     list.style.maxHeight = '80px'; // make sure there is something to scroll
     const before = { title: r('h3') };
-    const done0 = r('.dksm-done');
+    const done0 = r('.dksm-export');
     list.scrollTop = 60;
-    const out = { scrolled: list.scrollTop > 0, titleSame: Math.abs(r('h3') - before.title) < 1, doneSame: Math.abs(r('.dksm-done') - done0) < 1,
+    const out = { scrolled: list.scrollTop > 0, titleSame: Math.abs(r('h3') - before.title) < 1, doneSame: Math.abs(r('.dksm-export') - done0) < 1,
       panelScroll: p.scrollHeight - p.clientHeight, disclaimer: (p.querySelector('.dksm-top .dksm-disclaimer') || {}).textContent || '',
       order: [...p.querySelector('.dksm-top').children].map((c) => c.className || c.tagName).join(',') };
     list.style.maxHeight = '';
     list.scrollTop = 0;
     return out;
   });
-  add('only the list scrolls; disclaimer above the Patreon ask', fixedBars.scrolled && fixedBars.titleSame && fixedBars.doneSame && fixedBars.panelScroll <= 1 && /unofficial and not associated with Daily Killer Sudoku/.test(fixedBars.disclaimer) && /^H3,dksm-disclaimer,dksm-support/.test(fixedBars.order), JSON.stringify(fixedBars));
+  add('only the list scrolls; disclaimer above the Patreon ask', fixedBars.scrolled && fixedBars.titleSame && fixedBars.doneSame && fixedBars.panelScroll <= 1 && /unofficial and not associated with Daily Killer Sudoku/.test(fixedBars.disclaimer) && /^dksm-pop-title,dksm-pop-x dksm-close,dksm-disclaimer,dksm-support/.test(fixedBars.order), JSON.stringify(fixedBars));
   const notes = await page.evaluate(() => [...document.querySelectorAll('#dksm-settings-panel .dksm-support')].map((p) => [...p.querySelectorAll('a')].map((a) => a.href + (a.target === '_blank' ? '' : ' (same tab)'))));
   add('support note at the top only, with Patreon and YouTube links', notes.length === 1 && notes.every((l) => l.join() === 'https://www.dailykillersudoku.com/patron,https://www.youtube.com/@KillerFundoku'), JSON.stringify(notes));
 
@@ -877,8 +899,8 @@ async function runHubScenario(page, t) {
   await page.waitForTimeout(200);
   add('import rejects a wrong file', /not a DKS Scripts settings export/.test(await page.evaluate(() => document.querySelector('#dksm-settings-panel .dksm-status').textContent)));
 
-  await click('#dksm-settings-panel .dksm-done');
-  add('Done closes the panel', !(await vis('#dksm-settings-panel')));
+  await click('#dksm-settings-panel .dksm-close');
+  add('✕ closes the panel', !(await vis('#dksm-settings-panel')));
 
   // The rest reloads the page and opens another one. Signed in on the live site each puzzle load adds an attempt
   // to the account, so it runs only offline or signed out.
@@ -911,7 +933,7 @@ async function runHubScenario(page, t) {
   await page.waitForTimeout(1200);
   const reopened = await vis('#dksm-settings-panel');
   add('after the reload the panel opens again', reopened && !((await store())[SETTINGS] || {})['dksm.reopen']);
-  await click('#dksm-settings-panel .dksm-done');
+  await click('#dksm-settings-panel .dksm-close');
   carried = await store();
 
   // Another page of the site (not a puzzle): the main menu item, the remembered scripts, changes kept for later.
@@ -945,7 +967,7 @@ async function runHubScenario(page, t) {
     add('other pages: Remove from list forgets an uninstalled script', hasBtn && left === 'button-visibility,signed-out-border' && st === 'button-visibility,signed-out-border', `${hasBtn} ${left} / ${st}`);
   }
   // A script added to the catalog since you last looked: red name and a dot on Not installed, until acknowledged.
-  await click('#dksm-settings-panel .dksm-done');
+  await click('#dksm-settings-panel .dksm-close');
   {
     const seeded = JSON.parse(JSON.stringify(carried));
     const sa = (seeded[SETTINGS] = seeded[SETTINGS] || {})['dksm.ack'] || {};
@@ -961,7 +983,7 @@ async function runHubScenario(page, t) {
     ns = await viewState();
     const savedAck = await page.evaluate(() => ((window.__dksmStore || {})['DKS Scripts: Settings'] || {})['dksm.ack'] || {});
     add('Acknowledge new scripts clears them and remembers it', !ns.fillNew && !ns.missingDot && !ns.ackScripts && (savedAck.catalog || []).includes('combination-fill'), JSON.stringify(ns));
-    await click('#dksm-settings-panel .dksm-done');
+    await click('#dksm-settings-panel .dksm-close');
     await loadWith(homeUrl, carried, shim(userscript));
     await page.waitForTimeout(400);
     await click('#nav li.dksm-settings-item');
@@ -1141,11 +1163,14 @@ async function runCornersScenario(page, t) {
     await key('Backspace'); await key('Backspace');
     await clickTab();
     const t2 = await tab();
+    // Esc never changes the mode (0.2.0); A goes back to numbers.
     await key('Escape');
+    const t2e = await tab();
+    await key('a');
     const t3 = await tab();
     await key('4');
     const k9 = await marks();
-    add('the tab again: colours (numbers without Cell colours); Escape: numbers, and 4 types a digit', (C ? t2 === 'wheel+ colour' : t2 === 'numbers+- number') && t3 === 'numbers+' + col + ' number' && k9.v === 4, `${t2} ${t3} ${JSON.stringify(k9)}`);
+    add('the tab again: colours (numbers without Cell colours); Esc keeps the mode; A: numbers, and 4 types a digit', (C ? t2 === 'wheel+ colour' && t2e.split(' ')[0] === t2.split(' ')[0] : t2 === 'numbers+- number') && t3.startsWith('numbers+' + col) && k9.v === 4, `${t2} ${t2e} ${t3} ${JSON.stringify(k9)}`);
     await key('Backspace');
   } else if (padShown) {
     const hold = (d, ms = 700) => page.evaluate(async ([d, ms]) => {
@@ -1166,6 +1191,13 @@ async function runCornersScenario(page, t) {
     add('Touchscreen: holding 5 shows colour, corner, colour pad and corner pad; the corner button puts corner mark 5',
       f1 === (C ? 'colour corner colour-pad corner-pad' : 'corner corner-pad') && p1.d === '135' && p1.v === 0, `${f1} ${JSON.stringify(p1)}`);
     await key('Backspace');
+    // 0.2.0: the flag stays until closed (no 4-second timer), and its ✕ closes it.
+    await hold(5);
+    await page.waitForTimeout(4300);
+    const stays = (await flag()) !== null;
+    await tapEl('#dksm-cc-flag .dksm-cc-x');
+    const shut = (await flag()) === null;
+    add('Touchscreen: the flag stays open (no timer) and its ✕ closes it', stays && shut, `still open after 4.3s ${stays}, closed by ✕ ${shut}`);
     await hold(5);
     await tapEl('#dksm-cc-flag .dksm-cc-cpad');
     const m1 = await mode();
@@ -1983,24 +2015,27 @@ async function runShortcutsScenario(page, t) {
       // With Cell notes (0.4.13): the Notes tab has the Start with row, and a Save beside the ✕ that saves the note.
       if (await page.evaluate(() => !!document.querySelector('#dksm-bus[data-a-cell-notes]'))) {
         await longPress(ar, ac);
-        const hiddenBefore = await page.evaluate(() => { const b = document.querySelector('#dksm-unit-popup .dksm-gn-pop-topsave'); return b ? b.hidden : null; });
+        const hiddenBefore = await page.evaluate(() => { const b = document.querySelector('#dksm-unit-popup .dksm-gn-pop-save'); return !b || !b.getClientRects().length; });
         await tapEl('#dksm-unit-popup [data-tab="note"]');
         await page.waitForTimeout(100);
         const pane = await page.evaluate(() => {
-          const b = document.querySelector('#dksm-unit-popup .dksm-gn-pop-topsave');
-          return { top: b ? !b.hidden && !b.disabled && b.getBoundingClientRect().width > 0 : null,
+          // One Save, at the top of the tab (under the ✕), above the starters and the text box.
+          const b = document.querySelector('#dksm-unit-popup .dksm-gn-pop-save');
+          const t = document.querySelector('#dksm-unit-popup .dksm-gn-pop-text');
+          const saves = [...document.querySelectorAll('#dksm-unit-popup button')].filter((x) => x.getClientRects().length && /^Save$/.test(x.textContent.trim())).length;
+          return { top: b ? !b.disabled && b.getBoundingClientRect().width > 0 && t && b.getBoundingClientRect().bottom <= t.getBoundingClientRect().top : null, saves,
             starters: document.querySelectorAll('#dksm-unit-popup .dksm-gn-starter').length,
             text: (document.querySelector('#dksm-unit-popup .dksm-gn-pop-text') || {}).value };
         });
         await page.evaluate(() => { const t = document.querySelector('#dksm-unit-popup .dksm-gn-pop-text'); t.value += 'top save'; });
-        await tapEl('#dksm-unit-popup .dksm-gn-pop-topsave');
+        await tapEl('#dksm-unit-popup .dksm-gn-pop-save');
         await page.waitForTimeout(150);
         const saved = await page.evaluate(([r, c]) => {
           const m = DKS.puzzle.board._cells[r][c].element[0].querySelector('.dksm-gn-marks');
           return { closed: !document.getElementById('dksm-unit-popup'), mark: m ? m.textContent : '' };
         }, [ar, ac]);
-        add('Notes tab: Start with row (6), Save beside ✕ shows on the Notes tab only and saves the note',
-          hiddenBefore === true && pane.top === true && pane.starters === 6 && saved.closed && saved.mark !== '',
+        add('Notes tab: Start with row (6), one Save at the top of the tab saves the note',
+          hiddenBefore === true && pane.top === true && pane.saves === 1 && pane.starters === 6 && saved.closed && saved.mark !== '',
           `hidden first ${hiddenBefore}; ${JSON.stringify(pane)}; ${JSON.stringify(saved)}`);
         await page.evaluate(() => { const p = document.getElementById('dksm-unit-popup'); if (p) p.remove(); });
         // Delete it again (the Delete under the note), so later checks see no notes.
@@ -2213,7 +2248,7 @@ async function runShortcutsScenario(page, t) {
     const fadedWith = (l, n) => l.every((c) => c.on === !c.v.includes(n));
     const fadedWithout = (l, n) => l.every((c) => c.on === c.v.includes(n));
     const s0 = await tabState();
-    add('phone: Combinations tabs in order ✎ − ! Show/Hide Reset', JSON.stringify(s0.order) === JSON.stringify(['notes:✎', 'minus', 'bang', 'eye', 'reset']) && !s0.minus && !s0.bang && !s0.sign, JSON.stringify(s0));
+    add('phone: Combinations tabs in order ✎ − ! Show/Hide Reset', JSON.stringify(s0.order.map((o) => o.replace(/\d+$/, ''))) === JSON.stringify(['notes:✎', 'minus', 'bang', 'eye', 'reset']) && !s0.minus && !s0.bang && !s0.sign, JSON.stringify(s0));
     const v0 = await vals();
     await tapEl('.dksm-sc-minus');
     const s1 = await tabState();
@@ -2273,7 +2308,7 @@ async function runShortcutsScenario(page, t) {
     await page.waitForTimeout(150);
     const s9 = await tabState();
     add('phone: each tab has its own setting (− and ! together, Show/Hide, Reset); the tabs are 33px tall',
-      JSON.stringify(s7.order) === JSON.stringify(['notes:✎', 'minus', 'bang']) && JSON.stringify(s8.order) === JSON.stringify(['notes:✎', 'eye']) && s9.order.length === 5 && size7.every(([, h]) => h === 33),
+      JSON.stringify(s7.order.map((o) => o.replace(/\d+$/, ''))) === JSON.stringify(['notes:✎', 'minus', 'bang']) && JSON.stringify(s8.order.map((o) => o.replace(/\d+$/, ''))) === JSON.stringify(['notes:✎', 'eye']) && s9.order.length === 5 && size7.every(([, h]) => h === 33),
       `${JSON.stringify(s7.order)} ${JSON.stringify(size7)} ${JSON.stringify(s8.order)} ${JSON.stringify(s9.order)}`);
     // The Calculator window has its own − and !: its fades go to the Calculator's combinations.
     await key('k');
@@ -2351,7 +2386,7 @@ async function runShortcutsScenario(page, t) {
   const listed = () => page.evaluate(() => { const sec = document.querySelector('.intro-text'); return sec ? [...sec.querySelectorAll('li.dksm-shortcut-item b')].map((b) => b.textContent) : null; });
   const listOn = await listed();
   if (listOn === null) checks.push({ name: 'no keyboard shortcuts list on this page', ok: true, info: true });
-  else add('the keyboard shortcuts list shows the keys that are on, and not Ctrl+Y', !listOn.some((k) => /Ctrl\+Y/i.test(k)) && ['Shift+Backspace', 'R', 'I', 'B', 'G', 'Alt+1–9', 'Shift+Alt+1–9', 'T', 'K', 'Alt+A'].every((k) => listOn.includes(k)), JSON.stringify(listOn));
+  else add('the keyboard shortcuts list shows the keys that are on, and not Ctrl+Y', !listOn.some((k) => /Ctrl\+Y/i.test(k)) && ['Shift+Backspace', 'R', 'I', 'B', 'G', 'Alt+1–9', 'Shift+Alt+1–9', 'T', 'K or ,', '.', 'W', 'Space', 'Alt+A'].every((k) => listOn.includes(k)), JSON.stringify(listOn));
 
   // ---- Desktop: the instructions fold under "Intro & Shortcuts", closed until clicked ----
   const fold = () => page.evaluate(() => {
@@ -2414,6 +2449,69 @@ async function runShortcutsScenario(page, t) {
   await page.waitForTimeout(600); // the dialog fades out
   const kept = await value(ar, ac);
   add('Alt+A asks to Start Again (the site\'s own question); No keeps the grid', modal && kept === 5, `question shown ${modal}, cell ${kept}`);
+
+  // ---- Laptop/Desktop keys (0.6.0) ----
+  if (!fingers && !touch) {
+    // Start Again: Tab to No, then Enter, keeps the grid (the site's question took Enter as Yes on any button).
+    await tapCell(ar, ac);
+    await page.waitForTimeout(800); // the last question must finish fading out, or the site ignores the next one
+    await key('Alt+a');
+    await page.waitForFunction(() => DKS.modal.isVisible(), null, { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    const isNo = () => page.evaluate(() => !!document.activeElement && /^no$/i.test(document.activeElement.textContent.trim()) && !!document.activeElement.closest('#modal'));
+    for (let i = 0; i < 6 && !(await isNo()); i++) await key('Tab');
+    const onNo = await isNo();
+    await key('Enter');
+    await page.waitForTimeout(700);
+    const safe = await value(ar, ac);
+    add('Start Again: Tab to No, then Enter, keeps the grid', onNo && safe === 5 && !(await page.evaluate(() => DKS.modal.isVisible())), `on No ${onNo}, cell ${safe}`);
+    // . goes into Combinations; Enter fades the one the keyboard is on; R resets; Esc goes back to the grid.
+    await tapCell(ar, ac);
+    await key('g');
+    const comboOn = () => page.evaluate(() => (DKS.puzzle._combinations._combinations.combinations || []).filter((c) => c.isEnabled).length);
+    const c0 = await comboOn();
+    await key('.');
+    const inCombos = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#puzzleCombinations .combination-container'));
+    await key('Enter');
+    const c1 = await comboOn();
+    const still = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#puzzleCombinations'));
+    await key('r');
+    const c2 = await comboOn();
+    await key('Escape');
+    const back = await page.evaluate(() => DKS.puzzle._isInFocus && (!document.activeElement || document.activeElement === document.body));
+    await key('5');
+    const typed = await value(ar, ac);
+    add('. goes into Combinations: Enter fades one (the keyboard stays there), R resets, Esc goes back to the grid',
+      inCombos && c0 > 0 && c1 === c0 - 1 && still && c2 === c0 && back && typed === 0, `in ${inCombos}, combos ${c0} → ${c1} → ${c2}, still there ${still}, back ${back}, 5 toggled the cell to ${typed}`);
+    await key('5');
+    // W shows every cell with the digit under the cursor; W again clears it.
+    await tapCell(ar, ac);
+    await page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; if (!x.value) { x.pencilMarks = []; x.value = 5; x.render(); } }, [ar, ac]);
+    await key('w');
+    const rings = await page.evaluate(() => document.querySelectorAll('.dksm-digit-placed').length);
+    await key('w');
+    const gone = await page.evaluate(() => document.querySelectorAll('.dksm-digit-placed, .dksm-digit-note').length);
+    add('W shows the digit under the cursor; W again clears it', rings >= 1 && gone === 0, `${rings} rings, then ${gone}`);
+    // Space keeps the selection; arrows move the outline; Space adds that cell; a digit goes into them all; Esc ends it.
+    const nc = ac + 2 < pick.size ? ac + 2 : ac - 2;
+    const er = ar + 1 < pick.size ? ar + 1 : ar - 1;
+    await tapCell(er, ac);
+    await key('Space');
+    for (let i = 0; i < Math.abs(nc - ac); i++) await key(nc > ac ? 'ArrowRight' : 'ArrowLeft');
+    await key('Space');
+    const picked = await selected();
+    const outline = await page.evaluate(() => document.querySelectorAll('.dksm-pick').length);
+    await key('Escape');
+    const ended = await page.evaluate(() => document.querySelectorAll('.dksm-pick').length);
+    add('Space keeps the selection, arrows move an outline, Space adds the cell; Esc ends it',
+      picked.length === 2 && picked.some(([r, c]) => r === er && c === ac) && picked.some(([r, c]) => r === er && c === nc) && outline === 1 && ended === 0,
+      `${JSON.stringify(picked)}, outline ${outline} then ${ended}`);
+    // Any arrow starts on the grid when nothing has the keyboard (at R1C1 with no cursor).
+    await page.evaluate(() => { const b = DKS.puzzle.board; b._removeHighlightFromHighlightedCells(); b.highlightedCells = []; b._currentCursor = null; DKS.puzzle._isInFocus = false; if (document.activeElement) document.activeElement.blur(); });
+    await key('ArrowDown');
+    const start = await page.evaluate(() => { const c = DKS.puzzle.board._currentCursor; return c ? [c.row, c.column] : null; });
+    add('an arrow key starts the grid at R1C1', JSON.stringify(start) === '[0,0]' && await page.evaluate(() => DKS.puzzle._isInFocus), JSON.stringify(start));
+  }
 
   return checks;
 }
@@ -2494,13 +2592,17 @@ async function runSnapshotsScenario(page, t) {
   };
   const panelOpen = () => page.evaluate(() => !!document.getElementById('dksm-snapshots-panel'));
 
+
   // Phone: the Menu tab must be showing for its button.
   if (fingers && touch) await page.click('#puzzleSmallMenu > header', { timeout: 3000 }).catch(() => {});
   await put(pick.A, 5);
   await put(pick.B, 3);
   await setFade(false);
   const s0 = await grid();
+  const vvAt = () => page.evaluate(() => visualViewport.offsetLeft + ',' + visualViewport.offsetTop);
+  const v0 = await vvAt();
   const via = await openPanel();
+  const v1 = await vvAt();
   add('Snapshots panel opens from the menu', await panelOpen(), 'via ' + via);
   await tapEl('#dksm-snapshots-panel .dksm-take');
   const rows = await page.evaluate(() => document.querySelectorAll('#dksm-snapshots-panel .dksm-snap').length);
@@ -2510,6 +2612,8 @@ async function runSnapshotsScenario(page, t) {
     add('phone button shows the number of snapshots', badge === '1', `badge "${badge}"`);
   }
   await tapEl('#dksm-snapshots-panel .dksm-done');
+  // Drawing the list again never pans a zoomed-out page (the cell taps after it would miss).
+  add('✕ closes the list, and the page has not moved', !(await panelOpen()) && v0 === v1 && v1 === (await vvAt()), `visible area at ${v0} / ${v1} / ${await vvAt()}`);
 
   // Change things: clear A, fill C, unfade.
   const pa = await at(pick.A);
@@ -2548,19 +2652,43 @@ async function runSnapshotsScenario(page, t) {
   // Delete.
   await openPanel();
   await tapEl('#dksm-snapshots-panel .dksm-delete');
+  const asked = (await stored()).length === 2 && await page.locator('#dksm-snapshots-panel .dksm-delete-yes').count() === 1;
+  await tapEl('#dksm-snapshots-panel .dksm-delete-yes');
   const afterDel = await stored();
-  add('× deletes a snapshot', afterDel.length === 1, JSON.stringify(afterDel));
+  add('Delete asks first, then Yes, delete removes the snapshot', asked && afterDel.length === 1, `asked ${asked}; ${JSON.stringify(afterDel)}`);
   await tapEl('#dksm-snapshots-panel .dksm-done');
+
+  // Laptop/Desktop keys (0.2.0): Z opens the list with the keyboard inside; T takes one; D asks, C cancels;
+  // Esc closes with the keyboard back on the grid; no key pressed in the list reaches the grid.
+  if (!touch) {
+    const g0 = await grid();
+    await key('z');
+    const opened = await page.evaluate(() => { const p = document.getElementById('dksm-snapshots-panel'); return !!p && p.contains(document.activeElement); });
+    await key('t');
+    const took = (await stored()).length;
+    await key('ArrowDown');
+    await key('d');
+    const ask = await page.locator('#dksm-snapshots-panel .dksm-delete-yes').count();
+    await key('c');
+    const kept = (await stored()).length;
+    await key('5');
+    await key('Escape');
+    const shut = await page.evaluate(() => !document.getElementById('dksm-snapshots-panel') && DKS.puzzle._isInFocus);
+    add('keys: Z opens the list, T takes, D asks first, C cancels, Esc closes; the grid gets none of them',
+      opened && took === 2 && ask === 1 && kept === 2 && shut && JSON.stringify(await grid()) === JSON.stringify(g0),
+      `open ${opened}, took ${took}, ask ${ask}, kept ${kept}, closed ${shut}`);
+  }
 
   // Off through the settings bus.
   await page.evaluate(() => {
     document.getElementById('dksm-bus').setAttribute('data-s-snapshots', JSON.stringify({ id: 'snapshots', values: { enabled: false } }));
   });
   await page.waitForTimeout(150);
+  const onStored = (await stored()).length;
   await key('Alt+n');
   const offStored = await stored();
   const hidden = await page.evaluate(() => [...document.querySelectorAll('.dksm-snap-button, .dksm-snap-item')].every((e) => getComputedStyle(e).display === 'none'));
-  add('switched off: menu entries hidden and keys do nothing', hidden && offStored.length === 1, `hidden ${hidden}, stored ${JSON.stringify(offStored)}`);
+  add('switched off: menu entries hidden and keys do nothing', hidden && offStored.length === onStored, `hidden ${hidden}, stored ${JSON.stringify(offStored)}`);
   return checks;
 }
 
@@ -3279,6 +3407,10 @@ async function runNotesScenario(page, t) {
   // 6. Delete B; the next note is C, not B.
   if (!(await page.locator('#dksm-notes .dksm-gn-item[data-note="B"].dksm-gn-item-open').count())) await press('#dksm-notes .dksm-gn-item[data-note="B"] .dksm-gn-row');
   await press('#dksm-notes .dksm-gn-item[data-note="B"] .dksm-gn-delete');
+  // Deleting asks first.
+  const asked = (await marks(4, 2)) === 'B' && (await page.locator('#dksm-notes .dksm-gn-delete-yes').count()) === 1;
+  await press('#dksm-notes .dksm-gn-delete-yes');
+  add('deleting a note asks first (Yes, delete)', asked && (await marks(4, 2)) === '', `asked ${asked}, then ${await marks(4, 2)}`);
   await close();
   await select([[8, 8]]);
   await newNote('third');
@@ -3458,6 +3590,54 @@ async function runNotesScenario(page, t) {
     });
     add('phone keyboard up: the note box moves above it', !!kb && kb.top >= 0 && kb.bottom <= kb.visible, kb ? `box ${kb.top}–${kb.bottom}, visible to ${kb.visible}` : 'no editor');
     if (await page.locator('#dksm-notes .dksm-gn-cancel').isVisible().catch(() => false)) await press('#dksm-notes .dksm-gn-cancel');
+    await close();
+  }
+
+  step = '9kb';
+  // 9kb. Laptop/Desktop keyboard (0.5.0): N opens the note with the keyboard in it; Esc goes back to the list and keeps
+  // the half-written text for the next N on those cells; arrows and Enter open a note; Esc closes with the keyboard back
+  // on the grid; Ctrl+Enter saves.
+  if (!touch) {
+    const g0 = await gridValues();
+    await select([[7, 7]]);
+    await page.keyboard.press('n');
+    await page.waitForTimeout(200);
+    const inBox = await page.evaluate(() => document.activeElement && document.activeElement.matches('#dksm-notes textarea'));
+    await page.keyboard.type('half');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    const toList = await page.evaluate(() => !!document.getElementById('dksm-notes') && !document.querySelector('#dksm-notes textarea'));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    const shut = await page.evaluate(() => !document.getElementById('dksm-notes') && DKS.puzzle._isInFocus && document.activeElement === document.body);
+    await page.keyboard.press('n');
+    await page.waitForTimeout(200);
+    const kept = await page.locator('#dksm-notes textarea').inputValue().catch(() => '');
+    await page.keyboard.press('Control+Enter');
+    await page.waitForTimeout(200);
+    add('keyboard: N goes into the note, Esc steps back to the list then closes (keyboard back on the grid), the draft comes back, Ctrl+Enter saves',
+      inBox && toList && shut && /half$/.test(kept) && (await marks(7, 7)) !== '' && (await gridValues()) === g0,
+      `in box ${inBox}, to list ${toList}, closed ${shut}, kept "${kept}", mark "${await marks(7, 7)}"`);
+    // The list: arrows move through the notes, Enter opens one, its D asks first and C cancels.
+    if (!(await page.locator('#dksm-notes').count())) await press('#dksm-notes-pill');
+    await page.evaluate(() => { const a = document.activeElement; if (a && a.closest && !a.closest('#dksm-notes')) a.blur(); const r = document.querySelector('#dksm-notes .dksm-gn-row[tabindex]'); if (r) r.focus(); });
+    const dbg = async () => page.evaluate(() => { const a = document.activeElement; return (a ? a.tagName + '.' + a.className + '[' + (a.dataset.fk || '') + ']' : '-') + ' open:' + document.querySelectorAll('#dksm-notes .dksm-gn-item-open').length + ' rows:' + document.querySelectorAll('#dksm-notes .dksm-gn-row[tabindex]').length + ' panel:' + !!document.getElementById('dksm-notes'); });
+    const d0 = await dbg();
+    await page.keyboard.press('ArrowDown');
+    const d1 = await dbg();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const d2 = await dbg();
+    const opened = await page.evaluate(() => { const a = document.activeElement; return a && a.closest('.dksm-gn-item-open') ? 1 : 0; });
+    await page.keyboard.press('d');
+    await page.waitForTimeout(150);
+    const ask = await page.locator('#dksm-notes .dksm-gn-delete-yes').count();
+    await page.keyboard.press('c');
+    await page.waitForTimeout(150);
+    const still = await page.locator('#dksm-notes .dksm-gn-delete-yes').count();
+    add('keyboard: arrows and Enter open a note; D asks first; C cancels', opened === 1 && ask === 1 && still === 0, `open ${opened}, ask ${ask}, after C ${still}; ${d0} | ${d1} | ${d2}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
     await close();
   }
 
@@ -3661,6 +3841,27 @@ async function runAdvCalcScenario(page, t) {
   let want = await brute(cageSum);
   add('whole cage: combinations match a full count', JSON.stringify(s.combos) === JSON.stringify(want.combos), `${s.combos.join(' ')} | want ${want.combos.join(' ')}`);
   add('whole cage: digits per cell match', JSON.stringify(s.digits) === JSON.stringify(want.digits), s.digits.join(', '));
+
+  // 2b. Laptop/Desktop keys (0.2.0): the keyboard starts in the total box; Down goes to the combinations; Enter fades
+  // one; U unfades all; Esc closes with the keyboard back on the grid; Shift's key-up reaches the site.
+  if (!touch) {
+    const inBox = await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('dksm-advcalc-total'));
+    await page.keyboard.press('ArrowDown');
+    const onCombo = await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('dksm-advcalc-combo'));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const fadedOne = await page.locator('#dksm-advcalc .dksm-advcalc-faded').count();
+    await page.keyboard.press('u');
+    await page.waitForTimeout(150);
+    const unfaded = await page.locator('#dksm-advcalc .dksm-advcalc-faded').count();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    const shut = await page.evaluate(() => !document.getElementById('dksm-advcalc') && DKS.puzzle._isInFocus);
+    add('keys: starts in the total box, Down to the combinations, Enter fades, U unfades, Esc closes',
+      inBox && onCombo && fadedOne === 1 && unfaded === 0 && shut, `box ${inBox}, combo ${onCombo}, faded ${fadedOne}, after U ${unfaded}, closed ${shut}`);
+    await page.keyboard.press('Shift+K');
+    await page.waitForTimeout(300);
+  }
 
   // 3. Cells across cages, two of them seeing nothing in common with the third: digits may repeat there.
   const spread = [[0, 0], [0, 1], [4, 4]];
@@ -4184,6 +4385,12 @@ async function runMagScenario(page, t) {
     const k3 = await st();
     await key('Control+Home');
     const k4 = await st();
+    // 0.2.0: Ctrl+Shift+arrows move one row or column.
+    await key('Control+Shift+ArrowLeft');
+    const k4b = await st();
+    await key('Control+Shift+ArrowRight');
+    const k4c = await st();
+    add('Ctrl+Shift+arrows move Mag one column (left, then back right)', k4b.c0 === k4.c0 - 1 && k4b.r0 === k4.r0 && k4c.c0 === k4.c0, `${k4.c0} → ${k4b.c0} → ${k4c.c0}`);
     add('M opens Mag at the cursor\'s box (top-left box: the view stops at the edge); Ctrl+→ a box (the cursor stays); Page Down a box down-right; Ctrl+Home one row and column up-left',
       k1.on && k1.r0 === 0 && k1.c0 === 0 && k2.c0 === 3 && cur2 === '1,1' && k3.r0 === 3 && k3.c0 === 4 && k4.r0 === 2 && k4.c0 === 3,
       [k1, k2, k3, k4].map((m) => m.r0 + ',' + m.c0).join(' ') + ' cursor ' + cur2);
@@ -4207,8 +4414,9 @@ async function runMagScenario(page, t) {
     await key('Escape');
     const md2 = await mode();
     if (md0 === null) checks.push({ name: 'Escape order not tested: no Entry modes tab in this layout', ok: true, info: true });
-    else add('Escape goes back one step: Mag closes first (corner mode stays), then Entry modes goes back to numbers',
-      md0 === 'corners' && !e1.on && md1 === 'corners' && md2 === 'numbers', `${md0} ${e1.on} ${md1} ${md2}`);
+    else add('Escape closes Mag and never changes the mode (corner mode stays; A goes back to numbers)',
+      md0 === 'corners' && !e1.on && md1 === 'corners' && md2 === 'corners', `${md0} ${e1.on} ${md1} ${md2}`);
+    if (md0 !== null) await key('a');
     await key('m'); await key('m');
     const e3 = await st();
     add('M again closes Mag', !e3.on, JSON.stringify(e3));

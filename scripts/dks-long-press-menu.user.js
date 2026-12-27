@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Long-press menu
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.0
+// @version      0.3.0
 // @description  On Daily Killer Sudoku, Touchscreen: long-press a cell for a menu to select a row, column, box, cage, band or stack (with + to add the next ones), or clear values, pencil marks, corner marks or colours from them. Cell notes and Magnify add their tabs to it. A tap selects when you lift your finger, so a long press keeps the selection. On Laptop/Desktop, right-click a cell or press L for the same menu.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -32,7 +32,9 @@
 //   panel shares.
 // - Keys and taps: long presses and taps on the grid and the popup (Touchscreen); right-clicks on the grid
 //   (and Ctrl+click on a Mac), which it keeps from the site and the browser's own menu; L opens the menu at
-//   the cursor cell; any key closes the popup. Every other key, click and tap goes to the site. No key or tap is recorded or saved.
+//   the cursor cell. While the menu is open it takes the keyboard: 1 to 4 change tab, arrows and Enter press a
+//   button, each button's underlined letter presses it, Esc or L closes it; no key pressed in it reaches the
+//   grid. Every other key, click and tap goes to the site. No key or tap is recorded or saved.
 // - The site's code: it wraps the grid's touch handling (select when the finger lifts). Selecting and clearing
 //   go through the site's own routines, and a clear is one step on the site's Undo.
 // - It uses Cell colours' two small page functions, when that script is installed, to clear colours, and the
@@ -50,8 +52,8 @@
 //                   + buttons that add the next row or column out (press again for more) and the 8 boxes around;
 //                   a + off the grid is greyed. Clear: Row, Column, Box, Cage, Band, Stack, Selection or Grid,
 //                   then Values, Pencil marks, Corner marks (with Corner marks), Colours (with Cell colours) or
-//                   All (one Undo step). Notes (from Cell notes), Mag (from Magnify). ✕, a tap outside or a key
-//                   closes it.
+//                   All (one Undo step). Notes (from Cell notes), Mag (from Magnify). ✕, a tap outside, Esc or L
+//                   closes it; 1 to 4, arrows, Enter and underlined letters work it from the keyboard.
 //   Hold keeps      A tap on the grid selects the cell when the finger lifts, not when it lands, so a long press
 //                   leaves the selection as it was. The cell under the finger has a light highlight meanwhile,
 //                   which goes if the press becomes a long press. A drag passes to the site as soon as the finger
@@ -106,6 +108,143 @@
     const p = puzzle();
     return !!(p && p._unpackedOkay && (typeof p.isUserInteractionEnabled !== 'function' || p.isUserInteractionEnabled()));
   };
+
+  // ---- Keyboard pop-ups: the rules every DKS Scripts pop-up shares (each script keeps its own copy) ----
+  // A pop-up that takes the keyboard carries data-dksm-pop (when it opened) and data-dksm-keys (its keys, for the
+  // / list). The keyboard goes inside on open; Tab and Shift+Tab go round inside it; arrows move between its
+  // buttons; Enter or Space presses one; a button's underlined letter presses it. Esc closes the newest pop-up,
+  // wherever the keyboard is. No key pressed inside reaches the grid. On close the keyboard goes back to the grid,
+  // with the selection as it was.
+  const POP_SEL = '[data-dksm-pop]';
+  let popSeq = 0;
+  const isTyping = (t) => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !/^(checkbox|radio|button)$/.test(t.type || ''));
+  const inPop = (e) => !!(e && e.target && e.target.closest && e.target.closest(POP_SEL));
+  // The newest open pop-up (any script's), or null.
+  function newestPop() {
+    let best = null, at = -1;
+    for (const el of document.querySelectorAll(POP_SEL)) {
+      const v = parseFloat(el.getAttribute('data-dksm-pop')) || 0;
+      if (el.isConnected && v > at) { best = el; at = v; }
+    }
+    return best;
+  }
+  // A button's key: its letter underlined (the first one in its own word) and kept in data-dksm-key.
+  function keyLabel(btn, text, letter) {
+    btn.textContent = '';
+    const i = letter ? text.toLowerCase().indexOf(letter.toLowerCase()) : -1;
+    if (i < 0) { btn.textContent = text; return btn; }
+    btn.dataset.dksmKey = letter.toLowerCase();
+    const u = document.createElement('u');
+    u.className = 'dksm-key';
+    u.textContent = text[i];
+    btn.append(text.slice(0, i), u, text.slice(i + 1));
+    return btn;
+  }
+  const focusables = (el) => [...el.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => !x.disabled && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  // The button nearest in an arrow's direction from the focused one.
+  function arrowMove(el, from, dir) {
+    const list = focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
+    if (!list.length) return;
+    if (!from || list.indexOf(from) < 0) { list[0].focus(); return; }
+    const a = from.getBoundingClientRect();
+    const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, score = Infinity;
+    for (const b of list) {
+      if (b === from) continue;
+      const r = b.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
+      const main = dir === 'ArrowRight' ? dx : dir === 'ArrowLeft' ? -dx : dir === 'ArrowDown' ? dy : -dy;
+      const side = dir === 'ArrowRight' || dir === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+      if (main < 4) continue;
+      const s = main + side * 2.5;
+      if (s < score) { score = s; best = b; }
+    }
+    if (best) best.focus();
+  }
+  // Make a pop-up take the keyboard. o: { close(), keys: [[key, what]...], first: element to focus,
+  // toggle: the letter that opened it (closes it too), name: the title for the / list, onKey(e, typing): its own
+  // keys first (true: used), arrows(e): its own arrow keys (true: used) }.
+  function kbdPop(el, o) {
+    el.setAttribute('data-dksm-pop', String(Date.now() + (++popSeq) / 1000));
+    if (o.keys) el.setAttribute('data-dksm-keys', JSON.stringify({ name: o.name || '', rows: o.keys }));
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (el.__dksmPopKeys) return;
+    el.__dksmPopKeys = true;
+    el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const typing = isTyping(t);
+      e.stopPropagation(); // nothing pressed inside reaches the grid
+      if (e.key === 'Escape' || e.key === '/' || e.key === '?') return; // handled on the window (see popEscape)
+      if (e.key === 'Tab') {
+        const list = focusables(el);
+        if (!list.length) return;
+        const i = list.indexOf(document.activeElement);
+        const next = e.shiftKey ? (i <= 0 ? list[list.length - 1] : list[i - 1]) : (i < 0 || i === list.length - 1 ? list[0] : list[i + 1]);
+        e.preventDefault();
+        next.focus();
+        return;
+      }
+      if (o.onKey && o.onKey(e, typing) === true) { e.preventDefault(); return; }
+      if (typing) return;
+      if (/^Arrow/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (o.arrows && o.arrows(e) === true) { e.preventDefault(); return; }
+        e.preventDefault();
+        arrowMove(el, document.activeElement, e.key);
+        return;
+      }
+      if (e.key.length === 1 && /[a-z]/i.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        const b = [...el.querySelectorAll('[data-dksm-key="' + k + '"]')].find((x) => !x.disabled && x.getClientRects().length);
+        if (b) { e.preventDefault(); b.focus(); b.click(); return; }
+        if (o.toggle && k === o.toggle.toLowerCase()) { e.preventDefault(); o.close(); return; }
+      }
+    });
+    el.addEventListener('keyup', (e) => { if (e.key !== 'Shift') e.stopPropagation(); });
+  }
+  // On open: the keyboard goes inside. (After the element is on the page.)
+  function popFocus(el, first) {
+    const f = first || focusables(el)[0] || el;
+    try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  // On close: the keyboard goes back to the grid, with the selection as it was.
+  function popClosed(el) {
+    if (el) el.removeAttribute('data-dksm-pop');
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected || (el && el.contains(a))) {
+      try { if (a && a.blur) a.blur(); } catch (e) { /* ignore */ }
+      const p = W.DKS && W.DKS.puzzle;
+      if (p && typeof p.focus === 'function' && !newestPop()) { try { p.focus(); } catch (e) { /* ignore */ } }
+    }
+  }
+  // Esc closes the newest pop-up, if it is this script's, wherever the keyboard is.
+  function popEscape(isMine, close) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && e.keyCode !== 27) return;
+      const top = newestPop();
+      if (!top || !isMine(top)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    }, true);
+  }
+  // The site takes focus away from any text box but its Calculator's every second; not from a pop-up.
+  function popKeepFocus() {
+    const pp = W.DKS && W.DKS.Puzzle && W.DKS.Puzzle.prototype;
+    if (!pp || typeof pp.onTimerTick !== 'function' || pp.onTimerTick.__dksmPopFocus) return;
+    const tick = pp.onTimerTick;
+    pp.onTimerTick = forPage(function () {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest(POP_SEL)) return undefined;
+      return tick.apply(this, arguments);
+    });
+    pp.onTimerTick.__dksmPopFocus = true;
+  }
+  // Titles use the site's own condensed heading font.
+  function popTitleFont() {
+    const h = document.querySelector('#puzzleCombinations h2, .puzzle h2, h2');
+    if (h) document.documentElement.style.setProperty('--dksm-title-font', getComputedStyle(h).fontFamily);
+  }
 
   // ======================= Units =======================
   function boxDims(n) {
@@ -167,7 +306,8 @@
   //   Clear:  where (Row, Column, Box, Cage of the pressed cell, the Selection, or the whole Grid), then Values,
   //           Pencil marks or All. One Undo step brings them back.
   //   Notes:  added by Cell notes, when it runs: a note for the selected cells. Mag: added by Magnify.
-  // ✕, a tap outside it or any key closes it.
+  // ✕, a tap outside it, Esc or L closes it. With the keyboard: 1 to 4 change tab, arrows and Enter press a button,
+  // and each button's underlined letter presses it.
   const allCells = () => [].concat(...board()._cells);
   // The cells of the band (three rows) or stack (three columns) around a cell.
   function bandCells(cell, which) {
@@ -262,24 +402,35 @@
     setPressed(cell);
     const pop = document.createElement('div');
     pop.id = POPUP_ID;
+    pop.className = 'dksm-pop';
     const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
     const mk = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
     const btn = (cls, text) => { const el = mk('button', cls, text); el.type = 'button'; return el; };
+    // A button's action; with the keyboard, the same button (rebuilt) keeps the focus afterwards.
     const press = (el, act, preview) => {
-      el.addEventListener('click', (e) => { stop(e); if (!el.disabled) act(); });
+      el.addEventListener('click', (e) => {
+        stop(e);
+        if (el.disabled) return;
+        const keyed = document.activeElement === el;
+        const id = ['unit', 'plus', 'where', 'clear'].map((k) => el.dataset[k] != null ? '[data-' + k + '="' + el.dataset[k] + '"]' : '').join('');
+        act();
+        if (keyed && id) { const again = pop.querySelector(id); if (again) { try { again.focus({ preventScroll: true }); } catch (err) { /* ignore */ } } }
+      });
       if (preview) {
         const show = () => { if (!el.disabled) setPreview(preview()); };
         const hide = () => setPreview(null);
         el.addEventListener('touchstart', show, { passive: true });
         el.addEventListener('mouseenter', show);
+        el.addEventListener('focus', show); // the keyboard's highlighted button shows what it does, as a hover does
         for (const t of ['touchend', 'touchcancel']) el.addEventListener(t, hide, { passive: true });
         el.addEventListener('mouseleave', hide);
+        el.addEventListener('blur', hide);
       }
     };
 
     // ---- tabs ----
     const tabs = mk('div', 'dksm-unit-tabs');
-    const close = btn('dksm-unit-close', '✕');
+    const close = btn('dksm-unit-close dksm-pop-x', '✕');
     close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', (e) => { stop(e); closeUnitPopup(); });
     for (const [id, label] of [['select', 'Select'], ['clear', 'Clear']]) {
@@ -340,7 +491,7 @@
     const renderSelect = () => {
       paneSel.textContent = '';
       const unitBtn = (kind, label) => {
-        const el = btn('dksm-unit-b', label);
+        const el = keyLabel(btn('dksm-unit-b', label), label, UNIT_KEYS[kind]);
         el.dataset.unit = kind;
         const plan = unitPlan(kind);
         if (st.add && !plan.adds.length) el.disabled = true;
@@ -395,7 +546,7 @@
       paneClr.appendChild(mk('div', 'dksm-unit-label', 'Clear in'));
       const where = mk('div', 'dksm-unit-four');
       for (const [id, label] of [['row', 'Row'], ['column', 'Column'], ['box', 'Box'], ['cage', 'Cage'], ['band', 'Band'], ['stack', 'Stack'], ['selection', 'Selection'], ['grid', 'Grid']]) {
-        const el = btn('dksm-unit-b' + (st.where === id ? ' dksm-on' : ''), label);
+        const el = keyLabel(btn('dksm-unit-b' + (st.where === id ? ' dksm-on dksm-pop-on' : ''), label), label, WHERE_KEYS[id]);
         el.dataset.where = id;
         press(el, () => { st.where = id; renderClear(); });
         where.appendChild(el);
@@ -409,7 +560,7 @@
       const coloured = hasColours(cells);
       const cornered = hasCorners(cells);
       for (const [id, label] of kinds) {
-        const el = btn('dksm-unit-b dksm-unit-clear dksm-unit-wrap', label);
+        const el = keyLabel(btn('dksm-unit-b dksm-unit-clear dksm-unit-wrap dksm-pop-red', label), label, WHAT_KEYS[id]);
         el.dataset.clear = id;
         const any = (id !== 'colours' && id !== 'corners' && cells.some((c) => clearsIn(c, id)))
           || ((id === 'colours' || id === 'all') && coloured) || ((id === 'corners' || id === 'all') && cornered);
@@ -445,11 +596,40 @@
     };
     st.place = place;
     showTab('select');
+    // The keyboard: 1 to 4 change tab, arrows and Enter press buttons, a button's underlined letter presses it,
+    // I is Column as on the grid; Esc or L closes it.
+    kbdPop(pop, {
+      close: closeUnitPopup, toggle: 'l', name: 'Long-press menu', keys: POPUP_KEYS,
+      onKey: (e, typing) => {
+        if (typing || e.altKey || e.ctrlKey || e.metaKey) return false;
+        if (/^[1-9]$/.test(e.key)) {
+          const t = [...pop.querySelectorAll('.dksm-unit-tabs [data-tab]')][+e.key - 1];
+          if (t) {
+            t.click();
+            // Into the tab: a note's text box first (Notes), else its first button.
+            const live = focusables(pop).filter((x) => x.closest('.dksm-unit-pane') && !x.closest('[hidden]'));
+            const f = live.find((x) => x.tagName === 'TEXTAREA') || live[0];
+            if (f) f.focus();
+          }
+          return true;
+        }
+        if (e.key === 'i' || e.key === 'I') { const c = pop.querySelector('.dksm-unit-pane:not([hidden]) [data-unit="column"], .dksm-unit-pane:not([hidden]) [data-where="column"]'); if (c && !c.disabled) { c.focus(); c.click(); } return true; }
+        return false;
+      },
+    });
+    popFocus(pop, pop.querySelector('[data-unit="row"]'));
   }
+  // Each button's key (its underlined letter), and the list the / key shows for the menu.
+  const UNIT_KEYS = { row: 'r', column: 'c', box: 'b', cage: 'g', band: 'n', stack: 't' };
+  const WHERE_KEYS = Object.assign({ selection: 'e', grid: 'd' }, UNIT_KEYS);
+  const WHAT_KEYS = { values: 'v', marks: 'p', corners: 's', colours: 'o', all: 'a' };
+  const POPUP_KEYS = [['1\u20134', 'Change tab: Select, Clear, Notes, Mag'], ['Arrows, Enter', 'Move and press a button'],
+    ['R C B G', 'Row, column (or I), box, cage'], ['N T', 'Band, stack'], ['E D', 'Clear in the selection, the grid'],
+    ['V P', 'Clear values, pencil marks'], ['S O', 'Clear corner marks, colours'], ['A', 'Clear all of them'], ['Esc or L', 'Close']];
   // Close the long-press menu and take its tints away.
   function closeUnitPopup() {
     const p = document.getElementById(POPUP_ID);
-    if (p) p.remove();
+    if (p) { popClosed(p); p.remove(); }
     popState = null;
     setPreview(null);
     setClearPreview(null);
@@ -564,11 +744,6 @@
     const outside = (e) => { if (e.target !== canvas && !(e.target.closest && e.target.closest('#' + POPUP_ID))) closeUnitPopup(); };
     document.addEventListener('mousedown', outside, true);
     document.addEventListener('touchstart', outside, { capture: true, passive: true });
-    // Any key closes it, except while typing in it (a note).
-    window.addEventListener('keydown', (e) => {
-      if (e.target && e.target.closest && e.target.closest('#' + POPUP_ID)) return;
-      closeUnitPopup();
-    }, true);
     return true;
   }
 
@@ -602,7 +777,10 @@
       if (!on('rightClick') || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
       if (e.key !== 'l' && e.key !== 'L') return;
       const t = e.target;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (isTyping(t)) return;
+      // L again closes the menu (its own keys handle it inside); another pop-up's L is its own.
+      if (document.getElementById(POPUP_ID)) { e.preventDefault(); e.stopImmediatePropagation(); closeUnitPopup(); return; }
+      if (inPop(e) || newestPop()) return;
       const hb = board();
       const cell = hb && (hb._currentCursor || (Array.isArray(hb.highlightedCells) && hb.highlightedCells[0]));
       if (!cell || !canPlay()) return;
@@ -610,8 +788,7 @@
       e.stopImmediatePropagation();
       const el = cell.element && cell.element[0];
       const r = el ? el.getBoundingClientRect() : canvas.getBoundingClientRect();
-      // After the "any key closes it" listener, so a second L reopens it at the cursor.
-      setTimeout(() => showUnitPopup(cell, r.left + r.width / 2, r.top + r.height / 2), 0);
+      showUnitPopup(cell, r.left + r.width / 2, r.top + r.height / 2);
     }, true);
     return true;
   }
@@ -622,20 +799,38 @@
     const style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = `
-      /* Long-press popup: follows the site's light or dark mode. */
-      #${POPUP_ID} { position: fixed; z-index: 2147483645; box-sizing: border-box; width: 330px; max-width: calc(100vw - 12px); padding: 6px 8px 8px; border-radius: 10px;
-        background: #fff; color: #222; border: 1px solid #cfd3dc; box-shadow: 0 4px 18px rgba(0,0,0,.28); font: 15px/1 system-ui, sans-serif; text-align: left; }
-      #${POPUP_ID} button { box-sizing: border-box; border: 0 !important; outline: none !important; -webkit-appearance: none; appearance: none; border-radius: 5px; font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; }
-      #${POPUP_ID} .dksm-unit-tabs { display: flex; gap: 4px; margin: 0 0 8px; border-bottom: 2px solid #dfe3ea; }
-      #${POPUP_ID} .dksm-unit-tab { flex: 1; padding: 9px 0 8px; border-radius: 6px 6px 0 0; background: transparent !important; box-shadow: none !important; color: #667; }
-      #${POPUP_ID} .dksm-unit-tab.dksm-on { background: #e6e9f0 !important; color: #222; font-weight: 600; }
-      #${POPUP_ID} .dksm-unit-close { flex: 0 0 40px; background: transparent !important; box-shadow: none !important; color: #667; font-size: 18px; }
-      #${POPUP_ID} .dksm-unit-b { height: 38px; padding: 0 4px; background: #e6e9f0; position: relative; white-space: nowrap; overflow: hidden; }
+      /* The look every DKS Scripts pop-up shares. */
+      .dksm-pop { --p-bg: #fff; --p-ink: #222; --p-mut: #667; --p-btn: #e6e9f0; --p-line: #cfd3dc; --p-red-bg: #f3d4d4; --p-red: #7a1d1d; }
+      html.dark-mode .dksm-pop { --p-bg: #212632; --p-ink: #e8e8e8; --p-mut: #b8c0d4; --p-btn: #3d4558; --p-line: #3d4558; --p-red-bg: #5c2a2e; --p-red: #ffd9d9; }
+      .dksm-pop { box-sizing: border-box; background: var(--p-bg); color: var(--p-ink); border: 1px solid var(--p-line); border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(0,0,0,.3); font: 15px/1.4 system-ui, sans-serif; padding: 12px 14px 14px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      .dksm-pop .dksm-pop-title { font: 700 18px/36px var(--dksm-title-font, system-ui), sans-serif; margin: 0 0 8px; padding: 0 44px 0 0; color: var(--p-ink); white-space: nowrap; }
+      .dksm-pop button { box-sizing: border-box; background: var(--p-btn); color: var(--p-ink); border: 0; border-radius: 6px; min-height: 34px; padding: 4px 12px;
+        font: 500 15px/1.2 system-ui, sans-serif; text-shadow: none; box-shadow: none; cursor: pointer; }
+      html.touchscreen-layout .dksm-pop button { min-height: 40px; }
+      .dksm-pop button.dksm-pop-main, .dksm-pop button.dksm-pop-on { background: #227832; color: #fff; font-weight: 600; }
+      .dksm-pop button.dksm-pop-red { background: var(--p-red-bg); color: var(--p-red); }
+      .dksm-pop button.dksm-pop-final { background: #b3261e; color: #fff; font-weight: 600; }
+      .dksm-pop button:disabled { opacity: .4; cursor: default; }
+      .dksm-pop .dksm-pop-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; min-height: 0; padding: 0; background: transparent; color: var(--p-mut); font-size: 18px; line-height: 1; z-index: 2; }
+      html.touchscreen-layout .dksm-pop .dksm-pop-x { width: 40px; height: 40px; }
+      .dksm-pop input[type=checkbox] { accent-color: #227832; }
+      .dksm-pop u.dksm-key { text-decoration: underline 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; }
+      .dksm-pop :focus-visible { outline: 3px solid #5b8def; outline-offset: 1px; }
+      /* Long-press menu: the shared look, with its tab strip and button grid. */
+      #${POPUP_ID} { position: fixed; z-index: 2147483645; width: 330px; max-width: calc(100vw - 12px); padding: 8px 10px 10px; text-align: left; }
+      #${POPUP_ID} button { -webkit-appearance: none; appearance: none; margin: 0; touch-action: manipulation; }
+      #${POPUP_ID} .dksm-unit-tabs { display: flex; gap: 4px; margin: 0 0 8px; padding-right: 42px; border-bottom: 2px solid #227832; }
+      #${POPUP_ID} .dksm-unit-tab { flex: 1; min-height: 36px; padding: 4px 2px; border-radius: 6px 6px 0 0; background: transparent; color: var(--p-mut); }
+      #${POPUP_ID} .dksm-unit-tab.dksm-on { background: #227832; color: #fff; font-weight: 600; }
+      #${POPUP_ID} .dksm-unit-close { top: 8px; right: 8px; }
+      #${POPUP_ID} .dksm-unit-b { height: 38px; min-height: 0; padding: 4px; font-size: 14px; position: relative; white-space: nowrap; overflow: hidden; }
       #${POPUP_ID} .dksm-unit-b:active { filter: brightness(.92); }
-      #${POPUP_ID} .dksm-unit-plus { background: #d6ecd9; color: #1f5a2c; font-size: 20px; font-weight: 600; }
-      #${POPUP_ID} .dksm-unit-b:disabled { opacity: .35; cursor: default; }
-      #${POPUP_ID} .dksm-unit-b.dksm-on { background: #c9d0de; box-shadow: inset 0 0 0 2px #445; font-weight: 600; }
-      #${POPUP_ID} .dksm-unit-clear { background: #f3d4d4; color: #7a1d1d; }
+      #${POPUP_ID} .dksm-unit-plus { color: #227832; font-size: 20px; font-weight: 700; }
+      html.dark-mode #${POPUP_ID} .dksm-unit-plus { color: #8fd49c; }
+      #${POPUP_ID} .dksm-unit-b:disabled { opacity: .35; }
+      #${POPUP_ID} .dksm-unit-b.dksm-on { background: #227832; color: #fff; font-weight: 600; }
+      #${POPUP_ID} .dksm-unit-clear { background: var(--p-red-bg); color: var(--p-red); }
       #${POPUP_ID} .dksm-unit-overlap::after { content: ""; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ffb020; }
       #${POPUP_ID} .dksm-unit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
       #${POPUP_ID} .dksm-unit-stackv { display: grid; gap: 4px; }
@@ -644,21 +839,11 @@
       #${POPUP_ID} .dksm-unit-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-top: 10px; }
       #${POPUP_ID} .dksm-unit-pane[data-pane="clear"] .dksm-unit-three { margin-top: 0; }
       #${POPUP_ID} .dksm-unit-four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-      #${POPUP_ID} .dksm-unit-four .dksm-unit-b { font-size: 14px; }
       #${POPUP_ID} .dksm-unit-b.dksm-unit-wrap { height: 44px; white-space: normal; line-height: 1.1; }
-      #${POPUP_ID} .dksm-unit-label { font-size: 12px; color: #667; margin: 6px 0 4px; }
+      #${POPUP_ID} .dksm-unit-label { font-size: 12px; color: var(--p-mut); margin: 6px 0 4px; }
       #${POPUP_ID} .dksm-unit-label:first-child { margin-top: 0; }
-      #${POPUP_ID} .dksm-unit-hint { font-size: 12px; color: #667; margin-top: 6px; line-height: 1.3; }
+      #${POPUP_ID} .dksm-unit-hint { font-size: 12px; color: var(--p-mut); margin-top: 6px; line-height: 1.3; }
       #${POPUP_ID} [hidden] { display: none !important; }
-      html.dark-mode #${POPUP_ID} { background: #2a3040; color: #fff; border-color: #2a3040; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
-      html.dark-mode #${POPUP_ID} .dksm-unit-tabs { border-color: #3d4558; }
-      html.dark-mode #${POPUP_ID} .dksm-unit-tab, html.dark-mode #${POPUP_ID} .dksm-unit-close { color: #b8c0d4; }
-      html.dark-mode #${POPUP_ID} .dksm-unit-tab.dksm-on { background: #3d4558 !important; color: #fff; }
-      html.dark-mode #${POPUP_ID} .dksm-unit-b { background: #3d4558; }
-      html.dark-mode #${POPUP_ID} .dksm-unit-plus { background: #2f5f3a; color: #fff; }
-      html.dark-mode #${POPUP_ID} .dksm-unit-b.dksm-on { background: #57627c; box-shadow: inset 0 0 0 2px #fff; }
-      html.dark-mode #${POPUP_ID} .dksm-unit-clear { background: #8a2f2f; color: #fff; }
-      html.dark-mode #${POPUP_ID} .dksm-unit-label, html.dark-mode #${POPUP_ID} .dksm-unit-hint { color: #b8c0d4; }
       .dksm-clear-preview { box-shadow: inset 0 0 0 999px rgba(200,40,40,.22) !important; }
       .dksm-add-preview { box-shadow: inset 0 0 0 999px rgba(34,120,50,.28) !important; }
       .dksm-add-overlap { box-shadow: inset 0 0 0 999px rgba(255,176,32,.45) !important; }
@@ -745,6 +930,9 @@
       installReleaseSelect();
       installLongPress();
       installRightClick();
+      popKeepFocus();
+      popTitleFont();
+      popEscape((top) => top.id === POPUP_ID, closeUnitPopup);
       W.__dksmLongPressMenu = true;
     } else if (tries > 40) {
       clearInterval(wait);

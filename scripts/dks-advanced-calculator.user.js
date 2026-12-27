@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Advanced calculator
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.13
+// @version      0.2.0
 // @description  On Daily Killer Sudoku: a calculator for any selected cells, not just one cage. Digits may repeat between cells that share no row, column, box or cage. Shows the combinations (tap to fade) and each cell's possible digits, and Fill writes them into the cells as notes.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -29,7 +29,8 @@
 // - The page: the ∑+ tab, the panel, and one style. The working-out runs in a background worker that the
 //   script makes from its own engine code (below), so a long sum doesn't freeze the page; nothing is
 //   downloaded. It also uses the hidden #dksm-bus element that the DKS Scripts settings panel shares.
-// - Keys: it listens for Shift+K only (never while you type in a box). No key is recorded or saved.
+// - Keys: it listens for Shift+K (never while you type in a box), and, while its panel is open, for the
+//   panel's own keys (arrows, Enter, F, U, Esc). No key is recorded or saved.
 // - The site's code: it reads the grid (digits, notes, cages) and adds a step after two site routines
 //   (updating the controls, the timer) to follow your selection and keep the tab in place. Fill goes through the site's own routines, as one Undo step.
 // - The engine at the end of this file (multicell-combos, by the same author) is copied unchanged; the
@@ -88,6 +89,149 @@
   const on = () => settings.enabled !== false;
 
   const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
+
+  // ---- Keyboard pop-ups: the rules every DKS Scripts pop-up shares (each script keeps its own copy) ----
+  // A pop-up that takes the keyboard carries data-dksm-pop (when it opened) and data-dksm-keys (its keys, for the
+  // / list). The keyboard goes inside on open; Tab and Shift+Tab go round inside it; arrows move between its
+  // buttons; Enter or Space presses one; a button's underlined letter presses it. Esc closes the newest pop-up,
+  // wherever the keyboard is. No key pressed inside reaches the grid. On close the keyboard goes back to the grid,
+  // with the selection as it was.
+  const POP_SEL = '[data-dksm-pop]';
+  let popSeq = 0;
+  const isTyping = (t) => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !/^(checkbox|radio|button)$/.test(t.type || ''));
+  const inPop = (e) => !!(e && e.target && e.target.closest && e.target.closest(POP_SEL));
+  // The newest open pop-up (any script's), or null.
+  function newestPop() {
+    let best = null, at = -1;
+    for (const el of document.querySelectorAll(POP_SEL)) {
+      const v = parseFloat(el.getAttribute('data-dksm-pop')) || 0;
+      if (el.isConnected && v > at) { best = el; at = v; }
+    }
+    return best;
+  }
+  // A button's key: its letter underlined (the first one in its own word) and kept in data-dksm-key.
+  function keyLabel(btn, text, letter) {
+    btn.textContent = '';
+    const i = letter ? text.toLowerCase().indexOf(letter.toLowerCase()) : -1;
+    if (i < 0) { btn.textContent = text; return btn; }
+    btn.dataset.dksmKey = letter.toLowerCase();
+    const u = document.createElement('u');
+    u.className = 'dksm-key';
+    u.textContent = text[i];
+    btn.append(text.slice(0, i), u, text.slice(i + 1));
+    return btn;
+  }
+  const focusables = (el) => [...el.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => !x.disabled && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  // The button nearest in an arrow's direction from the focused one.
+  function arrowMove(el, from, dir) {
+    const list = focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
+    if (!list.length) return;
+    if (!from || list.indexOf(from) < 0) { list[0].focus(); return; }
+    const a = from.getBoundingClientRect();
+    const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, score = Infinity;
+    for (const b of list) {
+      if (b === from) continue;
+      const r = b.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
+      const main = dir === 'ArrowRight' ? dx : dir === 'ArrowLeft' ? -dx : dir === 'ArrowDown' ? dy : -dy;
+      const side = dir === 'ArrowRight' || dir === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+      if (main < 4) continue;
+      const s = main + side * 2.5;
+      if (s < score) { score = s; best = b; }
+    }
+    if (best) best.focus();
+  }
+  // Make a pop-up take the keyboard. o: { close(), keys: [[key, what]...], first: element to focus,
+  // toggle: the letter that opened it (closes it too), name: the title for the / list, onKey(e, typing): its own
+  // keys first (true: used), arrows(e): its own arrow keys (true: used) }.
+  function kbdPop(el, o) {
+    el.setAttribute('data-dksm-pop', String(Date.now() + (++popSeq) / 1000));
+    if (o.keys) el.setAttribute('data-dksm-keys', JSON.stringify({ name: o.name || '', rows: o.keys }));
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (el.__dksmPopKeys) return;
+    el.__dksmPopKeys = true;
+    el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const typing = isTyping(t);
+      e.stopPropagation(); // nothing pressed inside reaches the grid
+      if (e.key === 'Escape' || e.key === '/' || e.key === '?') return; // handled on the window (see popEscape)
+      if (e.key === 'Tab') {
+        const list = focusables(el);
+        if (!list.length) return;
+        const i = list.indexOf(document.activeElement);
+        const next = e.shiftKey ? (i <= 0 ? list[list.length - 1] : list[i - 1]) : (i < 0 || i === list.length - 1 ? list[0] : list[i + 1]);
+        e.preventDefault();
+        next.focus();
+        return;
+      }
+      if (o.onKey && o.onKey(e, typing) === true) { e.preventDefault(); return; }
+      if (typing) return;
+      if (/^Arrow/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (o.arrows && o.arrows(e) === true) { e.preventDefault(); return; }
+        e.preventDefault();
+        arrowMove(el, document.activeElement, e.key);
+        return;
+      }
+      if (e.key.length === 1 && /[a-z]/i.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        const b = [...el.querySelectorAll('[data-dksm-key="' + k + '"]')].find((x) => !x.disabled && x.getClientRects().length);
+        if (b) { e.preventDefault(); b.focus(); b.click(); return; }
+        if (o.toggle && k === o.toggle.toLowerCase()) { e.preventDefault(); o.close(); return; }
+      }
+    });
+    el.addEventListener('keyup', (e) => { if (e.key !== 'Shift') e.stopPropagation(); });
+  }
+  // On open: the keyboard goes inside. (After the element is on the page.)
+  function popFocus(el, first) {
+    const f = first || focusables(el)[0] || el;
+    try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  // On close: the keyboard goes back to the grid, with the selection as it was.
+  function popClosed(el) {
+    if (el) el.removeAttribute('data-dksm-pop');
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected || (el && el.contains(a))) {
+      try { if (a && a.blur) a.blur(); } catch (e) { /* ignore */ }
+      const p = W.DKS && W.DKS.puzzle;
+      if (p && typeof p.focus === 'function' && !newestPop()) { try { p.focus(); } catch (e) { /* ignore */ } }
+    }
+  }
+  // Esc closes the newest pop-up, if it is this script's, wherever the keyboard is.
+  function popEscape(isMine, close) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && e.keyCode !== 27) return;
+      const top = newestPop();
+      if (!top || !isMine(top)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    }, true);
+  }
+  // The site takes focus away from any text box but its Calculator's every second; not from a pop-up.
+  function popKeepFocus() {
+    const pp = W.DKS && W.DKS.Puzzle && W.DKS.Puzzle.prototype;
+    if (!pp || typeof pp.onTimerTick !== 'function' || pp.onTimerTick.__dksmPopFocus) return;
+    const tick = pp.onTimerTick;
+    pp.onTimerTick = forPage(function () {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest(POP_SEL)) return undefined;
+      return tick.apply(this, arguments);
+    });
+    pp.onTimerTick.__dksmPopFocus = true;
+  }
+  // Titles use the site's own condensed heading font.
+  function popTitleFont() {
+    const h = document.querySelector('#puzzleCombinations h2, .puzzle h2, h2');
+    if (h) document.documentElement.style.setProperty('--dksm-title-font', getComputedStyle(h).fontFamily);
+  }
+
+  // Each button's key (its underlined letter), kept in one table so it can be translated later.
+  const KEYS = { fill: 'f', unfade: 'u' };
+  // The keys the / list shows while the panel is open.
+  const PANEL_KEYS = [['Type', 'The total, in its box (the keyboard starts there)'], ['Down', 'From the box to the combinations'],
+    ['Arrows, Enter', 'Move through the combinations, fade one'], ['F', 'Fill notes'], ['U', 'Unfade all'], ['Esc or Shift+K', 'Close']];
   // Read-only helpers: the site's puzzle and grid, and whether this is the Touchscreen layout.
   const puzzle = () => W.DKS && W.DKS.puzzle;
   const board = () => { const p = puzzle(); return p && p.board; };
@@ -457,9 +601,10 @@
     return e;
   }
   // Make a button with its text and what it does when pressed.
-  function button(text, cls, onClick) {
+  function button(text, cls, onClick, key) {
     const b = el('button', cls, text);
     b.type = 'button';
+    if (key) keyLabel(b, text, key);
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(); });
     return b;
   }
@@ -470,12 +615,17 @@
       panel = el('div');
       panel.id = PANEL_ID;
       // Taps and keys in the panel must not reach the site: a tap would clear the selection, a key would
-      // type into the grid. Esc closes it.
-      for (const type of ['mousedown', 'touchstart', 'keyup', 'keypress']) panel.addEventListener(type, (e) => e.stopPropagation());
-      panel.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape') { e.preventDefault(); close(); }
-      });
+      // type into the grid (Shift's own key-up goes through, or the site would think Shift is still down).
+      // Esc closes it, wherever the keyboard is.
+      for (const type of ['mousedown', 'touchstart', 'keypress']) panel.addEventListener(type, (e) => e.stopPropagation());
+      kbdPop(panel, { close, name: 'Advanced calculator', keys: PANEL_KEYS, onKey: (e, typing) => {
+        // Down from the total box goes to the combinations.
+        if (typing && e.key === 'ArrowDown' && e.target.classList.contains('dksm-advcalc-total')) {
+          const c = panel.querySelector('.dksm-advcalc-combo');
+          if (c) { c.focus(); return true; }
+        }
+        return false;
+      } });
     }
     if (panel.parentNode !== document.body) document.body.appendChild(panel);
     place(panel);
@@ -511,7 +661,7 @@
       const kb = typing && vv && (vv.height < window.innerHeight * 0.85 || (screenH > 0 && vv.height < screenH * 0.6));
       if (kb || visBottom - top < 180) top = Math.max(visTop, visBottom - Math.max(180, Math.min(vv ? vv.height : visBottom, (visBottom - visTop) * 0.6)));
       top = Math.max(visTop, Math.min(top, visBottom - 180));
-      panel.className = 'dksm-advcalc-touch';
+      panel.className = 'dksm-advcalc-touch dksm-pop';
       panel.style.cssText = `position:fixed;top:${Math.round(top)}px;height:${Math.round(visBottom - top)}px;` + side;
       if (kb && a && typeof a.scrollIntoView === 'function') { try { a.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
     } else {
@@ -524,7 +674,7 @@
       const width = Math.min(Math.max(r ? r.right - r.left : 0, 300), 400, vw - 16);
       const left = Math.max(8, Math.min(r ? r.left : vw - 8 - width, vw - 8 - width));
       const top = Math.max(8, Math.min(r ? r.top : 80, vh - 268));
-      panel.className = 'dksm-advcalc-side';
+      panel.className = 'dksm-advcalc-side dksm-pop';
       panel.style.cssText = `position:fixed;top:${Math.round(top)}px;left:${Math.round(left)}px;width:${Math.round(width)}px;max-height:${Math.round(Math.max(260, vh - top - 8))}px;`;
     }
   }
@@ -541,12 +691,21 @@
       old.replaceWith(results());
       return;
     }
+    // The keyboard keeps its place when the panel is drawn again.
+    const a = document.activeElement;
+    const had = a && panel.contains(a) ? (a.dataset.combo ? '[data-combo="' + a.dataset.combo + '"]' : a.className ? '.' + a.className.split(' ')[0] : null) : null;
     panel.textContent = '';
     panel.dataset.cells = cellsKey;
     const head = el('div', 'dksm-advcalc-head');
-    head.appendChild(el('h3', null, 'Advanced calculator'));
-    head.appendChild(button('Close', 'dksm-advcalc-close', close));
+    head.appendChild(el('h3', 'dksm-pop-title', 'Advanced calculator'));
+    const x = button('\u2715', 'dksm-advcalc-close dksm-pop-x', close);
+    x.setAttribute('aria-label', 'Close');
+    head.appendChild(x);
     panel.appendChild(head);
+    if (had) setTimeout(() => {
+      const again = panel.querySelector(had) || panel.querySelector('.dksm-advcalc-total');
+      if (again && !panel.contains(document.activeElement)) { try { again.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    }, 0);
 
     if (!cells.length) {
       panel.appendChild(el('p', 'dksm-advcalc-hint', 'Select the cells to work out: any cells, across cages too.'));
@@ -626,8 +785,8 @@
     if (result.aborted) box.appendChild(el('p', 'dksm-advcalc-muted', 'Some combinations have too many ways to count them all.'));
     const acts = el('div', 'dksm-advcalc-actions');
     const playing = !(puzzle() && puzzle().hasBeenSolved);
-    if (playing) acts.appendChild(button('Fill notes', 'dksm-advcalc-fill', fill));
-    if (faded.size) acts.appendChild(button('Unfade all', 'dksm-advcalc-unfade', () => { faded = new Set(); status = ''; render(); }));
+    if (playing) acts.appendChild(button('Fill notes', 'dksm-advcalc-fill dksm-pop-main', fill, KEYS.fill));
+    if (faded.size) acts.appendChild(button('Unfade all', 'dksm-advcalc-unfade', () => { faded = new Set(); status = ''; render(); }, KEYS.unfade));
     box.appendChild(acts);
     box.appendChild(el('div', 'dksm-advcalc-status', status));
     return box;
@@ -640,16 +799,21 @@
     cellsKey = '\u0000'; // read the selection afresh
     takeSelection();
     render();
-    const input = document.querySelector('#' + PANEL_ID + ' .dksm-advcalc-total');
-    if (input && !input.value) input.focus();
+    // The keyboard always starts in the total box (or in the panel, with no cells selected).
+    const panel = document.getElementById(PANEL_ID);
+    // On Touchscreen only an empty box takes it, so the on-screen keyboard doesn't cover the answers.
+    const input = panel && panel.querySelector('.dksm-advcalc-total');
+    if (panel) popFocus(panel, input && (!touch() || !input.value) ? input : panel);
   }
-  // Close the panel.
+  // Close the panel; the keyboard goes back to the grid, with the selection as it was.
   function close() {
     open = false;
     job++;
     if (jobTimer) stopWorker();
+    const panel = document.getElementById(PANEL_ID);
+    if (panel) popClosed(panel);
     render();
-    try { const p = puzzle(); if (p && typeof p.focus === 'function') p.focus(); } catch (e) { /* ignore */ }
+    try { const p = puzzle(); if (p && typeof p.focus === 'function' && !newestPop()) p.focus(); } catch (e) { /* ignore */ }
   }
   // Open or close the panel.
   function toggle() { if (open) close(); else openPanel(); }
@@ -698,10 +862,16 @@
       const t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !(t.closest && t.closest('#' + PANEL_ID))) return;
       if (W.DKS.modal && typeof W.DKS.modal.isVisible === 'function' && W.DKS.modal.isVisible()) return;
+      // Another script's pop-up keeps the keyboard.
+      const top = newestPop();
+      if (top && top.id !== PANEL_ID) return;
       e.preventDefault();
       e.stopPropagation();
       toggle();
     }, true);
+    popEscape((top) => top.id === PANEL_ID, close);
+    popKeepFocus();
+    popTitleFont();
   }
 
   // ---- hooking in ----
@@ -750,22 +920,39 @@
     const s = document.createElement('style');
     s.id = STYLE_ID;
     s.textContent = `
-      #${PANEL_ID} { z-index: 2147483640; box-sizing: border-box; overflow: auto; padding: 10px 12px; border-radius: 8px;
-        background: #fff; color: #222; box-shadow: 0 4px 18px rgba(0,0,0,.25); font: 14px/1.35 system-ui, sans-serif; }
+      /* The look every DKS Scripts pop-up shares. */
+      .dksm-pop { --p-bg: #fff; --p-ink: #222; --p-mut: #667; --p-btn: #e6e9f0; --p-line: #cfd3dc; --p-red-bg: #f3d4d4; --p-red: #7a1d1d; }
+      html.dark-mode .dksm-pop { --p-bg: #212632; --p-ink: #e8e8e8; --p-mut: #b8c0d4; --p-btn: #3d4558; --p-line: #3d4558; --p-red-bg: #5c2a2e; --p-red: #ffd9d9; }
+      .dksm-pop { box-sizing: border-box; background: var(--p-bg); color: var(--p-ink); border: 1px solid var(--p-line); border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(0,0,0,.3); font: 15px/1.4 system-ui, sans-serif; padding: 12px 14px 14px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      .dksm-pop .dksm-pop-title { font: 700 18px/36px var(--dksm-title-font, system-ui), sans-serif; margin: 0 0 8px; padding: 0 44px 0 0; color: var(--p-ink); white-space: nowrap; }
+      .dksm-pop button { box-sizing: border-box; background: var(--p-btn); color: var(--p-ink); border: 0; border-radius: 6px; min-height: 34px; padding: 4px 12px;
+        font: 500 15px/1.2 system-ui, sans-serif; text-shadow: none; box-shadow: none; cursor: pointer; }
+      html.touchscreen-layout .dksm-pop button { min-height: 40px; }
+      .dksm-pop button.dksm-pop-main, .dksm-pop button.dksm-pop-on { background: #227832; color: #fff; font-weight: 600; }
+      .dksm-pop button.dksm-pop-red { background: var(--p-red-bg); color: var(--p-red); }
+      .dksm-pop button.dksm-pop-final { background: #b3261e; color: #fff; font-weight: 600; }
+      .dksm-pop button:disabled { opacity: .4; cursor: default; }
+      .dksm-pop .dksm-pop-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; min-height: 0; padding: 0; background: transparent; color: var(--p-mut); font-size: 18px; line-height: 1; z-index: 2; }
+      html.touchscreen-layout .dksm-pop .dksm-pop-x { width: 40px; height: 40px; }
+      .dksm-pop input[type=checkbox] { accent-color: #227832; }
+      .dksm-pop u.dksm-key { text-decoration: underline 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; }
+      .dksm-pop :focus-visible { outline: 3px solid #5b8def; outline-offset: 1px; }
+      #${PANEL_ID} { z-index: 2147483640; overflow: auto; padding-top: 0; }
       #${PANEL_ID}.dksm-advcalc-touch { border-radius: 0; }
-      html.dark-mode #${PANEL_ID} { background: #262b36; color: #e6e9ef; }
-      #${PANEL_ID} .dksm-advcalc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-      #${PANEL_ID} h3 { margin: 0; font-size: 16px; }
-      #${PANEL_ID} button { font: inherit; border: 0; border-radius: 5px; padding: 6px 10px; background: #e4e7ee; color: inherit; cursor: pointer; }
-      html.dark-mode #${PANEL_ID} button { background: #3d4558; }
-      #${PANEL_ID} .dksm-advcalc-fill { background: #227832; color: #fff; }
+      /* The title and ✕ stay put; the rest scrolls. */
+      #${PANEL_ID} .dksm-advcalc-head { position: sticky; top: 0; z-index: 3; background: var(--p-bg); display: flex; align-items: center;
+        min-height: 36px; padding: 10px 44px 6px 0; margin-bottom: 4px; }
+      #${PANEL_ID} .dksm-advcalc-head h3 { margin: 0; }
+      #${PANEL_ID} .dksm-advcalc-head .dksm-pop-x { right: -4px; }
+      #${PANEL_ID} button { padding: 4px 10px; }
       #${PANEL_ID} .dksm-advcalc-cells { font-size: 13px; opacity: .85; margin-bottom: 4px; }
       #${PANEL_ID} .dksm-advcalc-note, #${PANEL_ID} .dksm-advcalc-muted { font-size: 12px; opacity: .7; }
       #${PANEL_ID} .dksm-advcalc-ruled { font-size: 12px; margin: 4px 0; }
       #${PANEL_ID} .dksm-advcalc-ruled summary { cursor: pointer; opacity: .8; }
       #${PANEL_ID} .dksm-advcalc-why { opacity: .8; margin-left: 1em; }
       #${PANEL_ID} .dksm-advcalc-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-      #${PANEL_ID} .dksm-advcalc-total { width: 5em; font: inherit; font-size: 16px; padding: 4px 6px; border: 1px solid #aab; border-radius: 4px; background: inherit; color: inherit; }
+      #${PANEL_ID} .dksm-advcalc-total { width: 5em; font: inherit; font-size: 16px; padding: 4px 6px; border: 1px solid var(--p-line); border-radius: 6px; background: inherit; color: inherit; }
       #${PANEL_ID} .dksm-advcalc-digits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; margin: 6px 0; }
       #${PANEL_ID} .dksm-advcalc-cellname { display: inline-block; min-width: 3.6em; opacity: .7; font-size: 12px; }
       #${PANEL_ID} .dksm-advcalc-celldigits { font-weight: 600; letter-spacing: .5px; }
@@ -773,7 +960,7 @@
       html.dark-mode #${PANEL_ID} .dksm-advcalc-none, html.dark-mode #${PANEL_ID} .dksm-advcalc-error { color: #ff7b6b; }
       #${PANEL_ID} .dksm-advcalc-section { margin: 8px 0 4px; font-size: 12px; opacity: .75; }
       #${PANEL_ID} .dksm-advcalc-combos { display: flex; flex-wrap: wrap; gap: 4px; }
-      #${PANEL_ID} .dksm-advcalc-combo { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 8px; }
+      #${PANEL_ID} button.dksm-advcalc-combo { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 8px; height: auto; }
       #${PANEL_ID} .dksm-advcalc-combodigits { font-weight: 700; font-size: 15px; }
       #${PANEL_ID} .dksm-advcalc-ways { font-size: 11px; opacity: .7; }
       #${PANEL_ID} .dksm-advcalc-faded { opacity: .35; text-decoration: line-through; }
