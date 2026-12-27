@@ -4,7 +4,7 @@ Tampermonkey userscripts that add features and fun to solving puzzles on [Daily 
 
 DKS Scripts are unofficial and not associated with Daily Killer Sudoku, other than as a Patron, admirer and solver!
 
-**Use at your own risk.** DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from the links below, and read the code first if you can: it's all in [scripts/](scripts/), and Tampermonkey shows it before you install. Each script starts with a plain summary of what it does and what it touches (network, storage, the page), and has a short note above each part. They keep everything in your browser and send none of your data anywhere; Settings only reads each script's version from its install link.
+**Use at your own risk.** DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from the links below, and read the code first if you can: it's all in [scripts/](scripts/), and Tampermonkey shows it before you install. Each script starts with a plain summary of what it does and what it touches (network, storage, the page), and has a short note above each part. The scripts take or send no personal data. Everything stays in your browser unless you export your settings; Settings only reads each script's version from its install link.
 
 Help, requests and discussion: [DKS Scripts on Discord](https://discord.gg/4kxks2jU9b).
 
