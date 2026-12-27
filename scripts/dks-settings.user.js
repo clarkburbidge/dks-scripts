@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.39
+// @version      0.5.40
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -116,7 +116,7 @@
         'On a page where a script isn\'t running (off the puzzle, shown from your last puzzle), its Info tab asks "Not running on this page. Uninstalled it?": Remove from list takes it off the panel.',
         'The top of the panel (the buttons above the list) and the bottom (Export, Import, Done) stay in place; only the list of scripts scrolls.',
         'Settings are kept in this browser only.',
-        'Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). They keep everything in your browser and send none of your data anywhere; Settings only reads each script\'s version from its install link.',
+        'Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). The scripts take or send no personal data. Everything stays in your browser unless you export your settings; Settings only reads each script\'s version from its install link.',
       ],
     },
     'info-bar': {
@@ -149,7 +149,7 @@
         'With nothing faded and no Calculator, Fill is the site\'s own. Undo works as usual.',
       ],
       subs: {
-        calcReady: ['Outline the Calculator green when Fill will use it', 'A green outline round the Calculator once Fill will take its digits for the selected cells (after you leave its Sum and Size boxes). Switch it off to keep the Calculator plain; Fill works the same.'],
+        calcReady: ['Outline the Calculator green when Fill will use it', 'A green outline around the Calculator once Fill will take its digits for the selected cells (after you leave its Sum and Size boxes). Switch it off to keep the Calculator plain; Fill works the same.'],
       },
     },
     'button-visibility': {
@@ -177,16 +177,18 @@
       },
     },
     'long-press-menu': {
-      about: 'Touchscreen: long-press a cell for a menu to select or clear a row, column, box, cage, band or stack. Cell notes adds its Notes tab and Magnify its Mag tab, so they need this script for those, not Shortcuts.',
+      about: 'Touchscreen: long-press a cell for a menu to select or clear a row, column, box, cage, band or stack. On Laptop/Desktop, right-click a cell or press L for the same menu. Cell notes adds its Notes tab and Magnify its Mag tab, so they need this script for those, not Shortcuts.',
       howto: [
         'Long-press a cell. The menu opens beside it, with tabs: Select, Clear, and Notes and Mag when Cell notes and Magnify are installed.',
-        'Select: Row, Column, Box, Cage, Band (the three rows of boxes) or Stack (the three columns of boxes) through that cell. The + above and below Row add the next row up or down, and the + either side of Column the next column; press again for more. The 8 + round Box add the box on that side. A + that would go off the grid is greyed out, and holding a button tints what it would add. The menu stays open so you can keep adding.',
+        'Select: Row, Column, Box, Cage, Band (the three rows of boxes) or Stack (the three columns of boxes) through that cell. The + above and below Row add the next row up or down, and the + either side of Column the next column; press again for more. The 8 + around Box add the box on that side. A + that would go off the grid is greyed out, and holding a button tints what it would add. The menu stays open so you can keep adding.',
         'Clear: pick Row, Column, Box, Cage, Band or Stack (of that cell), Selection or Grid, and the cells are tinted red; then Values, Pencil marks, Corner marks (with Corner marks), Colours (with Cell colours) or All (all of them) clears them, and one Undo brings them back.',
-        '✕, a tap outside the menu or any key closes it. Two fingers on the grid still select cells as the site does, and never open the menu.',
+        'On Laptop/Desktop, right-click a cell (Ctrl and click on a Mac, or tap with two fingers on a trackpad) for the same menu, or press L for the cursor cell. Your selection stays as it was, and left-click and drag select as before. Hover over a button to see what it would add or clear.',
+        '✕, a tap or click outside the menu or any key closes it. Two fingers on the grid still select cells as the site does, and never open the menu.',
         'Shortcuts keeps the keys (R, I, B, G and the rest). Use Shortcuts 0.5.0 or later with this script: older versions have their own copy of the menu.',
       ],
       subs: {
         holdKeeps: ['A tap selects when you lift your finger, so a long press keeps the selection', 'A tap on the grid selects the cell when you lift your finger, not when it lands; while your finger is down the cell shows a light highlight. So a long press leaves your selection as it was while the menu is open, ready for Clear or a note. Dragging still selects as before: it starts from the first cell as soon as your finger reaches the next one. Off: the site selects the cell as your finger lands, so a long press selects just that cell.'],
+        rightClick: ['Laptop/Desktop: right-click a cell, or press L, for this menu', 'Right-click a cell on the grid for this menu, or press L to open it at the cursor cell. The right-click never reaches the site, so your selection stays as it was, and the browser\'s own right-click menu is kept off the grid only. Off: a right-click selects the cell, as the site does.'],
         addUnits: ['With cells selected, the menu\'s Row, Column, Box and Cage add to the selection', 'With cells selected, long-press another cell; your selection stays, and the menu\'s Row, Column, Box and Cage add the one through that cell instead of replacing the selection. Holding one tints what it adds; a greyed one adds nothing; an amber dot means it overlaps a selected row, column or box, which stops Innies and outies counting.'],
       },
     },
@@ -325,7 +327,7 @@
         'A cell can hold several colours at once: a colour is added to the selected cells, or taken off when they all have it already, as with notes. Each change is one step on Undo.',
         'Several colours split the cell from its centre into equal slices, in colour order, clockwise: 2 make a slash from the top-left corner, 4 an X.',
         'The site\'s Clear takes the colours off too: CLEAR on the number pad (Touchscreen) or C (Laptop/Desktop, when the keys give numbers) clears the selected cells\' digits, marks and colours in one Undo step.',
-        'A selected coloured cell shows its colour under the pink highlight, with an outline round the whole selection.',
+        'A selected coloured cell shows its colour under the pink highlight, with an outline around the whole selection.',
         'Touchscreen, with the Long-press menu: long-press a cell, then Clear, to take the colours off a row, column, box, cage, band, stack, the selection or the whole grid. Colours clears just them; All clears values, pencil marks, corner marks and colours together. One Undo brings them back.',
         'Colours are kept for each puzzle in this browser.',
       ],
@@ -345,9 +347,9 @@
       subs: {},
     },
     magnify: {
-      about: 'Mag: a close-up of the grid. One box and the ring of cells round it fill the grid\'s space, about 1.8 times bigger, and everything still works in it: digits, pencil marks, colours, corner marks, notes and the long-press menu. The grid keeps its place on the page, so nothing else moves.',
+      about: 'Mag: a close-up of the grid. One box and the ring of cells around it fill the grid\'s space, about 1.8 times bigger, and everything still works in it: digits, pencil marks, colours, corner marks, notes and the long-press menu. The grid keeps its place on the page, so nothing else moves.',
       howto: [
-        'Touchscreen, with the Long-press menu: long-press a cell, then Mag. That cell\'s box shows close up, with a ring of cells round it (at the grid\'s edge the view stops at the edge).',
+        'Touchscreen, with the Long-press menu: long-press a cell, then Mag. That cell\'s box shows close up, with a ring of cells around it (at the grid\'s edge the view stops at the edge).',
         'Tabs on the edges move the view: R (top and bottom) or C (left and right) one row or column, B a whole box. In each corner, B moves a box diagonally and RC one row and one column. A tab that can\'t move (at the grid\'s edge) is greyed.',
         'The map at the top right shows the whole grid small, with the cells in view lit. Tap it (it has a small ✕) to go back to the whole grid. Long-press, then Mag again, does the same.',
         'Laptop/Desktop: M turns Mag on (at the cursor\'s box) and off. Arrow keys move the cursor as always, and the view slides to keep it in sight. Ctrl+arrows move the view a box. Home, Page Up, End and Page Down move it a box up-left, up-right, down-left and down-right; with Ctrl, one row and one column. The tabs can be clicked too, and the mouse wheel over the grid moves a row (Shift+wheel a column).',
@@ -843,7 +845,7 @@
     const p = (text) => help.appendChild(el('p', null, text));
     p('Settings is the only script you install in Tampermonkey yourself. Install the others with their Install links below: each opens Tampermonkey\'s install page, then reload this page to see it here.');
     p('When a newer version of a script is out, an Update link shows next to it. Tampermonkey also checks for updates by itself, about once a day.');
-    p('Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). They keep everything in your browser and send none of your data anywhere; Settings only reads each script\'s version from its install link.');
+    p('Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). The scripts take or send no personal data. Everything stays in your browser unless you export your settings; Settings only reads each script\'s version from its install link.');
     p('Set-up, once per browser:');
     const ul = el('ul');
     [
@@ -1107,6 +1109,7 @@
       ['Alt+1\u20139', 'Fade combinations with it', 'fadeKeys'], ['Shift+Alt+1\u20139', 'Fade combinations without it', 'fadeKeys'],
       ['Shift+Backspace', 'Redo', 'redo'], ['T', 'Pause or start the timer', 'buttonKeys'], ['K', 'Calculator', 'buttonKeys'], ['Alt+A', 'Start again', 'buttonKeys']]],
     ['Entry modes', '\u270e', 'entry-modes', [['A', 'Numbers', 'keyboard'], ['S', 'Corner marks', 'keyboard'], ['D', 'Colours', 'keyboard'], ['Esc', 'Back to numbers', 'keyboard']]],
+    ['Long-press menu', '\u2630', 'long-press-menu', [['L', 'Menu for the cursor cell (or right-click a cell)', 'rightClick']]],
     ['Cell notes', '\u2709', 'cell-notes', [['N', 'Notes: the selection\'s note, or a new one']]],
     ['Snapshots', '\u2398', 'snapshots', [['Alt+N', 'Take a snapshot', 'keys'], ['Alt+Backspace', 'Roll back', 'keys']]],
     ['P-lock', '\u{1F512}\ufe0e', 'p-lock', [['Alt+P', 'Lock pencil marks or values']]],

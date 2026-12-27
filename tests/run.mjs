@@ -1846,6 +1846,42 @@ async function runShortcutsScenario(page, t) {
     && cage.length === pick.cage, `row ${row.length}, column ${col.length}, box ${box.length}, cage ${cage.length} of ${pick.cage}`);
   add('unit keys do not change the cell', valueAfter === 5, `value ${valueAfter}`);
 
+  // ---- Right-click and L (Laptop/Desktop: the long-press menu by mouse or key) ----
+  if (!fingers && await page.evaluate(() => !!window.__dksmLongPressMenu)) {
+    const popOpen = () => page.evaluate(() => !!document.getElementById('dksm-unit-popup'));
+    await key('g');
+    const cageBefore = (await selected()).map(([r, c]) => r + ',' + c).sort().join(' ');
+    const other = await at(ar, ac + (ac + 1 < pick.size ? 1 : -1));
+    await page.evaluate(() => { window.__dksmCtx = null; window.addEventListener('contextmenu', (e) => { window.__dksmCtxEv = e; }, { once: true, capture: true }); });
+    await page.mouse.click(other.x, other.y, { button: 'right' });
+    await page.waitForTimeout(150);
+    const rc = { open: await popOpen(), kept: (await selected()).map(([r, c]) => r + ',' + c).sort().join(' ') === cageBefore,
+      browserMenuStopped: await page.evaluate(() => !!window.__dksmCtxEv && window.__dksmCtxEv.defaultPrevented) };
+    add('right-click a cell opens the menu and keeps the selection; no browser menu on the grid', rc.open && rc.kept && rc.browserMenuStopped === true, JSON.stringify(rc));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    const shutEsc = !(await popOpen());
+    await key('l');
+    await page.waitForTimeout(150);
+    const lOpen = await popOpen();
+    const lKept = (await selected()).map(([r, c]) => r + ',' + c).sort().join(' ') === cageBefore;
+    await page.mouse.click(other.x, other.y);
+    await page.waitForTimeout(150);
+    const leftShut = !(await popOpen());
+    const leftSel = await selected();
+    add('Escape closes it; L opens it at the cursor and keeps the selection; a left click closes it and selects as before',
+      shutEsc && lOpen && lKept && leftShut && leftSel.length === 1, JSON.stringify({ shutEsc, lOpen, lKept, leftShut, left: leftSel.length }));
+    await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-long-press-menu', JSON.stringify({ id: 'long-press-menu', values: { rightClick: false } })));
+    await page.waitForTimeout(100);
+    await key('g');
+    await page.mouse.click(other.x, other.y, { button: 'right' });
+    await page.waitForTimeout(150);
+    const offShut = !(await popOpen());
+    await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-long-press-menu', JSON.stringify({ id: 'long-press-menu', values: { rightClick: true } })));
+    await page.waitForTimeout(100);
+    add('with the right-click setting off, a right-click opens no menu', offShut, `menu ${offShut ? 'stayed shut' : 'opened'}`);
+  }
+
   // ---- Long press (touch) ----
   if (fingers) {
     const q = await at(ar, ac);

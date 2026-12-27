@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         DKS Scripts: Long-press menu
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.1
-// @description  On Daily Killer Sudoku, Touchscreen: long-press a cell for a menu to select a row, column, box, cage, band or stack (with + to add the next ones), or clear values, pencil marks, corner marks or colours from them. Cell notes and Magnify add their tabs to it. A tap selects when you lift your finger, so a long press keeps the selection.
+// @version      0.2.0
+// @description  On Daily Killer Sudoku, Touchscreen: long-press a cell for a menu to select a row, column, box, cage, band or stack (with + to add the next ones), or clear values, pencil marks, corner marks or colours from them. Cell notes and Magnify add their tabs to it. A tap selects when you lift your finger, so a long press keeps the selection. On Laptop/Desktop, right-click a cell or press L for the same menu.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
@@ -30,8 +30,9 @@
 // - The page: the popup (#dksm-unit-popup), highlight classes on the grid's cells, and one style. The only HTML
 //   it writes is its own fixed markup. It also uses the hidden #dksm-bus element that the DKS Scripts settings
 //   panel shares.
-// - Keys and taps: long presses and taps on the grid and the popup (Touchscreen); any key closes the popup.
-//   Every other key and tap goes to the site. No key or tap is recorded or saved.
+// - Keys and taps: long presses and taps on the grid and the popup (Touchscreen); right-clicks on the grid
+//   (and Ctrl+click on a Mac), which it keeps from the site and the browser's own menu; L opens the menu at
+//   the cursor cell; any key closes the popup. Every other key, click and tap goes to the site. No key or tap is recorded or saved.
 // - The site's code: it wraps the grid's touch handling (select when the finger lifts). Selecting and clearing
 //   go through the site's own routines, and a clear is one step on the site's Undo.
 // - It uses Cell colours' two small page functions, when that script is installed, to clear colours, and the
@@ -55,6 +56,9 @@
 //                   leaves the selection as it was. The cell under the finger has a light highlight meanwhile,
 //                   which goes if the press becomes a long press. A drag passes to the site as soon as the finger
 //                   reaches another cell, starting from the first cell, so it selects as before.
+//   Right-click     (Laptop/Desktop) Right-click a cell, Ctrl+click on a Mac, or press L for the cursor cell: the
+//                   same menu. The site would select the right-clicked cell, so the right button never reaches it
+//                   and the selection stays as it was; the browser's own menu is kept off the grid only.
 //   Add units       (off until switched on) With cells selected, the popup's Row, Column, Box and Cage add to the
 //                   selection. Holding one tints the cells it would add; one that adds nothing is greyed; one that
 //                   would overlap a selected row, column or box has an amber dot and tints the shared cells.
@@ -70,7 +74,7 @@
   // The one storage key, the settings when nothing is saved yet (Add units starts off, as it did in Shortcuts),
   // a marker so site routines are never wrapped twice, ids, and how long a press counts as long (ms).
   const SETTINGS_KEY = 'dksm.longpress';
-  const DEFAULTS = { enabled: true, holdKeeps: true, addUnits: false };
+  const DEFAULTS = { enabled: true, holdKeeps: true, rightClick: true, addUnits: false };
   const PATCH_FLAG = '__dksmLongPress';
   const STYLE_ID = 'dksm-longpress-style';
   const POPUP_ID = 'dksm-unit-popup';
@@ -568,6 +572,50 @@
     return true;
   }
 
+  // ======================= Right-click and L (Laptop/Desktop) =======================
+  // The site selects the cell under any mouse button, so a right-click would drop the selection. The right button
+  // (and Ctrl+click on a Mac, which the Mac turns into a right-click) is stopped in the capture phase, before the
+  // grid's own listener; then the browser's context menu event opens this menu instead of its own, on the grid only.
+  // L opens it at the cursor cell. A left click on the grid closes it; so do ✕, a click elsewhere and any other key.
+  const isMac = /Mac|iPhone|iPad/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+  function installRightClick() {
+    const b = board();
+    const canvas = b && b._canvas;
+    if (!canvas) return false;
+    const menuButton = (e) => e.button === 2 || (isMac && e.button === 0 && e.ctrlKey);
+    document.addEventListener('mousedown', (e) => {
+      if (e.target !== canvas || !on('rightClick')) return;
+      if (!menuButton(e)) { closeUnitPopup(); return; } // a left click on the grid: the site selects as usual
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, true);
+    document.addEventListener('contextmenu', (e) => {
+      if (e.target !== canvas || !on('rightClick')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!canPlay()) return;
+      const cell = cellAt(e.clientX, e.clientY);
+      if (!cell) return;
+      showUnitPopup(cell, e.clientX, e.clientY);
+    }, true);
+    window.addEventListener('keydown', (e) => {
+      if (!on('rightClick') || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      if (e.key !== 'l' && e.key !== 'L') return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const hb = board();
+      const cell = hb && (hb._currentCursor || (Array.isArray(hb.highlightedCells) && hb.highlightedCells[0]));
+      if (!cell || !canPlay()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const el = cell.element && cell.element[0];
+      const r = el ? el.getBoundingClientRect() : canvas.getBoundingClientRect();
+      // After the "any key closes it" listener, so a second L reopens it at the cursor.
+      setTimeout(() => showUnitPopup(cell, r.left + r.width / 2, r.top + r.height / 2), 0);
+    }, true);
+    return true;
+  }
+
   // ======================= Style =======================
   function installStyle() {
     if (document.getElementById(STYLE_ID)) return;
@@ -639,6 +687,7 @@
   const HUB_SCHEMA = [
     { key: 'enabled', label: 'On' },
     { key: 'holdKeeps', label: 'A tap selects when you lift your finger, so a long press keeps the selection' },
+    { key: 'rightClick', label: 'Laptop/Desktop: right-click a cell, or press L, for this menu' },
     { key: 'addUnits', label: 'With cells selected, the menu\'s Row, Column, Box and Cage add to the selection' },
   ];
   function hubBus() {
@@ -695,6 +744,7 @@
       installStyle();
       installReleaseSelect();
       installLongPress();
+      installRightClick();
       W.__dksmLongPressMenu = true;
     } else if (tries > 40) {
       clearInterval(wait);
