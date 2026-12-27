@@ -641,6 +641,22 @@ async function runHubScenario(page, t) {
     await page.keyboard.press('Shift+Slash');
     await page.waitForTimeout(150);
     const tapped = await keysOpen();
+    // It fits the window: smaller text in a short window (no scrollbar), a scrollbar only in a tiny one.
+    const vp0 = page.viewportSize();
+    const fit = () => page.evaluate(() => { const b = document.getElementById('dksm-keys-list');
+      return b ? { font: parseFloat(b.style.fontSize), three: b.classList.contains('dksm-keys-3'), scroll: b.classList.contains('dksm-keys-scroll'), fits: b.scrollHeight <= b.clientHeight + 1 } : null; });
+    const full = await fit();
+    await page.setViewportSize({ width: 1000, height: 300 });
+    await page.waitForTimeout(200);
+    const short = await fit();
+    await page.setViewportSize({ width: 600, height: 120 });
+    await page.waitForTimeout(200);
+    const tiny = await fit();
+    await page.setViewportSize(vp0);
+    await page.waitForTimeout(300);
+    add('? key list fits the window: full size when it fits, smaller text in a short window, a scrollbar only in a tiny one',
+      !!full && full.font === 17 && full.fits && !full.scroll && !!short && short.font < 17 && short.fits && !short.scroll && !!tiny && tiny.scroll,
+      JSON.stringify({ full, short, tiny }));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(100);
     const afterEsc = await keysOpen();

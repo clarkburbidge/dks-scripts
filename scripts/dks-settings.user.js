@@ -110,7 +110,7 @@
         'Open this panel from DKS Scripts in the main site menu (after Preferences) on any page, or in the puzzle menu (Touchscreen: More..., then DKS Scripts). On a puzzle the timer pauses while the panel is open, and starts again when you close it.',
         'The switch at the start of a row turns that script on or off. Tap a name to open its row: Info has its settings, Instructions explains it.',
         'Install and Update links open Tampermonkey\'s install page; then choose OK on "Reload to show install status?" and this panel opens again.',
-        'On Laptop/Desktop, hold ? (Shift and /) on a puzzle to see every key: the site\'s, and those of each script that is on. Let go and it closes; tap ? instead to keep it open until Escape, ? again or a click.',
+        'On Laptop/Desktop, hold ? (Shift and /) on a puzzle to see every key: the site\'s, and those of each script that is on. Let go and it closes; tap ? instead to keep it open until Escape, ? again or a click. The list fits itself to the window: when you zoom in, it goes to three columns, then smaller text, and scrolls only in a very small window.',
         'Export saves every installed script\'s settings to a file; Import loads such a file, here or in another browser. Notes and snapshots are exported from their own scripts.',
         'The two buttons above the list show or hide the scripts not installed and the Update links; each choice is remembered. A red dot on a button, and a red name or Update link, mark something new since you last looked: Acknowledge new scripts or Acknowledge updates clears them.',
         'On a page where a script isn\'t running (off the puzzle, shown from your last puzzle), its Info tab asks "Not running on this page. Uninstalled it?": Remove from list takes it off the panel.',
@@ -515,21 +515,24 @@
     if (document.getElementById(STYLE_ID)) return;
     const css = `
       #dksm-keys-list { position: fixed; z-index: 2147483646; left: 50%; top: 12px; transform: translateX(-50%); box-sizing: border-box;
-        width: min(820px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 16px 20px; border-radius: 12px;
+        width: min(820px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: hidden; padding: .95em 1.2em; border-radius: 12px;
         background: rgba(255,255,255,.97); color: #222; box-shadow: 0 10px 40px rgba(0,0,0,.35); font: 17px/1.3 system-ui, sans-serif; }
+      #dksm-keys-list.dksm-keys-3 { width: min(1180px, calc(100vw - 24px)); }
+      #dksm-keys-list.dksm-keys-3 .dksm-keys-cols { columns: 3; }
+      #dksm-keys-list.dksm-keys-scroll { overflow: auto; }
       html.dark-mode #dksm-keys-list { background: rgba(33,38,50,.97); color: #eee; }
-      #dksm-keys-list .dksm-keys-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
-      #dksm-keys-list .dksm-keys-head b { font-size: 24px; }
-      #dksm-keys-list .dksm-keys-head span { font-size: 14px; opacity: .7; }
-      #dksm-keys-list .dksm-keys-cols { columns: 2; column-gap: 34px; }
-      #dksm-keys-list .dksm-keys-group { break-inside: avoid; margin: 0 0 16px; }
-      #dksm-keys-list h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 16px; color: #227832; text-transform: uppercase; letter-spacing: .03em; }
+      #dksm-keys-list .dksm-keys-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: .6em; }
+      #dksm-keys-list .dksm-keys-head b { font-size: 1.41em; }
+      #dksm-keys-list .dksm-keys-head span { font-size: .82em; opacity: .7; }
+      #dksm-keys-list .dksm-keys-cols { columns: 2; column-gap: 2em; }
+      #dksm-keys-list .dksm-keys-group { break-inside: avoid; margin: 0 0 .95em; }
+      #dksm-keys-list h4 { display: flex; align-items: center; gap: .5em; margin: 0 0 .35em; font-size: .94em; color: #227832; text-transform: uppercase; letter-spacing: .03em; }
       html.dark-mode #dksm-keys-list h4 { color: #5fcf72; }
-      #dksm-keys-list .dksm-keys-icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px;
-        background: #227832; color: #fff; font-size: 15px; text-transform: none; }
-      #dksm-keys-list .dksm-keys-row { display: flex; gap: 10px; align-items: center; margin: 5px 0; }
-      #dksm-keys-list kbd { flex: 0 0 auto; min-width: 32px; text-align: center; padding: 4px 8px; border: 1px solid #b9c0cf; border-bottom-width: 2px;
-        border-radius: 4px; background: #f4f5f8; color: #222; font: 700 16px system-ui, sans-serif; }
+      #dksm-keys-list .dksm-keys-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.73em; height: 1.73em; border-radius: 6px;
+        background: #227832; color: #fff; font-size: .94em; text-transform: none; }
+      #dksm-keys-list .dksm-keys-row { display: flex; gap: .6em; align-items: center; margin: .3em 0; }
+      #dksm-keys-list kbd { flex: 0 0 auto; min-width: 2em; text-align: center; padding: .25em .5em; border: 1px solid #b9c0cf; border-bottom-width: 2px;
+        border-radius: 4px; background: #f4f5f8; color: #222; font: 700 .94em system-ui, sans-serif; }
       html.dark-mode #dksm-keys-list kbd { background: #2c3242; border-color: #57627c; color: #fff; }
       /* Phone menu: our item shows on the second page (after More...), like Preferences. */
       html.touchscreen-layout .sm-puzzle-menu ul li.${ITEM_CLASS} { display: none; }
@@ -1170,6 +1173,28 @@
     box.append(head, cols);
     box.addEventListener('mousedown', (e) => e.stopPropagation());
     document.body.appendChild(box);
+    fitKeys();
+  }
+  // Fit the list to the window without a scrollbar: two columns at full size; if too tall, three columns when the
+  // window is wide enough; then smaller text and icons, down to a size still easy to read; only then a scrollbar.
+  // Worked out on each open, and again on a resize or zoom while it is open.
+  const KEYS_FONT = 17, KEYS_MIN_FONT = 11;
+  function fitKeys() {
+    const box = document.getElementById(KEYS_ID);
+    if (!box) return;
+    const fits = () => box.scrollHeight <= box.clientHeight + 1;
+    box.classList.remove('dksm-keys-3', 'dksm-keys-scroll');
+    box.style.fontSize = KEYS_FONT + 'px';
+    if (fits()) return;
+    if (window.innerWidth >= 900) {
+      box.classList.add('dksm-keys-3');
+      if (fits()) return;
+    }
+    for (let f = KEYS_FONT - 1; f >= KEYS_MIN_FONT; f -= 1) {
+      box.style.fontSize = f + 'px';
+      if (fits()) return;
+    }
+    box.classList.add('dksm-keys-scroll');
   }
   function installKeyList() {
     let downAt = 0;
@@ -1198,6 +1223,7 @@
       if (held >= 400) { closeKeys(); pinned = false; } else pinned = true; // a hold peeks; a tap keeps it open
     }, true);
     document.addEventListener('mousedown', () => { if (document.getElementById(KEYS_ID)) { closeKeys(); pinned = false; } }, true);
+    window.addEventListener('resize', fitKeys);
   }
   if (ON_PUZZLE) installKeyList();
 
