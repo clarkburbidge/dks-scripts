@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.38
+// @version      0.5.39
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -36,7 +36,9 @@
 //   'dksm.view' (the panel's list choices) and 'dksm.ack' (which new scripts and updates you have seen).
 // - Files: Export saves a .json file of every script's settings to your device; Import reads only a file
 //   you choose.
-// - The page: the "DKS Scripts" menu items, the panel, and one style. It also uses the hidden #dksm-bus
+// - Keys: on a Laptop/Desktop puzzle page it listens for ? only (never while you type in a box), to show the
+//   list of keys. No key is recorded or saved.
+// - The page: the "DKS Scripts" menu items, the panel, the ? key list, and one style. It also uses the hidden #dksm-bus
 //   element that every DKS Scripts script shares. It reloads the page only when you press OK after an install.
 // - The site: it adds its menu items, and on a puzzle page pauses the timer while the panel is open (through the
 //   site's own pause), starting it again on close if it paused it. It doesn't otherwise touch the puzzle.
@@ -108,6 +110,7 @@
         'Open this panel from DKS Scripts in the main site menu (after Preferences) on any page, or in the puzzle menu (Touchscreen: More..., then DKS Scripts). On a puzzle the timer pauses while the panel is open, and starts again when you close it.',
         'The switch at the start of a row turns that script on or off. Tap a name to open its row: Info has its settings, Instructions explains it.',
         'Install and Update links open Tampermonkey\'s install page; then choose OK on "Reload to show install status?" and this panel opens again.',
+        'On Laptop/Desktop, hold ? (Shift and /) on a puzzle to see every key: the site\'s, and those of each script that is on. Let go and it closes; tap ? instead to keep it open until Escape, ? again or a click.',
         'Export saves every installed script\'s settings to a file; Import loads such a file, here or in another browser. Notes and snapshots are exported from their own scripts.',
         'The two buttons above the list show or hide the scripts not installed and the Update links; each choice is remembered. A red dot on a button, and a red name or Update link, mark something new since you last looked: Acknowledge new scripts or Acknowledge updates clears them.',
         'On a page where a script isn\'t running (off the puzzle, shown from your last puzzle), its Info tab asks "Not running on this page. Uninstalled it?": Remove from list takes it off the panel.',
@@ -509,6 +512,23 @@
   function installStyle() {
     if (document.getElementById(STYLE_ID)) return;
     const css = `
+      #dksm-keys-list { position: fixed; z-index: 2147483646; left: 50%; top: 12px; transform: translateX(-50%); box-sizing: border-box;
+        width: min(820px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 16px 20px; border-radius: 12px;
+        background: rgba(255,255,255,.97); color: #222; box-shadow: 0 10px 40px rgba(0,0,0,.35); font: 17px/1.3 system-ui, sans-serif; }
+      html.dark-mode #dksm-keys-list { background: rgba(33,38,50,.97); color: #eee; }
+      #dksm-keys-list .dksm-keys-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+      #dksm-keys-list .dksm-keys-head b { font-size: 24px; }
+      #dksm-keys-list .dksm-keys-head span { font-size: 14px; opacity: .7; }
+      #dksm-keys-list .dksm-keys-cols { columns: 2; column-gap: 34px; }
+      #dksm-keys-list .dksm-keys-group { break-inside: avoid; margin: 0 0 16px; }
+      #dksm-keys-list h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 16px; color: #227832; text-transform: uppercase; letter-spacing: .03em; }
+      html.dark-mode #dksm-keys-list h4 { color: #5fcf72; }
+      #dksm-keys-list .dksm-keys-icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px;
+        background: #227832; color: #fff; font-size: 15px; text-transform: none; }
+      #dksm-keys-list .dksm-keys-row { display: flex; gap: 10px; align-items: center; margin: 5px 0; }
+      #dksm-keys-list kbd { flex: 0 0 auto; min-width: 32px; text-align: center; padding: 4px 8px; border: 1px solid #b9c0cf; border-bottom-width: 2px;
+        border-radius: 4px; background: #f4f5f8; color: #222; font: 700 16px system-ui, sans-serif; }
+      html.dark-mode #dksm-keys-list kbd { background: #2c3242; border-color: #57627c; color: #fff; }
       /* Phone menu: our item shows on the second page (after More...), like Preferences. */
       html.touchscreen-layout .sm-puzzle-menu ul li.${ITEM_CLASS} { display: none; }
       html.touchscreen-layout .sm-puzzle-menu ul.second-page li.${ITEM_CLASS} { display: list-item; }
@@ -1076,6 +1096,108 @@
     save(REOPEN_KEY, 0);
     if (Date.now() - reopenAt < 60000) setTimeout(openPanel, 300);
   }
+  // ---- the ? key list (Laptop/Desktop puzzle pages; Clark, Dec 27) ----
+  // Hold ? (Shift+/) to peek at every key of the site and of the scripts switched on here; tap it to keep the
+  // list open until Escape, ? or a click. Each script's keys show only while it, and the setting its keys
+  // belong to, are on. [keys, what they do, the script's setting they need (none: always)].
+  const KEY_LIST = [
+    ['The site', '\u25a6', null, [['1\u20139', 'Enter a digit'], ['Arrows', 'Move the cursor'], ['Backspace', 'Undo'], ['C', 'Clear'],
+      ['F', 'Fill pencil marks'], ['P', 'Promote a pencil mark'], ['Q / U', 'Question mark / underline']]],
+    ['Shortcuts', '\u2328', 'shortcuts', [['R I B G', 'Select row, column, box, cage', 'selectUnits'], ['Shift+R I B G', 'Add to the selection', 'addUnits'],
+      ['Alt+1\u20139', 'Fade combinations with it', 'fadeKeys'], ['Shift+Alt+1\u20139', 'Fade combinations without it', 'fadeKeys'],
+      ['Shift+Backspace', 'Redo', 'redo'], ['T', 'Pause or start the timer', 'buttonKeys'], ['K', 'Calculator', 'buttonKeys'], ['Alt+A', 'Start again', 'buttonKeys']]],
+    ['Entry modes', '\u270e', 'entry-modes', [['A', 'Numbers', 'keyboard'], ['S', 'Corner marks', 'keyboard'], ['D', 'Colours', 'keyboard'], ['Esc', 'Back to numbers', 'keyboard']]],
+    ['Cell notes', '\u2709', 'cell-notes', [['N', 'Notes: the selection\'s note, or a new one']]],
+    ['Snapshots', '\u2398', 'snapshots', [['Alt+N', 'Take a snapshot', 'keys'], ['Alt+Backspace', 'Roll back', 'keys']]],
+    ['P-lock', '\u{1F512}\ufe0e', 'p-lock', [['Alt+P', 'Lock pencil marks or values']]],
+    ['Advanced calculator', '\u2211', 'advanced-calculator', [['Shift+K', 'Open it']]],
+    ['Magnify', '\u2315', 'magnify', [['M', 'Mag close-up', 'keyboard'], ['Ctrl+arrows', 'Move Mag one row or column', 'keyboard']]],
+  ];
+  const KEYS_ID = 'dksm-keys-list';
+  // The groups to show: the site's, then each script that announced here and is on, with its switched-on keys.
+  function keyGroups() {
+    const out = [];
+    for (const [name, icon, id, rows] of KEY_LIST) {
+      let values = null;
+      if (id) {
+        const info = installed[id];
+        if (!info || !live.has(id) || !info.values || info.values.enabled === false) continue;
+        values = info.values;
+      }
+      const shown = rows.filter((r) => !r[2] || !values || values[r[2]] !== false);
+      if (shown.length) out.push([name, icon, shown]);
+    }
+    return out;
+  }
+  function closeKeys() { const k = document.getElementById(KEYS_ID); if (k) k.remove(); }
+  function showKeys() {
+    closeKeys();
+    const box = document.createElement('div');
+    box.id = KEYS_ID;
+    const head = document.createElement('div');
+    head.className = 'dksm-keys-head';
+    const h = document.createElement('b');
+    h.textContent = 'Keys';
+    const tip = document.createElement('span');
+    tip.textContent = 'Hold ? to peek \u00b7 tap ? to keep it open \u00b7 Esc or ? closes';
+    head.append(h, tip);
+    const cols = document.createElement('div');
+    cols.className = 'dksm-keys-cols';
+    for (const [name, icon, rows] of keyGroups()) {
+      const g = document.createElement('div');
+      g.className = 'dksm-keys-group';
+      const t = document.createElement('h4');
+      const ic = document.createElement('span');
+      ic.className = 'dksm-keys-icon';
+      ic.textContent = icon;
+      t.append(ic, document.createTextNode(name));
+      g.appendChild(t);
+      for (const [k, what] of rows) {
+        const r = document.createElement('div');
+        r.className = 'dksm-keys-row';
+        const kb = document.createElement('kbd');
+        kb.textContent = k;
+        const w = document.createElement('span');
+        w.textContent = what;
+        r.append(kb, w);
+        g.appendChild(r);
+      }
+      cols.appendChild(g);
+    }
+    box.append(head, cols);
+    box.addEventListener('mousedown', (e) => e.stopPropagation());
+    document.body.appendChild(box);
+  }
+  function installKeyList() {
+    let downAt = 0;
+    let pinned = false;
+    const isQ = (e) => e.key === '?' || (e.shiftKey && (e.code === 'Slash' || (e.keyCode || e.which) === 191));
+    window.addEventListener('keydown', (e) => {
+      if (document.documentElement.classList.contains('touchscreen-layout')) return;
+      const open = !!document.getElementById(KEYS_ID);
+      if (open && (e.key === 'Escape' || e.keyCode === 27)) { closeKeys(); pinned = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (!isQ(e) || e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (open && pinned) { closeKeys(); pinned = false; downAt = 0; return; }
+      downAt = Date.now();
+      showKeys();
+    }, true);
+    window.addEventListener('keyup', (e) => {
+      if (!downAt || !(isQ(e) || e.code === 'Slash' || (e.keyCode || e.which) === 191)) return;
+      const held = Date.now() - downAt;
+      downAt = 0;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (held >= 400) { closeKeys(); pinned = false; } else pinned = true; // a hold peeks; a tap keeps it open
+    }, true);
+    document.addEventListener('mousedown', () => { if (document.getElementById(KEYS_ID)) { closeKeys(); pinned = false; } }, true);
+  }
+  if (ON_PUZZLE) installKeyList();
+
   // The site may build its menus late; try again for a few seconds.
   let tries = 0;
   const wait = setInterval(() => {

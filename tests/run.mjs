@@ -624,6 +624,29 @@ async function runHubScenario(page, t) {
     const e = document.querySelector('.puzzle-portrait-prompt');
     return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;
   });
+  // The ? key list (0.5.39, Laptop/Desktop): hold ? to peek, tap to keep it open, Escape closes. With only these
+  // companions (none has keys) it lists the site's keys alone.
+  if (!touch && !rotate) {
+    const keysOpen = () => page.evaluate(() => !!document.getElementById('dksm-keys-list'));
+    const groups = () => page.evaluate(() => [...document.querySelectorAll('#dksm-keys-list h4')].map((h) => h.textContent).join(','));
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('Slash');
+    await page.waitForTimeout(600);
+    const held = await keysOpen();
+    const g = await groups();
+    await page.keyboard.up('Slash');
+    await page.keyboard.up('Shift');
+    await page.waitForTimeout(100);
+    const afterHold = await keysOpen();
+    await page.keyboard.press('Shift+Slash');
+    await page.waitForTimeout(150);
+    const tapped = await keysOpen();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    const afterEsc = await keysOpen();
+    add('? key list: hold to peek (closes on release), tap keeps it open, Escape closes; only the site\'s keys with no keyed scripts on',
+      held && !afterHold && tapped && !afterEsc && /The site/.test(g) && !/Shortcuts/.test(g), `held ${held} [${g}], after release ${afterHold}, tapped ${tapped}, after Escape ${afterEsc}`);
+  }
   // Gists: Settings and the border have a newer version out; the others don't.
   await page.evaluate(() => {
     window.__dksmXhr = (o) => {
