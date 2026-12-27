@@ -38,7 +38,7 @@ Scripts will notify of a new update in the Settings panel, and perform the updat
 | Cell colours | Colour any cells, several colours to a cell, under the digits and cage lines; the site's Clear takes them off too. Put in through Entry modes | Both |
 | Corner marks | Corner pencil marks, as in Snyder notation, beside the site's own marks in the middle; up to 7 in a cell, in a set order. Put in through Entry modes | Both |
 | Entry modes | Switch what the number keys give: digits, colours (with Cell colours) or corner marks (with Corner marks). Touchscreen: hold a number key, or use the colour and corner pads. Laptop/Desktop: A numbers, S corner marks, D colours | Both |
-| Magnify | Mag: a close-up of one box and the cells round it, about 1.8 times bigger, with everything still working in it. Touchscreen: long-press a cell, then Mag; tabs on the edges move the view. Laptop/Desktop: M, then Ctrl+arrows, Home, Page Up, End, Page Down or the mouse wheel | Both |
+| Magnify | Mag: a close-up of one box and the cells around it, about 1.8 times bigger, with everything still working in it. Touchscreen: long-press a cell, then Mag; tabs on the edges move the view. Laptop/Desktop: M, then Ctrl+arrows, Home, Page Up, End, Page Down or the mouse wheel | Both |
 | Advanced calculator | The possible digits for any group of cells, even across cages (Shift+K), and write them back as notes | Both |
 
 *Where:* Touchscreen and Laptop/Desktop are the site's layouts; Both means every layout.
