@@ -643,7 +643,7 @@
   function place(panel) {
     if (touch()) {
       // Phones: all the space below the grid, the full width, down to the bottom of the screen: over the
-      // controls, and over the ad while it is open (KillerFun, Dec 14: a pop-up the player opens may cover the
+      // controls, and over the ad while it is open (Clark, Dec 14: a pop-up the player opens may cover the
       // ad while open; it is never hidden otherwise). With the on-screen keyboard up (typing the total), it
       // sits just above the keyboard instead, so the box stays in view. The visible area is visualViewport.
       const vv = W.visualViewport || window.visualViewport;
