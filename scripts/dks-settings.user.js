@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.0
+// @version      0.6.1
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -249,7 +249,7 @@
         'Open this panel from DKS Scripts in the main site menu (after Preferences) on any page, or in the puzzle menu (Touchscreen: More..., then DKS Scripts). On a puzzle the timer pauses while the panel is open, and starts again when you close it.',
         'The switch at the start of a row turns that script on or off. Tap a name to open its row: Info has its settings, Instructions explains it.',
         'Install and Update links open Tampermonkey\'s install page; then choose OK on "Reload to show install status?" and this panel opens again.',
-        'Hold / (with or without Shift) on a puzzle to see every key: the site\'s, and those of each script that is on. Let go and it closes; tap / instead to keep it open until Esc, / again or a click. In a pop-up, its own keys come first, and Esc closes only the list. In the list, I opens the site\'s own instructions above the puzzle. The list fits itself to the window: when you zoom in, it goes to three columns, then smaller text, and scrolls only in a very small window.',
+        'Hold / (with or without Shift) on a puzzle to see every key: the site\'s, and those of each script that is on. Let go and it closes; tap / instead to keep it open until Esc, / again, its \u2715 or a click. In a pop-up, its own keys come first, and Esc closes only the list. In the list, I opens the site\'s own instructions above the puzzle. The list fits itself to the window: when you zoom in, it goes to three columns, then smaller text, and scrolls only in a very small window.',
         'Alt+/ opens and closes this panel on every page of the site. The keyboard goes inside: the up and down arrows move through the scripts, Space switches one on or off, the right and left arrows (or Enter) open and close its row, and on its tabs change between Info and Instructions. Each button\'s underlined letter presses it. Esc closes the panel, and the keyboard goes back to the grid.',
         'Every DKS Scripts pop-up works the same way: the keyboard goes inside when it opens; the arrows and Tab move; Enter or Space presses; an underlined letter presses its button; Esc closes it, one step at a time, wherever the keyboard is; and nothing you press inside reaches the grid.',
         'Export saves every installed script\'s settings to a file; Import loads such a file, here or in another browser. Notes and snapshots are exported from their own scripts.',
@@ -667,26 +667,23 @@
   function installStyle() {
     if (document.getElementById(STYLE_ID)) return;
     const css = `
+      /* The / key list: the shared pop-up look (.dksm-pop, below), solid like the others, with its own layout. */
       #dksm-keys-list { position: fixed; z-index: 2147483646; left: 50%; top: 12px; transform: translateX(-50%); box-sizing: border-box;
-        width: min(820px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: hidden; padding: .95em 1.2em; border-radius: 12px;
-        background: rgba(255,255,255,.97); color: #222; box-shadow: 0 10px 40px rgba(0,0,0,.35); font: 17px/1.3 system-ui, sans-serif; }
+        width: min(820px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: hidden; padding: 12px 14px 14px 16px; font: 17px/1.3 system-ui, sans-serif; }
       #dksm-keys-list.dksm-keys-3 { width: min(1180px, calc(100vw - 24px)); }
       #dksm-keys-list.dksm-keys-3 .dksm-keys-cols { columns: 3; }
       #dksm-keys-list.dksm-keys-scroll { overflow: auto; }
-      html.dark-mode #dksm-keys-list { background: rgba(33,38,50,.97); color: #eee; }
-      #dksm-keys-list .dksm-keys-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: .6em; }
-      #dksm-keys-list .dksm-keys-head b { font-size: 1.41em; }
-      #dksm-keys-list .dksm-keys-head span { font-size: .82em; opacity: .7; }
+      #dksm-keys-list .dksm-keys-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: .4em; padding-right: 44px; }
+      #dksm-keys-list .dksm-keys-head .dksm-pop-title { margin: 0; padding: 0; }
+      #dksm-keys-list .dksm-keys-head span { font-size: .82em; color: var(--p-mut); }
       #dksm-keys-list .dksm-keys-cols { columns: 2; column-gap: 2em; }
       #dksm-keys-list .dksm-keys-group { break-inside: avoid; margin: 0 0 .95em; }
-      #dksm-keys-list h4 { display: flex; align-items: center; gap: .5em; margin: 0 0 .35em; font-size: .94em; color: #227832; text-transform: uppercase; letter-spacing: .03em; }
-      html.dark-mode #dksm-keys-list h4 { color: #5fcf72; }
+      #dksm-keys-list h4 { display: flex; align-items: center; gap: .5em; margin: 0 0 .35em; font-size: .94em; color: var(--p-mut); text-transform: uppercase; letter-spacing: .03em; }
       #dksm-keys-list .dksm-keys-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.73em; height: 1.73em; border-radius: 6px;
         background: #227832; color: #fff; font-size: .94em; text-transform: none; }
       #dksm-keys-list .dksm-keys-row { display: flex; gap: .6em; align-items: center; margin: .3em 0; }
-      #dksm-keys-list kbd { flex: 0 0 auto; min-width: 2em; text-align: center; padding: .25em .5em; border: 1px solid #b9c0cf; border-bottom-width: 2px;
-        border-radius: 4px; background: #f4f5f8; color: #222; font: 700 .94em system-ui, sans-serif; }
-      html.dark-mode #dksm-keys-list kbd { background: #2c3242; border-color: #57627c; color: #fff; }
+      #dksm-keys-list kbd { flex: 0 0 auto; min-width: 2em; text-align: center; padding: .25em .5em; border: 0; border-bottom: 2px solid rgba(0,0,0,.25);
+        border-radius: 4px; background: var(--p-btn); color: var(--p-ink); font: 700 .94em system-ui, sans-serif; }
       /* Phone menu: our item shows on the second page (after More...), like Preferences. */
       html.touchscreen-layout .sm-puzzle-menu ul li.${ITEM_CLASS} { display: none; }
       html.touchscreen-layout .sm-puzzle-menu ul.second-page li.${ITEM_CLASS} { display: list-item; }
@@ -1376,10 +1373,18 @@
     closeKeys();
     const box = document.createElement('div');
     box.id = KEYS_ID;
+    box.className = 'dksm-pop';
     const head = document.createElement('div');
     head.className = 'dksm-keys-head';
-    const h = document.createElement('b');
+    const h = document.createElement('div');
+    h.className = 'dksm-pop-title';
     h.textContent = 'Keys';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'dksm-pop-x';
+    x.tabIndex = -1;
+    x.title = 'Close (Esc)';
+    x.textContent = '\u2715'; // a mousedown anywhere closes the list (installKeyList), the ✕ included
     const tip = document.createElement('span');
     tip.textContent = 'Hold / to peek \u00b7 tap / to keep it open \u00b7 Esc or / closes';
     head.append(h, tip);
@@ -1415,10 +1420,11 @@
       }
       cols.appendChild(g);
     }
-    box.append(head, cols);
+    box.append(head, cols, x);
     box.addEventListener('mousedown', (e) => e.stopPropagation());
     document.body.appendChild(box);
     box.setAttribute('data-dksm-pop', String(Date.now() + 0.999)); // newest, so Esc closes it first
+    popTitleFont();
     fitKeys();
   }
   // Fit the list to the window without a scrollbar: two columns at full size; if too tall, three columns when the
@@ -1429,7 +1435,7 @@
     const box = document.getElementById(KEYS_ID);
     if (!box) return;
     const fits = () => box.scrollHeight <= box.clientHeight + 1;
-    box.classList.remove('dksm-keys-3', 'dksm-keys-scroll');
+    box.classList.remove('dksm-keys-3', 'dksm-keys-scroll'); // keeps dksm-pop
     box.style.fontSize = KEYS_FONT + 'px';
     if (fits()) return;
     if (window.innerWidth >= 900) {

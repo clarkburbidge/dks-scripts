@@ -675,6 +675,18 @@ async function runHubScenario(page, t) {
     const slash = await keysOpen();
     await page.keyboard.press('/');
     await page.waitForTimeout(100);
+    // 0.6.1: the shared pop-up look: solid background, a title and a ✕ that closes it.
+    await page.keyboard.press('/');
+    await page.waitForTimeout(100);
+    const look = await page.evaluate(() => { const b = document.getElementById('dksm-keys-list'); if (!b) return null;
+      const bg = getComputedStyle(b).backgroundColor; const x = b.querySelector('.dksm-pop-x');
+      return { pop: b.classList.contains('dksm-pop'), solid: !/rgba\(.*,\s*0?\.\d+\)$/.test(bg) && bg !== 'transparent', bg, title: !!b.querySelector('.dksm-pop-title'), x: !!x }; });
+    const xb = await page.evaluate(() => { const x = document.querySelector('#dksm-keys-list .dksm-pop-x'); if (!x) return null; const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    if (xb) await page.mouse.click(xb.x, xb.y);
+    await page.waitForTimeout(150);
+    const xClosed = !(await keysOpen());
+    add('/ key list has the shared pop-up look (solid, title, \u2715) and its \u2715 closes it',
+      !!look && look.pop && look.solid && look.title && look.x && xClosed, JSON.stringify({ look, xClosed }));
     await page.keyboard.press('Alt+Slash');
     await page.waitForTimeout(300);
     const inside = await page.evaluate(() => { const p = document.getElementById('dksm-settings-panel'); return !!p && p.contains(document.activeElement); });
