@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Peers and conflicts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.6
+// @version      0.2.1
 // @description  On Daily Killer Sudoku: tint the selected cell's row, column, box and cage, and show rule breaks in your own entries in red (repeated digits, cages that add up wrong, notes that clash with a placed digit).
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -32,7 +32,9 @@
 // - The site's code: it adds a step after two site routines (updating the controls, drawing a cell), so
 //   the tints and red digits follow every tap, key, Undo or Fill. The site's routines still run first,
 //   unchanged, and an error in this script can't stop them.
-// - It reads your entries on the grid but never changes them.
+// - Keys: X (Laptop/Desktop, or any layout with a keyboard) removes the red note digits from the selected cells,
+//   at most 9 cells at a time, and a cell left with one note gets it as its value, as one Undo step. That is the
+//   only change it ever makes to your entries.
 //
 // HOW IT WORKS, in more detail
 // ============================================================================================
@@ -60,7 +62,7 @@
   // then one switch per part. A marker so site routines are never wrapped twice, the style's id, and the
   // classes this script puts on cells.
   const SETTINGS_KEY = 'dksm.peers';
-  const DEFAULTS = { enabled: true, peers: true, repeats: true, cageSums: true, noteClash: true, cageSets: false, houseSets: false };
+  const DEFAULTS = { enabled: true, peers: true, repeats: true, cageSums: true, noteClash: true, cageSets: false, houseSets: false, zapKey: true };
   const PATCH_FLAG = '__dksmPeers';
   const STYLE_ID = 'dksm-peers-style';
   const CLASSES = ['dksm-peer', 'dksm-peer-cage', 'dksm-repeat', 'dksm-cage-bad'];
@@ -312,6 +314,79 @@
     return true;
   }
 
+  // ---- X: remove the red note digits from the selected cells (zapKey) ----
+  const ZAP_MAX = 9; // at most one row's worth per press, never the whole grid
+  const isTyping = (t) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+  const canPlay = (p) => !!(p && p._unpackedOkay !== false && (typeof p.isUserInteractionEnabled !== 'function' || p.isUserInteractionEnabled()));
+  // The cells to act on: the selection, or the cursor cell when nothing is selected.
+  function zapCells(board) {
+    const sel = Array.isArray(board.highlightedCells) ? board.highlightedCells.filter(Boolean) : [];
+    if (sel.length) return sel;
+    const cur = board._currentCursor;
+    return cur && typeof cur === 'object' && 'row' in cur ? [cur] : [];
+  }
+  // A cell left with one note (and no question mark) gets it as its value, as the site does when you take away a note.
+  const lonely = (c) => !c.value && !c.isValueFixed && Array.isArray(c.pencilMarks) && c.pencilMarks.length === 1 && !c._addQuestionMarkToPencilMarks;
+  // Returns how many cells changed, or -1 when the selection is too big.
+  function zapRed() {
+    const p = W.DKS && W.DKS.puzzle;
+    const board = p && p.board;
+    if (!board || !canPlay(p) || typeof p.addCellsToUndoList !== 'function') return 0;
+    const n = board.size;
+    const cells = zapCells(board);
+    if (cells.length > ZAP_MAX) return -1;
+    const open = (c) => !c.value && !c.isValueFixed && Array.isArray(c.pencilMarks);
+    // What each cell keeps once its red notes go.
+    const plan = new Map();
+    for (const c of cells) {
+      if (!open(c)) continue;
+      const red = noteClash.get(c);
+      const keep = red ? c.pencilMarks.filter((d) => !red.has(d)) : c.pencilMarks.slice();
+      if (keep.length !== c.pencilMarks.length || (keep.length === 1 && !c._addQuestionMarkToPencilMarks)) plan.set(c, keep);
+    }
+    // Cells that would get the same value while seeing each other stay as notes (the site does the same on a
+    // multi-cell entry), so one press never places a digit twice in a row, column, box or cage.
+    const promote = [...plan].filter(([c, keep]) => keep.length === 1 && !c._addQuestionMarkToPencilMarks);
+    const blocked = new Set();
+    for (const [a, ka] of promote) for (const [b, kb] of promote) if (a !== b && ka[0] === kb[0] && sees(a, b, n)) { blocked.add(a); blocked.add(b); }
+    for (const c of blocked) if (plan.get(c).length === c.pencilMarks.length) plan.delete(c); // nothing else to do there
+    if (!plan.size) return 0;
+    const list = new W.Array();
+    for (const c of plan.keys()) list.push(c);
+    p.addCellsToUndoList(list); // one Undo step: the site records each cell as it is now
+    let placed = false;
+    for (const [c, keep] of plan) {
+      c.pencilMarks.splice(0, c.pencilMarks.length, ...keep);
+      if (keep.length === 1 && !blocked.has(c) && !c._addQuestionMarkToPencilMarks) {
+        c.value = c.pencilMarks.pop();
+        c._underlinePencilMarks = false;
+        placed = true;
+      } else if (!keep.length) {
+        c._underlinePencilMarks = false;
+        c._addQuestionMarkToPencilMarks = false;
+      }
+      c.removeErrorTint();
+      c.render();
+    }
+    p._hasChangedSinceLastSave = true;
+    if (placed && typeof board.checkIfSolved === 'function') { try { board.checkIfSolved(true); } catch (e) { /* ignore */ } }
+    if (typeof p.updateControlsBasedOnHighlightedCells === 'function') p.updateControlsBasedOnHighlightedCells();
+    else refresh();
+    return plan.size;
+  }
+  function installZapKey() {
+    window.addEventListener('keydown', (e) => {
+      if (!on('zapKey') || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) return;
+      if (!(e.key === 'x' || e.key === 'X' || e.code === 'KeyX')) return;
+      if (isTyping(e.target) || document.querySelector('[data-dksm-pop]') || (W.DKS && W.DKS.modal && typeof W.DKS.modal.isVisible === 'function' && W.DKS.modal.isVisible())) return;
+      const p = W.DKS && W.DKS.puzzle;
+      if (!p || (p._isInFocus === false)) return; // only while the grid has the keyboard
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      try { zapRed(); } catch (err) { /* never break the site */ }
+    }, true);
+  }
+
   // ---- style ----
   function installStyle() {
     if (document.getElementById(STYLE_ID)) return;
@@ -356,6 +431,7 @@
     { key: 'noteClash', label: 'Red notes that a placed digit rules out' },
     { key: 'cageSets', label: 'Red notes that a naked set in a cage rules out' },
     { key: 'houseSets', label: 'Red notes that a naked set across cages rules out' },
+    { key: 'zapKey', label: 'X removes the red notes from the selected cells' },
   ];
   // The shared hidden element, made if no other script has made it yet.
   function hubBus() {
@@ -404,6 +480,7 @@
   // ---- start ----
   // Wait (up to ~10s) for the site's puzzle; if it never appears, do nothing.
   installStyle();
+  installZapKey();
   let tries = 0;
   const wait = setInterval(() => {
     tries += 1;

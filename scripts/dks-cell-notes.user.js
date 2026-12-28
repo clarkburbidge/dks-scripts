@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.4.14
+// @version      0.5.0
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -34,7 +34,9 @@
 // - The page: the letters on the grid, the Notes panel and tab, the Notes button, a short message, and one
 //   style. Note text is always shown as plain text, never read as HTML. It also uses the hidden #dksm-bus
 //   element that the DKS Scripts settings panel shares.
-// - Keys: on Laptop/Desktop it listens for N only (never while you type in a box). No key is recorded.
+// - Keys: on Laptop/Desktop it listens for N (never while you type in a box). While its panel or the
+//   long-press Notes tab is open it also listens for that pop-up's own keys (arrows, Enter, Esc, each button's
+//   underlined letter, Ctrl+Enter to save, Alt plus 1 to 6 for the starters). No key is recorded.
 // - The site's code: it adds a step after a few site routines (drawing a cell, drawing Combinations,
 //   updating the controls, the timer, a solved puzzle, Start Again) to draw the letters, keep the panel
 //   up to date, and clear the puzzle's notes on Start Again. The site's routines still run first,
@@ -118,6 +120,143 @@
   // Firefox: a function handed to the page must be exported to it, or the page can't call it.
   const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
 
+  // ---- Keyboard pop-ups: the rules every DKS Scripts pop-up shares (each script keeps its own copy) ----
+  // A pop-up that takes the keyboard carries data-dksm-pop (when it opened) and data-dksm-keys (its keys, for the
+  // / list). The keyboard goes inside on open; Tab and Shift+Tab go round inside it; arrows move between its
+  // buttons; Enter or Space presses one; a button's underlined letter presses it. Esc closes the newest pop-up,
+  // wherever the keyboard is. No key pressed inside reaches the grid. On close the keyboard goes back to the grid,
+  // with the selection as it was.
+  const POP_SEL = '[data-dksm-pop]';
+  let popSeq = 0;
+  const isTyping = (t) => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !/^(checkbox|radio|button)$/.test(t.type || ''));
+  const inPop = (e) => !!(e && e.target && e.target.closest && e.target.closest(POP_SEL));
+  // The newest open pop-up (any script's), or null.
+  function newestPop() {
+    let best = null, at = -1;
+    for (const el of document.querySelectorAll(POP_SEL)) {
+      const v = parseFloat(el.getAttribute('data-dksm-pop')) || 0;
+      if (el.isConnected && v > at) { best = el; at = v; }
+    }
+    return best;
+  }
+  // A button's key: its letter underlined (the first one in its own word) and kept in data-dksm-key.
+  function keyLabel(btn, text, letter) {
+    btn.textContent = '';
+    const i = letter ? text.toLowerCase().indexOf(letter.toLowerCase()) : -1;
+    if (i < 0) { btn.textContent = text; return btn; }
+    btn.dataset.dksmKey = letter.toLowerCase();
+    const u = document.createElement('u');
+    u.className = 'dksm-key';
+    u.textContent = text[i];
+    btn.append(text.slice(0, i), u, text.slice(i + 1));
+    return btn;
+  }
+  const focusables = (el) => [...el.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => !x.disabled && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  // The button nearest in an arrow's direction from the focused one.
+  function arrowMove(el, from, dir) {
+    const list = focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
+    if (!list.length) return;
+    if (!from || list.indexOf(from) < 0) { list[0].focus(); return; }
+    const a = from.getBoundingClientRect();
+    const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, score = Infinity;
+    for (const b of list) {
+      if (b === from) continue;
+      const r = b.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
+      const main = dir === 'ArrowRight' ? dx : dir === 'ArrowLeft' ? -dx : dir === 'ArrowDown' ? dy : -dy;
+      const side = dir === 'ArrowRight' || dir === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+      if (main < 4) continue;
+      const s = main + side * 2.5;
+      if (s < score) { score = s; best = b; }
+    }
+    if (best) best.focus();
+  }
+  // Make a pop-up take the keyboard. o: { close(), keys: [[key, what]...], first: element to focus,
+  // toggle: the letter that opened it (closes it too), name: the title for the / list, onKey(e, typing): its own
+  // keys first (true: used), arrows(e): its own arrow keys (true: used) }.
+  function kbdPop(el, o) {
+    el.setAttribute('data-dksm-pop', String(Date.now() + (++popSeq) / 1000));
+    if (o.keys) el.setAttribute('data-dksm-keys', JSON.stringify({ name: o.name || '', rows: o.keys }));
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (el.__dksmPopKeys) return;
+    el.__dksmPopKeys = true;
+    el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const typing = isTyping(t);
+      e.stopPropagation(); // nothing pressed inside reaches the grid
+      if (e.key === 'Escape' || e.key === '/' || e.key === '?') return; // handled on the window (see popEscape)
+      if (e.key === 'Tab') {
+        const list = focusables(el);
+        if (!list.length) return;
+        const i = list.indexOf(document.activeElement);
+        const next = e.shiftKey ? (i <= 0 ? list[list.length - 1] : list[i - 1]) : (i < 0 || i === list.length - 1 ? list[0] : list[i + 1]);
+        e.preventDefault();
+        next.focus();
+        return;
+      }
+      if (o.onKey && o.onKey(e, typing) === true) { e.preventDefault(); return; }
+      if (typing) return;
+      if (/^Arrow/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (o.arrows && o.arrows(e) === true) { e.preventDefault(); return; }
+        e.preventDefault();
+        arrowMove(el, document.activeElement, e.key);
+        return;
+      }
+      if (e.key.length === 1 && /[a-z]/i.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        const b = [...el.querySelectorAll('[data-dksm-key="' + k + '"]')].find((x) => !x.disabled && x.getClientRects().length);
+        if (b) { e.preventDefault(); b.focus(); b.click(); return; }
+        if (o.toggle && k === o.toggle.toLowerCase()) { e.preventDefault(); o.close(); return; }
+      }
+    });
+    el.addEventListener('keyup', (e) => { if (e.key !== 'Shift') e.stopPropagation(); });
+  }
+  // On open: the keyboard goes inside. (After the element is on the page.)
+  function popFocus(el, first) {
+    const f = first || focusables(el)[0] || el;
+    try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  // On close: the keyboard goes back to the grid, with the selection as it was.
+  function popClosed(el) {
+    if (el) el.removeAttribute('data-dksm-pop');
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected || (el && el.contains(a))) {
+      try { if (a && a.blur) a.blur(); } catch (e) { /* ignore */ }
+      const p = W.DKS && W.DKS.puzzle;
+      if (p && typeof p.focus === 'function' && !newestPop()) { try { p.focus(); } catch (e) { /* ignore */ } }
+    }
+  }
+  // Esc closes the newest pop-up, if it is this script's, wherever the keyboard is.
+  function popEscape(isMine, close) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && e.keyCode !== 27) return;
+      const top = newestPop();
+      if (!top || !isMine(top)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    }, true);
+  }
+  // The site takes focus away from any text box but its Calculator's every second; not from a pop-up.
+  function popKeepFocus() {
+    const pp = W.DKS && W.DKS.Puzzle && W.DKS.Puzzle.prototype;
+    if (!pp || typeof pp.onTimerTick !== 'function' || pp.onTimerTick.__dksmPopFocus) return;
+    const tick = pp.onTimerTick;
+    pp.onTimerTick = forPage(function () {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest(POP_SEL)) return undefined;
+      return tick.apply(this, arguments);
+    });
+    pp.onTimerTick.__dksmPopFocus = true;
+  }
+  // Titles use the site's own condensed heading font.
+  function popTitleFont() {
+    const h = document.querySelector('#puzzleCombinations h2, .puzzle h2, h2');
+    if (h) document.documentElement.style.setProperty('--dksm-title-font', getComputedStyle(h).fontFamily);
+  }
+
   // ---- names ----
   const letter = (i) => (i < LETTERS.length ? LETTERS[i] : LETTERS[Math.floor(i / LETTERS.length) - 1] + LETTERS[i % LETTERS.length]);
   // The site's dark mode, and note number i's colour in the current mode.
@@ -156,7 +295,7 @@
     let order = labels.map((x, k) => k);
     let cur = 0;
     let picked = -1;
-    const help = el('div', 'dksm-gn-starters-label dksm-gn-order-help', 'Drag a cell onto another, or tap one then the other, to swap them');
+    const help = el('div', 'dksm-gn-starters-label dksm-gn-order-help', 'Drag a cell, or tap two, to swap them');
     const strip = el('div', 'dksm-gn-order');
     help.style.display = strip.style.display = 'none';
     const first = () => (cur ? starterText(STARTERS[cur], order.map((k) => labels[k])) : cellsLabel(pairs) + ': ');
@@ -224,6 +363,17 @@
         c.addEventListener('pointerup', (e) => end(e, false));
         c.addEventListener('pointercancel', (e) => end(e, true));
         c.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+        // Keyboard: Tab to a cell, then the left or right arrow moves it.
+        c.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          e.stopPropagation();
+          const to = pos + (e.key === 'ArrowLeft' ? -1 : 1);
+          if (to < 0 || to >= order.length) return;
+          swap(pos, to);
+          const again = strip.querySelector('[data-pos="' + to + '"]');
+          if (again) again.focus();
+        });
         strip.appendChild(c);
       });
       if (st[3].trim()) strip.appendChild(el('span', 'dksm-gn-sign', st[3].trim()));
@@ -248,6 +398,15 @@
     wrap.appendChild(row);
     wrap.appendChild(help);
     wrap.appendChild(strip);
+    // Alt plus 1 to 6 while writing: that starter.
+    ta.addEventListener('keydown', (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || !/^Digit[1-9]$/.test(e.code || '')) return;
+      const b = row.querySelector('[data-starter="' + (Number(e.code.slice(5)) - 1) + '"]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!b.disabled) b.click();
+    });
     return wrap;
   }
   // A note's first line with text, for its title in the list.
@@ -273,6 +432,8 @@
   let view = 'list'; // 'list' (this puzzle's notes) or 'storage' (every puzzle's)
   let filter = 'all'; // storage view: all | solved | open
   let confirmDel = null; // storage view: a puzzle id, or 'solved', waiting for a second press
+  let confirmNote = null; // the list: a note's id, waiting for "Yes, delete"
+  const drafts = {}; // half-written new notes, by their cells: kept for the next N on those cells
   let store = null; // storage view: what is saved, read when the view opens
   let loadMs = null; // how long this puzzle's notes took to load
   // True once this puzzle is solved.
@@ -390,7 +551,8 @@
   function startNew(cells) {
     if (!cells.length) { status = 'Select the cells first.'; render(); return; }
     const pairs = cells.map(rc);
-    editing = { id: null, cells: pairs, text: cellsLabel(pairs) + ': ', keepCalc: !!readCalc() };
+    const draft = drafts[JSON.stringify(pairs)];
+    editing = { id: null, cells: pairs, text: draft || (cellsLabel(pairs) + ': '), keepCalc: !!readCalc() };
     openId = null;
     status = '';
     view = 'list';
@@ -402,6 +564,7 @@
     const now = Date.now();
     if (editing.id == null) {
       const add = () => {
+        delete drafts[JSON.stringify(editing.cells)];
         const n = { id: data.next, text, cells: editing.cells, calc: keepCalc ? readCalc() : null, created: now, updated: now };
         data.next += 1;
         data.notes.push(n);
@@ -606,12 +769,21 @@
     return e;
   }
   // Make a button with its text and what it does when pressed.
-  function button(text, cls, onClick) {
+  function button(text, cls, onClick, key) {
     const b = el('button', cls, text);
     b.type = 'button';
+    if (key) keyLabel(b, text, key);
+    b.dataset.fk = cls.split(' ')[0] + (key ? '' : '');
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(); });
     return b;
   }
+  // Each button's key (its underlined letter), kept together (Clark: one table, so it can be translated later).
+  const KEYS = { newNote: 'n', select: 's', use: 'u', edit: 'e', del: 'd', calc: 'r', saved: 'a', back: 'b', exportAll: 'e', import: 'i',
+    all: 'a', solved: 's', open: 'n', yes: 'y', cancel: 'c', save: 's' };
+  // The keys the / list shows for the Notes panel.
+  const PANEL_KEYS = [['Up, Down, Enter', 'Move through the notes, open one'], ['N', 'New note for the selection'], ['S, U', 'Select its cells, use the selected cells'],
+    ['E, D', 'Edit, delete (asks first)'], ['R', 'Restore the Calculator'], ['A', 'Saved notes'], ['Ctrl+Enter', 'Save the note you are writing'],
+    ['Alt+1\u20136', 'Start with, while writing'], ['Tab, Left, Right', 'Move a cell in the order strip'], ['Esc', 'One step back, then close']];
   // A note's coloured letter, as shown in the list.
   function badge(id) {
     const b = el('span', 'dksm-gn-badge', letter(id));
@@ -630,13 +802,15 @@
       // Taps and keys in the list must not reach the site: a tap would clear the selection, a key would
       // type into the grid.
       for (const type of ['mousedown', 'touchstart', 'keydown', 'keyup', 'keypress']) panel.addEventListener(type, (e) => e.stopPropagation());
+      kbdPop(panel, { close: notesBack, name: 'Notes', keys: PANEL_KEYS, arrows: (e) => listArrows(panel, e), onKey: (e, typing) => notesKey(panel, e, typing) });
     }
+    if (!panel.hasAttribute('data-dksm-pop')) kbdPop(panel, { close: notesBack, name: 'Notes', keys: PANEL_KEYS });
     if (panel.parentNode !== document.body) document.body.appendChild(panel);
     if (touch()) {
-      panel.className = 'dksm-gn-overlay';
+      panel.className = 'dksm-gn-overlay dksm-pop';
       placeOverlay(panel);
     } else {
-      panel.className = 'dksm-gn-overlay dksm-gn-side';
+      panel.className = 'dksm-gn-overlay dksm-gn-side dksm-pop';
       placeSide(panel);
     }
     return panel;
@@ -728,14 +902,58 @@
   // Close the Notes panel.
   function hidePanel() {
     panelOpen = false;
+    keepDraft();
     editing = null;
+    confirmNote = null;
     confirmRemove = null;
     view = 'list';
     confirmDel = null;
     const panel = document.getElementById(PANEL_ID);
-    if (panel) panel.remove();
+    if (panel) { popClosed(panel); panel.remove(); }
     if (openId != null) { openId = null; decorateAll(); }
     updatePill();
+  }
+  // A half-written new note is kept for the next N on the same cells.
+  function keepDraft() {
+    if (!editing || editing.id != null) return;
+    const ta = document.querySelector(`#${PANEL_ID} .dksm-gn-edit textarea`);
+    const text = ta ? ta.value : editing.text;
+    const key = JSON.stringify(editing.cells);
+    if (text && text.trim() && text !== cellsLabel(editing.cells) + ': ') drafts[key] = text; else delete drafts[key];
+  }
+  // Esc: one step back at a time. A question's answer is No; Saved notes goes back to Notes; the note being written
+  // goes back to the list (and is kept for the next N on those cells); then the panel closes.
+  function notesBack() {
+    if (confirmNote != null) { confirmNote = null; render(); return; }
+    if (confirmDel != null) { confirmDel = null; render(); return; }
+    if (confirmRemove) { confirmRemove = null; render(); return; }
+    if (view === 'storage') { view = 'list'; status = ''; render(); return; }
+    if (editing) { keepDraft(); editing = null; status = ''; render(); return; }
+    hidePanel();
+  }
+  // The list: up and down arrows move through the notes; Enter or Space opens one.
+  function listArrows(panel, e) {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return false;
+    const rows = [...panel.querySelectorAll('.dksm-gn-row[tabindex]')];
+    if (!rows.length) return false;
+    const a = document.activeElement;
+    const at = rows.indexOf(a && a.closest ? a.closest('.dksm-gn-row[tabindex]') || (a.closest('.dksm-gn-item') || {}).firstChild : null);
+    const next = rows[at < 0 ? (e.key === 'ArrowDown' ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+    next.focus();
+    next.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  function notesKey(panel, e, typing) {
+    const a = document.activeElement;
+    // Ctrl+Enter saves the note being written.
+    if (typing && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      const b = panel.querySelector('.dksm-gn-save');
+      if (b && !b.disabled) b.click();
+      return true;
+    }
+    if (typing) return false;
+    if ((e.key === 'Enter' || e.key === ' ') && a && a.classList && a.classList.contains('dksm-gn-row')) { a.click(); return true; }
+    return false;
   }
 
   // Draw the Notes panel again: the list, the note being written, or every puzzle's notes.
@@ -745,29 +963,54 @@
     const visible = on() && panelOpen;
     let panel = document.getElementById(PANEL_ID);
     if (!visible) { if (panel) panel.remove(); return; }
+    const fresh = !document.getElementById(PANEL_ID);
     panel = host();
     // Typing in the box: don't rebuild under the player's fingers.
     const ta = panel.querySelector('textarea');
     if (editing && ta && document.activeElement === ta && panel.querySelector('.dksm-gn-edit')) { editing.text = ta.value; return; }
+    // The keyboard keeps its place when the panel is drawn again (or goes inside, when it opens).
+    const had = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.dataset.fk || '' : null;
     panel.textContent = '';
-
+    drawPanel(panel);
+    const again = had ? panel.querySelector('[data-fk="' + had + '"]') : null;
+    if (again) { try { again.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    else if (fresh || had != null) popFocus(panel, panel.querySelector('.dksm-gn-edit textarea, .dksm-gn-ask ~ button, .dksm-gn-item-open .dksm-gn-row, .dksm-gn-new, .dksm-gn-row[tabindex]'));
+  }
+  function drawPanel(panel) {
     const head = el('div', 'dksm-gn-head');
-    head.appendChild(el('h3', null, view === 'storage' ? 'Saved notes' : 'Notes'));
+    const h3 = el('h3', 'dksm-pop-title', view === 'storage' ? 'Saved notes' : 'Notes');
+    head.appendChild(h3);
     const headActs = el('div', 'dksm-gn-head-actions');
-    if (view === 'storage') headActs.appendChild(button('Back', 'dksm-gn-back', () => { view = 'list'; confirmDel = null; status = ''; render(); }));
-    headActs.appendChild(button('Close', 'dksm-gn-close', hidePanel));
+    if (view === 'storage') headActs.appendChild(button('Back', 'dksm-gn-back', () => { view = 'list'; confirmDel = null; status = ''; render(); }, KEYS.back));
     head.appendChild(headActs);
+    const x = button('\u2715', 'dksm-gn-close dksm-pop-x', hidePanel);
+    x.setAttribute('aria-label', 'Close');
+    head.appendChild(x);
     panel.appendChild(head);
 
     if (confirmRemove) { panel.appendChild(confirmBox()); return; }
     if (view === 'storage') { storageView(panel); return; }
-    if (editing) { panel.appendChild(editBox()); return; }
+    if (editing) {
+      // New note: its badge and "New note" are the title; "Start with", Cancel and Save share the row under it,
+      // and that row stays put while the rest scrolls.
+      const id = editing.id == null ? data.next : editing.id;
+      h3.textContent = '';
+      h3.append(badge(id), editing.id == null ? 'New note' : 'Edit note');
+      const box = editBox();
+      const bar = el('div', 'dksm-gn-bar');
+      bar.appendChild(el('span', 'dksm-gn-starters-label', editing.id == null ? 'Start with' : ''));
+      bar.appendChild(box.__cancel);
+      bar.appendChild(box.__save);
+      head.appendChild(bar);
+      panel.appendChild(box);
+      return;
+    }
 
     const cells = selection();
     const playing = !(puzzle() && puzzle().hasBeenSolved);
     if (cells.length && playing) {
       const pairs = cells.map(rc);
-      panel.appendChild(button(`+ New note: ${cells.length} cell${cells.length === 1 ? '' : 's'} (${cellsLabel(pairs)})`, 'dksm-gn-new', () => startNew(cells)));
+      panel.appendChild(button(`+ New note: ${cells.length} cell${cells.length === 1 ? '' : 's'} (${cellsLabel(pairs)})`, 'dksm-gn-new dksm-pop-main', () => startNew(cells), KEYS.newNote));
     } else if (!data.notes.length) {
       panel.appendChild(el('p', 'dksm-gn-hint', 'Select some cells, then make a note about them here.'));
     }
@@ -784,7 +1027,7 @@
     for (const n of rest) panel.appendChild(item(n));
 
     const foot = el('div', 'dksm-gn-foot');
-    foot.appendChild(button('Saved notes, export, import…', 'dksm-gn-storage', () => { view = 'storage'; filter = 'all'; confirmDel = null; store = null; status = ''; render(); }));
+    foot.appendChild(button('Saved notes, export, import…', 'dksm-gn-storage', () => { view = 'storage'; filter = 'all'; confirmDel = null; store = null; status = ''; render(); }, KEYS.saved));
     panel.appendChild(foot);
     panel.appendChild(el('div', 'dksm-gn-status', status));
   }
@@ -829,8 +1072,8 @@
     sum.appendChild(el('div', 'dksm-gn-timing', `This puzzle's notes loaded in ${ms(loadMs)}. Reading all saved notes took ${ms(s.ms)}.`));
     panel.appendChild(sum);
     const foot = el('div', 'dksm-gn-foot dksm-gn-tools');
-    foot.appendChild(button('Export all', 'dksm-gn-export', () => exportNotes()));
-    foot.appendChild(button('Import', 'dksm-gn-import', pickImport));
+    foot.appendChild(button('Export all', 'dksm-gn-export', () => exportNotes(), KEYS.exportAll));
+    foot.appendChild(button('Import', 'dksm-gn-import', pickImport, KEYS.import));
     const lim = el('label', 'dksm-gn-limit');
     lim.appendChild(document.createTextNode('Keep notes for '));
     const sel = el('select');
@@ -853,7 +1096,7 @@
     const solved = s.rows.filter((r) => r.solved);
     const tabs = el('div', 'dksm-gn-filter');
     for (const [k, label] of [['all', `All (${s.rows.length})`], ['solved', `Solved (${solved.length})`], ['open', `Not solved (${s.rows.length - solved.length})`]]) {
-      tabs.appendChild(button(label, `dksm-gn-filter-${k}${filter === k ? ' dksm-gn-on' : ''}`, () => { filter = k; confirmDel = null; render(); }));
+      tabs.appendChild(button(label, `dksm-gn-filter-${k}${filter === k ? ' dksm-gn-on dksm-pop-on' : ''}`, () => { filter = k; confirmDel = null; render(); }, KEYS[k]));
     }
     panel.appendChild(tabs);
 
@@ -863,10 +1106,10 @@
       const bulk = el('div', 'dksm-gn-actions dksm-gn-bulk');
       if (confirmDel === 'solved') {
         bulk.appendChild(el('span', 'dksm-gn-ask', `Delete ${plural(n, 'note')} for ${plural(ids.length, 'solved puzzle')}?`));
-        bulk.appendChild(button('Yes, delete', 'dksm-gn-delete-solved-yes', () => {
+        bulk.appendChild(button('Yes, delete', 'dksm-gn-delete-solved-yes dksm-pop-final', () => {
           deletePuzzles(ids); confirmDel = null; status = `Deleted ${plural(n, 'note')} for ${plural(ids.length, 'solved puzzle')}.`; render();
-        }));
-        bulk.appendChild(button('Keep them', 'dksm-gn-cancel', () => { confirmDel = null; render(); }));
+        }, KEYS.yes));
+        bulk.appendChild(button('Cancel', 'dksm-gn-cancel', () => { confirmDel = null; render(); }, KEYS.cancel));
       } else {
         bulk.appendChild(button('Archive all solved', 'dksm-gn-archive', () => {
           const name = `dks-notes-solved-${new Date().toISOString().slice(0, 10)}.json`;
@@ -893,10 +1136,10 @@
       const acts = el('div', 'dksm-gn-actions');
       if (confirmDel === r.id) {
         acts.appendChild(el('span', 'dksm-gn-ask', `Delete ${plural(r.count, 'note')}?`));
-        acts.appendChild(button('Yes, delete', 'dksm-gn-pdelete-yes', () => {
+        acts.appendChild(button('Yes, delete', 'dksm-gn-pdelete-yes dksm-pop-final', () => {
           removePuzzle(r.id); confirmDel = null; status = `Deleted the notes for puzzle ${r.id}.`; render();
-        }));
-        acts.appendChild(button('Keep', 'dksm-gn-cancel', () => { confirmDel = null; render(); }));
+        }, KEYS.yes));
+        acts.appendChild(button('Cancel', 'dksm-gn-cancel', () => { confirmDel = null; render(); }, KEYS.cancel));
       } else {
         if (!r.here) {
           const a = el('a', 'dksm-gn-open', 'Open puzzle');
@@ -904,7 +1147,7 @@
           acts.appendChild(a);
         }
         acts.appendChild(button('Export', 'dksm-gn-pexport', () => exportNotes(r.id)));
-        acts.appendChild(button('Delete', 'dksm-gn-pdelete', () => { confirmDel = r.id; render(); }));
+        acts.appendChild(button('Delete', 'dksm-gn-pdelete dksm-pop-red', () => { confirmDel = r.id; render(); }));
       }
       row.appendChild(acts);
       list.appendChild(row);
@@ -918,6 +1161,8 @@
     box.dataset.note = letter(n.id);
     const row = el('div', 'dksm-gn-row');
     row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+    row.dataset.fk = 'row-' + n.id;
     row.appendChild(badge(n.id));
     row.appendChild(el('span', 'dksm-gn-title', firstLine(n.text) || cellsLabel(n.cells)));
     row.appendChild(el('span', 'dksm-gn-count', `${n.cells.length} cell${n.cells.length === 1 ? '' : 's'}`));
@@ -933,14 +1178,23 @@
     body.appendChild(el('div', 'dksm-gn-cells', 'Cells: ' + cellsLabel(n.cells) + (n.calc ? ' · Calculator: ' + calcText(n.calc) : '')));
     const acts = el('div', 'dksm-gn-actions');
     const playing = !(puzzle() && puzzle().hasBeenSolved);
-    if (playing) acts.appendChild(button('Select cells', 'dksm-gn-select', () => { selectCells(n.id); render(); }));
-    if (playing && selection().length) acts.appendChild(button('Use selected cells', 'dksm-gn-use', () => useSelection(n.id)));
+    if (confirmNote === n.id) {
+      // Deleting a note asks first.
+      acts.appendChild(el('span', 'dksm-gn-ask', `Delete note ${letter(n.id)}?`));
+      acts.appendChild(button('Yes, delete', 'dksm-gn-delete-yes dksm-pop-final', () => { confirmNote = null; deleteNote(n.id); }, KEYS.yes));
+      acts.appendChild(button('Cancel', 'dksm-gn-cancel', () => { confirmNote = null; render(); }, KEYS.cancel));
+      body.appendChild(acts);
+      box.appendChild(body);
+      return box;
+    }
+    if (playing) acts.appendChild(button('Select cells', 'dksm-gn-select', () => { selectCells(n.id); render(); }, KEYS.select));
+    if (playing && selection().length) acts.appendChild(button('Use selected cells', 'dksm-gn-use', () => useSelection(n.id), KEYS.use));
     if (n.calc) acts.appendChild(button('Restore Calculator', 'dksm-gn-calc', () => {
       status = restoreCalc(n.calc) ? `Calculator set to ${calcText(n.calc)}.` : 'The Calculator could not be set.';
       hidePanel(); // the Calculator is under the list
-    }));
-    acts.appendChild(button('Edit', 'dksm-gn-edit-button', () => { editing = { id: n.id, cells: n.cells, text: n.text, keepCalc: !!n.calc }; showPanel(); }));
-    acts.appendChild(button('Delete', 'dksm-gn-delete', () => deleteNote(n.id)));
+    }, KEYS.calc));
+    acts.appendChild(button('Edit', 'dksm-gn-edit-button', () => { editing = { id: n.id, cells: n.cells, text: n.text, keepCalc: !!n.calc }; showPanel(); }, KEYS.edit));
+    acts.appendChild(button('Delete', 'dksm-gn-delete dksm-pop-red', () => { confirmNote = n.id; render(); }, KEYS.del));
     body.appendChild(acts);
     box.appendChild(body);
     return box;
@@ -950,12 +1204,9 @@
   function editBox() {
     const box = el('div', 'dksm-gn-edit');
     const id = editing.id == null ? data.next : editing.id;
-    const top = el('div', 'dksm-gn-row');
-    top.appendChild(badge(id));
-    top.appendChild(el('span', 'dksm-gn-title', editing.id == null ? 'New note' : 'Edit note'));
-    box.appendChild(top);
     const ta = el('textarea');
-    ta.rows = 4;
+    ta.rows = window.innerWidth < 600 ? 2 : 4;
+    ta.dataset.fk = 'text';
     ta.value = editing.text;
     ta.setAttribute('aria-label', 'Note ' + letter(id));
     ta.addEventListener('input', () => { editing.text = ta.value; });
@@ -974,10 +1225,9 @@
       lab.appendChild(document.createTextNode(' Save the Calculator with this note (' + calcText(snap || old) + ')'));
       box.appendChild(lab);
     }
-    const acts = el('div', 'dksm-gn-actions');
-    acts.appendChild(button('Save', 'dksm-gn-save', () => saveEdit(ta.value, !!(keep && keep.checked))));
-    acts.appendChild(button('Cancel', 'dksm-gn-cancel', () => { editing = null; status = ''; render(); }));
-    box.appendChild(acts);
+    // Save and Cancel go in the row under the title (see render), which stays in view.
+    box.__save = button('Save', 'dksm-gn-save dksm-pop-main', () => saveEdit(ta.value, !!(keep && keep.checked)), KEYS.save);
+    box.__cancel = button('Cancel', 'dksm-gn-cancel', () => { delete drafts[JSON.stringify(editing.cells)]; editing = null; status = ''; render(); }, KEYS.cancel);
     return box;
   }
 
@@ -988,9 +1238,9 @@
     const when = c.opened ? new Date(c.opened).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : 'a while ago';
     box.appendChild(el('p', null, `You keep notes for up to ${c.limit} puzzles. To make room, the ${c.count} note${c.count === 1 ? '' : 's'} for puzzle ${c.victim} (last opened ${when}) will be removed.`));
     const acts = el('div', 'dksm-gn-actions');
-    acts.appendChild(button(`Export puzzle ${c.victim} first`, 'dksm-gn-export-one', () => { exportNotes(c.victim); }));
-    acts.appendChild(button('Remove and save', 'dksm-gn-remove', () => { const then = c.then; removePuzzle(c.victim); confirmRemove = null; then(); }));
-    acts.appendChild(button('Cancel', 'dksm-gn-cancel', () => { confirmRemove = null; render(); }));
+    acts.appendChild(button(`Export puzzle ${c.victim} first`, 'dksm-gn-export-one', () => { exportNotes(c.victim); }, 'e'));
+    acts.appendChild(button('Remove and save', 'dksm-gn-remove dksm-pop-red', () => { const then = c.then; removePuzzle(c.victim); confirmRemove = null; then(); }, 'r'));
+    acts.appendChild(button('Cancel', 'dksm-gn-cancel', () => { confirmRemove = null; render(); }, KEYS.cancel));
     box.appendChild(acts);
     const lab = el('label', 'dksm-gn-keep');
     const quiet = el('input');
@@ -1120,15 +1370,28 @@
     const ta = el('textarea', 'dksm-gn-pop-text');
     ta.value = note ? note.text : (pairs.length ? cellsLabel(pairs) + ': ' : '');
     ta.disabled = !cells.length;
+    // One Save, at the top of the tab under the ✕ (it stays in reach of the on-screen keyboard). Ctrl+Enter saves too.
+    const head = el('div', 'dksm-gn-pop-head');
+    head.appendChild(el('span', 'dksm-gn-starters-label', !note && cells.length ? 'Start with' : (note ? `Note ${letter(note.id)}` : '')));
+    pane.appendChild(head);
     if (!note && cells.length) pane.appendChild(starterRow(pairs, ta, () => {}, 'dksm-unit-b'));
     pane.appendChild(ta);
+    ta.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const b = pane.querySelector('.dksm-gn-pop-save');
+      if (b && !b.disabled) b.click();
+    });
     const row = el('div', 'dksm-gn-pop-row');
-    const act = (text, cls, fn, disabled) => {
+    const act = (text, cls, fn, disabled, key, where) => {
       const b = el('button', 'dksm-unit-b ' + cls, text);
       b.type = 'button';
+      if (key) keyLabel(b, text, key);
       b.disabled = !!disabled;
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (!b.disabled) fn(); });
-      row.appendChild(b);
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (!b.disabled) fn(b); });
+      (where || row).appendChild(b);
+      return b;
     };
     const closePop = () => { const x = pop.querySelector('.dksm-unit-close'); if (x) x.click(); else pop.remove(); }; // the menu tidies up
     act('Save', 'dksm-gn-pop-save', () => {
@@ -1147,9 +1410,15 @@
         flash('Note saved');
       }
       closePop();
-    }, !cells.length || (!note && !playing));
-    act('All notes', 'dksm-gn-pop-all', () => { closePop(); noteAction(); });
-    act('Delete', 'dksm-gn-pop-del', () => { deleteNote(note.id); flash(`Note ${letter(note.id)} deleted`); closePop(); }, !note);
+    }, !cells.length || (!note && !playing), 's', head);
+    act('All notes', 'dksm-gn-pop-all', () => { closePop(); noteAction(); }, false, 'a');
+    // Delete asks first: the button turns into "Yes, delete", with Cancel beside it.
+    act('Delete', 'dksm-gn-pop-del dksm-pop-red', (b) => {
+      b.hidden = true;
+      const yes = act('Yes, delete', 'dksm-gn-pop-del-yes dksm-pop-final', () => { deleteNote(note.id); flash(`Note ${letter(note.id)} deleted`); closePop(); }, false, 'y');
+      const no = act('Cancel', 'dksm-gn-pop-del-no', () => { yes.remove(); no.remove(); b.hidden = false; b.focus(); }, false, 'c');
+      yes.focus();
+    }, !note, 'd');
     pane.appendChild(row);
     pane.appendChild(el('div', 'dksm-unit-hint', note ? `Note ${letter(note.id)}, for the selected cells.` : 'A new note for the selected cells.'));
   }
@@ -1170,25 +1439,6 @@
         tab.addEventListener('click', () => fillNotePane(pane, pop));
         const close = tabs.querySelector('.dksm-unit-close');
         tabs.insertBefore(tab, close || null);
-        // Save beside the close (Clark, Dec 25), shown while the Notes tab is open: the same as the Save
-        // under the note, and in reach when the on-screen keyboard covers that one.
-        const top = el('button', 'dksm-gn-pop-topsave', 'Save');
-        top.type = 'button';
-        top.hidden = true;
-        top.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const b = pane.querySelector('.dksm-gn-pop-save');
-          if (b && !b.disabled) b.click();
-        });
-        tabs.insertBefore(top, close || null);
-        const sync = () => {
-          const b = pane.querySelector('.dksm-gn-pop-save');
-          top.hidden = pane.hidden;
-          top.disabled = !b || b.disabled;
-        };
-        tabs.addEventListener('click', () => setTimeout(sync, 0));
-        new MutationObserver(sync).observe(pane, { attributes: true, attributeFilter: ['hidden'], childList: true });
         pop.appendChild(pane);
         return;
       }
@@ -1210,9 +1460,16 @@
       const t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       if (W.DKS.modal && W.DKS.modal.isVisible && W.DKS.modal.isVisible()) return;
+      // Inside a pop-up its own keys win (N in the Notes list is New note); another script's pop-up keeps the keyboard.
+      if (inPop(e)) return;
+      const top = newestPop();
+      if (top && top.id !== PANEL_ID) return;
       e.preventDefault();
       noteAction();
     }, true);
+    popKeepFocus();
+    popTitleFont();
+    popEscape((top) => top.id === PANEL_ID, notesBack);
   }
 
   // ---- hooking in ----
@@ -1324,10 +1581,12 @@
       #dksm-unit-popup .dksm-gn-pop-text { display: block; width: 100%; box-sizing: border-box; height: 92px; margin: 0; padding: 8px; border-radius: 6px;
         border: 1px solid #dfe3ea; background: #f4f5f8; color: #222; font: 14px/1.35 system-ui, sans-serif; resize: none; }
       html.dark-mode #dksm-unit-popup .dksm-gn-pop-text { background: #1f2430; color: #fff; border-color: #57627c; }
-      #dksm-unit-popup .dksm-gn-pop-topsave { flex: 0 0 auto; align-self: center; padding: 7px 12px; margin: 0 2px 2px !important; background: #227832 !important;
-        color: #fff !important; font-weight: 600; }
-      #dksm-unit-popup .dksm-gn-pop-topsave[hidden] { display: none; }
-      #dksm-unit-popup .dksm-gn-pop-topsave:disabled { opacity: .35; cursor: default; }
+      #dksm-unit-popup .dksm-gn-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+      #dksm-unit-popup .dksm-gn-pop-head .dksm-gn-starters-label { margin: 0; }
+      #dksm-unit-popup .dksm-gn-starters > .dksm-gn-starters-label:first-child { display: none; }
+      #dksm-unit-popup .dksm-unit-b.dksm-gn-pop-save { flex: 0 0 auto; padding: 4px 16px; background: #227832; color: #fff; font-weight: 600; }
+      #dksm-unit-popup .dksm-unit-b.dksm-gn-pop-del-yes { background: #b3261e; color: #fff; font-weight: 600; }
+      #dksm-unit-popup .dksm-unit-b.dksm-gn-pop-del { background: var(--p-red-bg, #f3d4d4); color: var(--p-red, #7a1d1d); }
       .dksm-gn-starters-label { font-size: 12px; opacity: .7; margin: 0 0 4px; }
       .dksm-gn-starters-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 6px; }
       #dksm-unit-popup .dksm-gn-starter { height: 34px; font-size: 14px; }
@@ -1358,20 +1617,40 @@
       #puzzleSmallMenu li.sm-menu-timer .dksm-gn-button-count:not(:empty) { min-width: 1.4em; padding: 0 .3em; border-radius: .7em;
         background: #227832; color: #fff; font-size: .8em; line-height: 1.4em; text-align: center; }
       #puzzleSmallMenu ul.second-page li.sm-menu-timer .dksm-gn-button { display: none !important; }
-      #${PANEL_ID} { box-sizing: border-box; font: 14px/1.35 system-ui, sans-serif; color: #222; background: #fff; }
-      html.dark-mode #${PANEL_ID} { background: #212632; color: #e8e8e8; }
-      #${PANEL_ID}.dksm-gn-overlay { position: fixed; z-index: 2147483640; overflow: auto; padding: 8px 10px 12px;
-        box-shadow: 0 -3px 12px rgba(0,0,0,.3); }
-      #${PANEL_ID} .dksm-gn-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-      #${PANEL_ID} h3 { margin: 0; font-size: 17px; }
-      #${PANEL_ID} button { padding: 5px 10px; font: inherit; cursor: pointer; border-radius: 4px;
-        border: 1px solid rgba(128,128,128,.5); background: transparent; color: inherit; }
-      #${PANEL_ID} button.dksm-gn-new, #${PANEL_ID} button.dksm-gn-save { background: #227832; border-color: #227832; color: #fff; font-weight: 600; }
+      /* The look every DKS Scripts pop-up shares. */
+      .dksm-pop { --p-bg: #fff; --p-ink: #222; --p-mut: #667; --p-btn: #e6e9f0; --p-line: #cfd3dc; --p-red-bg: #f3d4d4; --p-red: #7a1d1d; }
+      html.dark-mode .dksm-pop { --p-bg: #212632; --p-ink: #e8e8e8; --p-mut: #b8c0d4; --p-btn: #3d4558; --p-line: #3d4558; --p-red-bg: #5c2a2e; --p-red: #ffd9d9; }
+      .dksm-pop { box-sizing: border-box; background: var(--p-bg); color: var(--p-ink); border: 1px solid var(--p-line); border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(0,0,0,.3); font: 15px/1.4 system-ui, sans-serif; padding: 12px 14px 14px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      .dksm-pop .dksm-pop-title { font: 700 18px/36px var(--dksm-title-font, system-ui), sans-serif; margin: 0 0 8px; padding: 0 44px 0 0; color: var(--p-ink); white-space: nowrap; }
+      .dksm-pop button { box-sizing: border-box; background: var(--p-btn); color: var(--p-ink); border: 0; border-radius: 6px; min-height: 34px; padding: 4px 12px;
+        font: 500 15px/1.2 system-ui, sans-serif; text-shadow: none; box-shadow: none; cursor: pointer; }
+      html.touchscreen-layout .dksm-pop button { min-height: 40px; }
+      .dksm-pop button.dksm-pop-main, .dksm-pop button.dksm-pop-on { background: #227832; color: #fff; font-weight: 600; }
+      .dksm-pop button.dksm-pop-red { background: var(--p-red-bg); color: var(--p-red); }
+      .dksm-pop button.dksm-pop-final { background: #b3261e; color: #fff; font-weight: 600; }
+      .dksm-pop button:disabled { opacity: .4; cursor: default; }
+      .dksm-pop .dksm-pop-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; min-height: 0; padding: 0; background: transparent; color: var(--p-mut); font-size: 18px; line-height: 1; z-index: 2; }
+      html.touchscreen-layout .dksm-pop .dksm-pop-x { width: 40px; height: 40px; }
+      .dksm-pop input[type=checkbox] { accent-color: #227832; }
+      .dksm-pop u.dksm-key { text-decoration: underline 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; }
+      .dksm-pop :focus-visible { outline: 3px solid #5b8def; outline-offset: 1px; }
+      #${PANEL_ID}.dksm-gn-overlay { position: fixed; z-index: 2147483640; overflow: auto; padding: 0 14px 14px; scroll-padding-top: 70px; }
+      /* The title row, ✕, and the note's Cancel and Save stay put; only what is below them scrolls. */
+      #${PANEL_ID} .dksm-gn-head { position: sticky; top: 0; z-index: 3; background: var(--p-bg); display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; padding: 10px 0 6px; margin: 0 0 4px; min-height: 36px; }
+      #${PANEL_ID} .dksm-gn-head h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
+      #${PANEL_ID} .dksm-gn-head .dksm-pop-x { top: 10px; right: -4px; }
+      #${PANEL_ID} .dksm-gn-bar { flex-basis: 100%; display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+      #${PANEL_ID} .dksm-gn-bar .dksm-gn-starters-label { flex: 1; margin: 0; }
+      #${PANEL_ID} .dksm-gn-edit .dksm-gn-starters > .dksm-gn-starters-label:first-child { display: none; }
+      #${PANEL_ID} button { padding: 4px 12px; }
       #${PANEL_ID} button.dksm-gn-new { width: 100%; padding: 8px; margin-bottom: 6px; text-align: left; overflow-wrap: anywhere; }
       #${PANEL_ID} .dksm-gn-hint { margin: 4px 0 8px; font-size: 13px; opacity: .75; }
       #${PANEL_ID} .dksm-gn-section { margin: 8px 0 2px; font-size: 12px; font-weight: 700; opacity: .7; text-transform: uppercase; letter-spacing: .03em; }
       #${PANEL_ID} .dksm-gn-item { border-top: 1px solid rgba(128,128,128,.3); }
-      #${PANEL_ID} .dksm-gn-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; cursor: pointer; }
+      #${PANEL_ID} .dksm-gn-row { display: flex; align-items: center; gap: 8px; padding: 7px 4px; cursor: pointer; border-radius: 6px; }
+      #${PANEL_ID} .dksm-gn-row:focus-visible { outline: 3px solid #5b8def; outline-offset: -1px; }
       #${PANEL_ID} .dksm-gn-badge { flex: none; min-width: 1.6em; padding: 0 .25em; box-sizing: border-box; text-align: center;
         font-weight: 800; border: 2px solid; border-radius: 4px; line-height: 1.4; }
       #${PANEL_ID} .dksm-gn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1389,26 +1668,23 @@
         padding-top: 8px; border-top: 1px solid rgba(128,128,128,.3); font-size: 13px; }
       #${PANEL_ID} .dksm-gn-limit select { font: inherit; color: inherit; background: transparent; }
       html.dark-mode #${PANEL_ID} .dksm-gn-limit select option { background: #212632; }
-      #${PANEL_ID} .dksm-gn-head-actions { display: flex; gap: 6px; }
+      #${PANEL_ID} .dksm-gn-head-actions { display: flex; gap: 6px; margin-right: 44px; }
       #${PANEL_ID} .dksm-gn-summary { font-size: 13px; margin-bottom: 8px; }
       #${PANEL_ID} .dksm-gn-totals { font-weight: 700; font-size: 14px; }
       #${PANEL_ID} .dksm-gn-timing { opacity: .75; }
       #${PANEL_ID} .dksm-gn-filter { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
-      #${PANEL_ID} .dksm-gn-filter button.dksm-gn-on { background: #227832; border-color: #227832; color: #fff; font-weight: 600; }
       #${PANEL_ID} .dksm-gn-bulk { margin: 0 0 6px; }
       #${PANEL_ID} .dksm-gn-prow { border-top: 1px solid rgba(128,128,128,.3); padding: 6px 0; }
       #${PANEL_ID} .dksm-gn-here .dksm-gn-pline b { color: #227832; }
       html.dark-mode #${PANEL_ID} .dksm-gn-here .dksm-gn-pline b { color: #6fdc84; }
       #${PANEL_ID} .dksm-gn-pinfo { opacity: .8; font-size: 13px; }
       #${PANEL_ID} .dksm-gn-prow .dksm-gn-actions { margin-top: 4px; align-items: center; }
-      #${PANEL_ID} a.dksm-gn-open { padding: 5px 10px; border-radius: 4px; border: 1px solid rgba(128,128,128,.5); color: inherit; text-decoration: none; }
+      #${PANEL_ID} a.dksm-gn-open { padding: 6px 12px; border-radius: 6px; background: var(--p-btn); color: inherit; text-decoration: none; }
       #${PANEL_ID} .dksm-gn-ask { font-weight: 600; }
       #${PANEL_ID} .dksm-gn-quiet { flex-basis: 100%; }
       #${PANEL_ID} .dksm-gn-tools { margin-top: 0; padding-top: 0; border-top: 0; }
       #${PANEL_ID} .dksm-gn-tools + .dksm-gn-status { margin: 0 0 6px; }
-      #${PANEL_ID} button.dksm-gn-pdelete-yes, #${PANEL_ID} button.dksm-gn-delete-solved-yes { background: #b3261e; border-color: #b3261e; color: #fff; }
       #${PANEL_ID} .dksm-gn-status { font-size: 13px; min-height: 1.2em; margin-top: 6px; }
-      #${PANEL_ID}.dksm-gn-side { border-radius: 6px; box-shadow: 0 4px 18px rgba(0,0,0,.35); border: 1px solid rgba(128,128,128,.35); }
       #puzzleCombinations .controls-inner.dksm-has-notes-tab { padding-bottom: 26px; }
       .dksm-tool-tab { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 5; display: inline-flex;
         align-items: center; gap: 3px; padding: 3px 12px 2px; border-radius: 7px 7px 0 0; background: #227832; color: #fff !important;

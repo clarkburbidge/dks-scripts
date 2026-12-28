@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Shortcuts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.0
+// @version      0.6.0
 // @description  On Daily Killer Sudoku: Redo, select a row/column/box/cage, show every cell with a digit, fade combinations by key, and keys for Pause, Calculator and Start Again, listed with the site's own keyboard shortcuts. Touchscreen: Redo next to Undo, double-tap a digit.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -45,11 +45,13 @@
 //   Redo            Shift+Backspace (Ctrl+Y and Ctrl+Shift+Z work too, unlisted). Touchscreen: "Redo" at the right of the Undo row in
 //                   the Menu tab. Laptop/Desktop: "Redo" in the Puzzle Menu. Undo stays the site's own.
 //   Select units    R row, I column (C is the site's Clear), B box, G cage, around the current cell.
-//   Add units       (off until switched on) Shift+R, Shift+I, Shift+B, Shift+G add the house at the cursor
-//                   to the selection.
+//   Add units       Shift+R, Shift+I, Shift+B, Shift+G add the house at the cursor to the selection (on from
+//                   0.6.0; it was off until switched on).
+//   Pick with Space Space keeps the selection and outlines the cursor's cell; the arrows move the outline and
+//                   Space adds that cell or takes it out. The next digit or command uses them all; Esc ends it.
 //   Show a digit    Double-click or double-tap a placed digit: every cell with that digit placed gets a dashed
 //                   magenta ring, every cell with it in its notes a dotted one. The selection doesn't change; the
-//                   rings go at the next tap or key.
+//                   rings go at the next tap or key. W does the same for the digit under the cursor.
 //   Fade by key     Alt plus any digit 1 to 9 fades every combination containing that digit; Shift+Alt plus
 //                   the digit fades every combination without it. Works
 //                   on the Calculator when it's active (its tab is open on Touchscreen; on Laptop/Desktop once you
@@ -57,7 +59,12 @@
 //                   the Combinations panel. Fades go on the Undo list like a tap on a combination. Each fade
 //                   flashes "−9" or "!9" in a green square over the number pad (or the grid without one) for a
 //                   second, then it fades out; taps pass through it.
-//   Button keys     T pause/start the timer, K open the Calculator, Alt+A Start Again (the site still asks).
+//   Button keys     T pause/start the timer, K or , open the Calculator, Alt+A Start Again (the site still asks;
+//                   Enter there presses the button the keyboard is on, so Tab to No then Enter is safe), Alt+M the
+//                   Puzzle Menu, Alt+, the site's Preferences.
+//   Panel keys      . goes into Combinations. There, and in the Calculator's combinations (the down arrow from Sum
+//                   or Size), the arrows move, Enter fades one, H shows or hides them, R resets, Esc goes back.
+//                   Any arrow key starts the grid at R1C1 when nothing has the keyboard yet.
 //   Touchscreen tabs  Touchscreen (phones and tablets): tabs on the bottom edge of the Combinations window, beside Cell notes' ✎.
 //                   − or ! tapped: the next number-pad digit fades the combinations with it (−) or without it (!)
 //                   instead of going into the cells; held: stays on (a lock shows) until tapped again. A
@@ -79,7 +86,7 @@
   // one switch per part; Add units starts off), a marker so site routines are never wrapped twice, ids, and
   // how long a press counts as long and two taps count as a double tap (ms).
   const SETTINGS_KEY = 'dksm.shortcuts';
-  const DEFAULTS = { enabled: true, redo: true, selectUnits: true, addUnits: false, showDigit: true, fadeKeys: true, buttonKeys: true, foldIntro: true, fadeTabs: true, hideTab: true, resetTab: true };
+  const DEFAULTS = { enabled: true, redo: true, selectUnits: true, addUnits: true, showDigit: true, fadeKeys: true, buttonKeys: true, panelKeys: true, pickKeys: true, foldIntro: true, fadeTabs: true, hideTab: true, resetTab: true };
   const PATCH_FLAG = '__dksmShortcuts';
   const STYLE_ID = 'dksm-shortcuts-style';
   const POPUP_ID = 'dksm-unit-popup'; // the Long-press menu script's popup (keys are left alone while typing a note in it)
@@ -94,6 +101,8 @@
       // 0.2.7 test builds had one comboTabs switch for all four tabs.
       if (saved && saved.comboTabs === false) out.fadeTabs = out.hideTab = out.resetTab = false;
       delete out.comboTabs;
+      // 0.6.0: Add units is on from the start (it was off until switched on); once, for settings saved before.
+      if (saved && !saved.v6) { out.addUnits = true; out.v6 = true; }
       return out;
     } catch (e) {
       return Object.assign({}, DEFAULTS);
@@ -109,6 +118,143 @@
 
   // Firefox: a function handed to the page must be exported to it, or the page can't call it.
   const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
+
+  // ---- Keyboard pop-ups: the rules every DKS Scripts pop-up shares (each script keeps its own copy) ----
+  // A pop-up that takes the keyboard carries data-dksm-pop (when it opened) and data-dksm-keys (its keys, for the
+  // / list). The keyboard goes inside on open; Tab and Shift+Tab go round inside it; arrows move between its
+  // buttons; Enter or Space presses one; a button's underlined letter presses it. Esc closes the newest pop-up,
+  // wherever the keyboard is. No key pressed inside reaches the grid. On close the keyboard goes back to the grid,
+  // with the selection as it was.
+  const POP_SEL = '[data-dksm-pop]';
+  let popSeq = 0;
+  const isTyping = (t) => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !/^(checkbox|radio|button)$/.test(t.type || ''));
+  const inPop = (e) => !!(e && e.target && e.target.closest && e.target.closest(POP_SEL));
+  // The newest open pop-up (any script's), or null.
+  function newestPop() {
+    let best = null, at = -1;
+    for (const el of document.querySelectorAll(POP_SEL)) {
+      const v = parseFloat(el.getAttribute('data-dksm-pop')) || 0;
+      if (el.isConnected && v > at) { best = el; at = v; }
+    }
+    return best;
+  }
+  // A button's key: its letter underlined (the first one in its own word) and kept in data-dksm-key.
+  function keyLabel(btn, text, letter) {
+    btn.textContent = '';
+    const i = letter ? text.toLowerCase().indexOf(letter.toLowerCase()) : -1;
+    if (i < 0) { btn.textContent = text; return btn; }
+    btn.dataset.dksmKey = letter.toLowerCase();
+    const u = document.createElement('u');
+    u.className = 'dksm-key';
+    u.textContent = text[i];
+    btn.append(text.slice(0, i), u, text.slice(i + 1));
+    return btn;
+  }
+  const focusables = (el) => [...el.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => !x.disabled && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  // The button nearest in an arrow's direction from the focused one.
+  function arrowMove(el, from, dir) {
+    const list = focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
+    if (!list.length) return;
+    if (!from || list.indexOf(from) < 0) { list[0].focus(); return; }
+    const a = from.getBoundingClientRect();
+    const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, score = Infinity;
+    for (const b of list) {
+      if (b === from) continue;
+      const r = b.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
+      const main = dir === 'ArrowRight' ? dx : dir === 'ArrowLeft' ? -dx : dir === 'ArrowDown' ? dy : -dy;
+      const side = dir === 'ArrowRight' || dir === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+      if (main < 4) continue;
+      const s = main + side * 2.5;
+      if (s < score) { score = s; best = b; }
+    }
+    if (best) best.focus();
+  }
+  // Make a pop-up take the keyboard. o: { close(), keys: [[key, what]...], first: element to focus,
+  // toggle: the letter that opened it (closes it too), name: the title for the / list, onKey(e, typing): its own
+  // keys first (true: used), arrows(e): its own arrow keys (true: used) }.
+  function kbdPop(el, o) {
+    el.setAttribute('data-dksm-pop', String(Date.now() + (++popSeq) / 1000));
+    if (o.keys) el.setAttribute('data-dksm-keys', JSON.stringify({ name: o.name || '', rows: o.keys }));
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (el.__dksmPopKeys) return;
+    el.__dksmPopKeys = true;
+    el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const typing = isTyping(t);
+      e.stopPropagation(); // nothing pressed inside reaches the grid
+      if (e.key === 'Escape' || e.key === '/' || e.key === '?') return; // handled on the window (see popEscape)
+      if (e.key === 'Tab') {
+        const list = focusables(el);
+        if (!list.length) return;
+        const i = list.indexOf(document.activeElement);
+        const next = e.shiftKey ? (i <= 0 ? list[list.length - 1] : list[i - 1]) : (i < 0 || i === list.length - 1 ? list[0] : list[i + 1]);
+        e.preventDefault();
+        next.focus();
+        return;
+      }
+      if (o.onKey && o.onKey(e, typing) === true) { e.preventDefault(); return; }
+      if (typing) return;
+      if (/^Arrow/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (o.arrows && o.arrows(e) === true) { e.preventDefault(); return; }
+        e.preventDefault();
+        arrowMove(el, document.activeElement, e.key);
+        return;
+      }
+      if (e.key.length === 1 && /[a-z]/i.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        const b = [...el.querySelectorAll('[data-dksm-key="' + k + '"]')].find((x) => !x.disabled && x.getClientRects().length);
+        if (b) { e.preventDefault(); b.focus(); b.click(); return; }
+        if (o.toggle && k === o.toggle.toLowerCase()) { e.preventDefault(); o.close(); return; }
+      }
+    });
+    el.addEventListener('keyup', (e) => { if (e.key !== 'Shift') e.stopPropagation(); });
+  }
+  // On open: the keyboard goes inside. (After the element is on the page.)
+  function popFocus(el, first) {
+    const f = first || focusables(el)[0] || el;
+    try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  // On close: the keyboard goes back to the grid, with the selection as it was.
+  function popClosed(el) {
+    if (el) el.removeAttribute('data-dksm-pop');
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected || (el && el.contains(a))) {
+      try { if (a && a.blur) a.blur(); } catch (e) { /* ignore */ }
+      const p = W.DKS && W.DKS.puzzle;
+      if (p && typeof p.focus === 'function' && !newestPop()) { try { p.focus(); } catch (e) { /* ignore */ } }
+    }
+  }
+  // Esc closes the newest pop-up, if it is this script's, wherever the keyboard is.
+  function popEscape(isMine, close) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && e.keyCode !== 27) return;
+      const top = newestPop();
+      if (!top || !isMine(top)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    }, true);
+  }
+  // The site takes focus away from any text box but its Calculator's every second; not from a pop-up.
+  function popKeepFocus() {
+    const pp = W.DKS && W.DKS.Puzzle && W.DKS.Puzzle.prototype;
+    if (!pp || typeof pp.onTimerTick !== 'function' || pp.onTimerTick.__dksmPopFocus) return;
+    const tick = pp.onTimerTick;
+    pp.onTimerTick = forPage(function () {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest(POP_SEL)) return undefined;
+      return tick.apply(this, arguments);
+    });
+    pp.onTimerTick.__dksmPopFocus = true;
+  }
+  // Titles use the site's own condensed heading font.
+  function popTitleFont() {
+    const h = document.querySelector('#puzzleCombinations h2, .puzzle h2, h2');
+    if (h) document.documentElement.style.setProperty('--dksm-title-font', getComputedStyle(h).fontFamily);
+  }
 
   // Read-only helpers: the site's puzzle and grid, and whether you can play it now.
   const puzzle = () => W.DKS && W.DKS.puzzle;
@@ -387,6 +533,7 @@
 
   // ======================= Keys =======================
   const consumed = new Set(); // keys whose keydown this script used; their keyup is kept from the site too
+  let shownBefore = false; // rings were showing when this key went down (W then clears them, rather than showing again)
   // The digit of a number key (top row or keypad), or 0.
   const digitOf = (code) => (code >= 49 && code <= 57 ? code - 48 : code >= 97 && code <= 105 ? code - 96 : 0);
 
@@ -399,6 +546,7 @@
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return false;
     if (W.DKS.modal && W.DKS.modal.isVisible && W.DKS.modal.isVisible()) return false;
     if (document.getElementById('dksm-settings-panel') || document.getElementById('dksm-buttons-panel')) return false;
+    if (inPop(e)) return false; // a pop-up's own keys
     const code = e.keyCode || e.which;
     const ctrl = e.ctrlKey || e.metaKey;
     const plain = !ctrl && !e.altKey;
@@ -430,9 +578,183 @@
     }
     if (on('buttonKeys')) {
       if (plain && !e.shiftKey && code === 84) { p.toggleTimer(); return true; } // T
-      if (plain && !e.shiftKey && code === 75) { openCalculator(); return true; } // K
+      if (plain && !e.shiftKey && (code === 75 || e.code === 'Comma' || code === 188)) { openCalculator(); return true; } // K or ,
       if (e.altKey && !ctrl && !e.shiftKey && code === 65) { p.startAgain(); return true; } // Alt+A
+      // Alt+, the site's Preferences; Alt+M the Puzzle Menu. By the key's place (Option types a character on a Mac).
+      if (e.altKey && !ctrl && !e.shiftKey && (e.code === 'Comma' || (!e.code && code === 188))) { openPreferences(); return true; }
+      if (e.altKey && !ctrl && !e.shiftKey && (e.code === 'KeyM' || (!e.code && code === 77)) && document.querySelector('#puzzleMenu li')) { enterMenu(); return true; }
     }
+    if (on('panelKeys') && plain && !e.shiftKey && (e.code === 'Period' || code === 190)) return enterPanel('combos'); // . into Combinations
+    if (on('showDigit') && plain && !e.shiftKey && code === 87) { // W: every cell with the digit under the cursor (W again clears it)
+      const c = currentCell();
+      if (!shownBefore && c && c.value) showDigit(c.value);
+      return true;
+    }
+    return false;
+  }
+
+  // ======================= Into Combinations, the Calculator and the Puzzle Menu =======================
+  // . goes into Combinations, , (or K) into the Calculator's Sum, Alt+M into the Puzzle Menu. There the arrows move,
+  // Enter or Space presses (a combination fades), H shows or hides the combinations, R resets them; in the
+  // Calculator the down arrow goes from Sum or Size to its combinations. Esc goes back to the grid.
+  const PANELS = { combos: '#puzzleCombinations', calc: '#puzzleCalculator' };
+  const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  function panelStops(which) {
+    const root = document.querySelector(PANELS[which]);
+    if (!root) return [];
+    const list = [...root.querySelectorAll('.combination-container'), which === 'combos' ? root.querySelector('#combinationsHideButton') : null, root.querySelector('.reset-button')]
+      .filter(vis);
+    for (const x of list) if (!x.hasAttribute('tabindex')) x.setAttribute('tabindex', '-1');
+    return list;
+  }
+  function panelOf(a) {
+    if (!a || !a.closest || a === document.body) return null;
+    if (a.closest('#puzzleCombinations')) return 'combos';
+    if (a.closest('#puzzleCalculator') && !/^(INPUT)$/.test(a.tagName)) return 'calc';
+    if (a.closest('#puzzleMenu')) return 'menu';
+    return null;
+  }
+  // Keys go to the panel: the site's grid keys stop (and its timer no longer takes the focus back).
+  function handOver(el) {
+    const p = puzzle();
+    if (p && '_isInFocus' in p) p._isInFocus = false;
+    try { el.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }
+  function enterPanel(which) {
+    const stops = panelStops(which);
+    if (!stops.length) return false;
+    handOver(stops[0]);
+    return true;
+  }
+  let menuShown = false; // the site menu was slid in by Alt+M (it goes again on the way out)
+  function menuItems() {
+    const items = [...document.querySelectorAll('#puzzleMenu li')].filter(vis);
+    for (const x of items) if (!x.hasAttribute('tabindex')) x.setAttribute('tabindex', '-1');
+    return items;
+  }
+  function enterMenu() {
+    const sb = document.getElementById('sidebar');
+    const r = sb && sb.getBoundingClientRect();
+    const hidden = !r || r.right <= 4 || r.left >= window.innerWidth - 4;
+    const go = () => { const first = menuItems()[0]; if (first) handOver(first); };
+    if (hidden) {
+      const t = document.getElementById('sidebarToggle');
+      if (t) { t.click(); menuShown = true; setTimeout(go, 320); return; }
+    }
+    go();
+  }
+  function openPreferences() {
+    try { if (W.DKS.preferences && typeof W.DKS.preferences.display === 'function') W.DKS.preferences.display(); } catch (e) { /* ignore */ }
+  }
+  function leaveToGrid() {
+    const a = document.activeElement;
+    if (a && a.blur) a.blur();
+    if (menuShown) {
+      menuShown = false;
+      try { if (W.DKS.sidebar && typeof W.DKS.sidebar.hide === 'function') W.DKS.sidebar.hide(); } catch (e) { /* ignore */ }
+    }
+    const p = puzzle();
+    if (p && typeof p.focus === 'function' && !p.hasBeenSolved) { try { p.focus(); } catch (e) { /* ignore */ } }
+  }
+  // The keys while the keyboard is in one of them. True when the key was used.
+  function panelKey(e) {
+    const a = document.activeElement;
+    const k = e.key;
+    // The Calculator's Sum or Size: down goes to its combinations.
+    if (a && a.closest && a.closest('#puzzleCalculator') && a.tagName === 'INPUT') {
+      if (k === 'ArrowDown' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && on('panelKeys')) {
+        const first = panelStops('calc')[0];
+        if (first && first.classList.contains('combination-container')) { handOver(first); return true; }
+      }
+      return false;
+    }
+    const which = panelOf(a);
+    if (!which) return false;
+    if (e.ctrlKey || e.altKey || e.metaKey) return false;
+    const stops = which === 'menu' ? menuItems() : panelStops(which);
+    const at = stops.indexOf(a);
+    if (k === 'Escape') { leaveToGrid(); return true; }
+    if (k === 'Tab' && stops.length) { handOver(stops[(Math.max(0, at) + (e.shiftKey ? stops.length - 1 : 1)) % stops.length]); return true; }
+    if (/^Arrow/.test(k)) {
+      if (which === 'menu') {
+        if (k === 'ArrowDown' || k === 'ArrowUp') handOver(stops[(Math.max(0, at) + (k === 'ArrowDown' ? 1 : stops.length - 1)) % stops.length]);
+        return true;
+      }
+      const root = document.querySelector(PANELS[which]);
+      const before = document.activeElement;
+      arrowMove(root, a, k);
+      if (document.activeElement !== before) handOver(document.activeElement);
+      return true;
+    }
+    if (k === 'Enter' || k === ' ' || k === 'Spacebar') {
+      const i = at;
+      a.click();
+      // The combinations are drawn again after a fade: the keyboard stays on the same one.
+      setTimeout(() => {
+        if (which === 'menu') return;
+        const p = puzzle();
+        if (panelOf(document.activeElement) === which) { if (p && '_isInFocus' in p) p._isInFocus = false; return; }
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const again = panelStops(which)[i];
+        if (again) handOver(again);
+      }, 0);
+      return true;
+    }
+    if (which !== 'menu' && !e.shiftKey && (k === 'h' || k === 'H' || k === 'r' || k === 'R')) {
+      const root = document.querySelector(PANELS[which]);
+      const b = /h/i.test(k) ? (which === 'combos' ? root.querySelector('#combinationsHideButton') : null) : root.querySelector('.reset-button');
+      if (b) {
+        b.click();
+        setTimeout(() => { const again = panelStops(which)[0]; if (again) handOver(again); }, 0);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // ======================= Space: keep the selection and pick more =======================
+  // Space keeps the selection and puts a green outline on the cursor's cell; the arrows move the outline, Space
+  // adds that cell to the selection or takes it out. The next digit or command uses them all; Esc or a click ends it.
+  let pick = null; // the outlined cell while picking
+  function drawPick() {
+    for (const x of document.querySelectorAll('.dksm-pick')) x.classList.remove('dksm-pick');
+    const el = pick && pick.element && pick.element[0];
+    if (el) el.classList.add('dksm-pick');
+    if (pick) document.documentElement.dataset.dksmPicking = '1'; else delete document.documentElement.dataset.dksmPicking;
+  }
+  function endPick() { pick = null; drawPick(); }
+  function pickKey(e) {
+    const b = board();
+    const p = puzzle();
+    if (!b || !p || !canPlay()) return false;
+    const code = e.keyCode || e.which;
+    const mods = e.ctrlKey || e.altKey || e.metaKey || e.shiftKey;
+    if (code === 32 && !mods) {
+      if (!pick) { pick = currentCell() || b._cells[0][0]; drawPick(); return true; }
+      const sel = (b.highlightedCells || []).slice();
+      const i = sel.indexOf(pick);
+      if (i >= 0) sel.splice(i, 1); else sel.push(pick);
+      b._removeHighlightFromHighlightedCells();
+      b.highlightedCells = sel;
+      b._currentCursor = pick;
+      b._drawHighlightedCells();
+      try { if (typeof p.updateControlsBasedOnHighlightedCells === 'function') p.updateControlsBasedOnHighlightedCells(); } catch (err) { /* ignore */ }
+      drawPick();
+      return true;
+    }
+    if (!pick) return false;
+    const move = { 37: [0, -1], 38: [-1, 0], 39: [0, 1], 40: [1, 0] }[code];
+    if (move && !mods) {
+      const n = b.size;
+      const r = Math.max(0, Math.min(n - 1, pick.row + move[0]));
+      const c = Math.max(0, Math.min(n - 1, pick.column + move[1]));
+      pick = b._cells[r][c];
+      drawPick();
+      return true;
+    }
+    if (code === 27) { endPick(); return true; }
+    if (code !== 16 && code !== 17 && code !== 18 && code !== 91) endPick(); // any other key: picking ends, the key goes on
     return false;
   }
 
@@ -442,10 +764,36 @@
     // Capture on window runs before the site's own listeners (on document), so a key used here never
     // reaches them: Shift+Backspace doesn't also Undo, and Alt+7 doesn't also type 7.
     window.addEventListener('keydown', (e) => {
-      if (document.documentElement.dataset.dksmDigit) clearShownDigit();
+      if (settings.enabled === false) return;
+      // Enter on a site question (Start Again, and the rest) presses the button the keyboard is on. The site's own
+      // question treats Enter as Yes whichever button has it, so Tab to No then Enter wiped the grid.
+      const m = W.DKS && W.DKS.modal;
+      if (m && m.isVisible && m.isVisible() && (e.key === 'Enter' || e.keyCode === 13)) {
+        const a = document.activeElement;
+        const modalEl = document.getElementById('modal');
+        if (a && a.tagName === 'BUTTON' && modalEl && modalEl.contains(a)) { e.preventDefault(); e.stopImmediatePropagation(); a.click(); return; }
+      }
+      shownBefore = !!document.documentElement.dataset.dksmDigit;
+      if (shownBefore && !(e.key === 'Escape' && newestPop())) clearShownDigit();
       lastTap = { cell: null, time: 0 };
       if (e.target && e.target.closest && e.target.closest('#' + POPUP_ID)) return; // typing in the long-press menu (a note)
       const code = e.keyCode || e.which;
+      if (inPop(e) || newestPop() && e.key === 'Escape') return; // a pop-up's own keys, and its Esc
+      if (!(m && m.isVisible && m.isVisible()) && !isTyping(e.target) || (e.target && e.target.closest && e.target.closest('#puzzleCalculator'))) {
+        let used = panelKey(e);
+        if (!used && on('pickKeys') && !panelOf(document.activeElement) && !isTyping(e.target) && puzzle() && puzzle()._isInFocus) used = pickKey(e);
+        // Esc, one step at a time: the rings around a shown digit go (they did, above).
+        if (!used && (e.key === 'Escape') && shownBefore) used = true;
+        // Any arrow starts on the grid when nothing has the keyboard yet: at R1C1 with no cursor.
+        if (!used && /^Arrow/.test(e.key) && !isTyping(e.target) && (!document.activeElement || document.activeElement === document.body)) {
+          const p = puzzle(), b = board();
+          if (p && b && !p._isInFocus && canPlay()) {
+            p.focus();
+            if (!b._currentCursor && b._cells && b._cells[0]) { b._moveCursor(b._cells[0][0]); used = true; }
+          }
+        }
+        if (used) { consumed.add(code); e.preventDefault(); e.stopImmediatePropagation(); return; }
+      }
       if (handleKey(e)) {
         consumed.add(code);
         e.preventDefault();
@@ -454,7 +802,7 @@
     }, true);
     window.addEventListener('keyup', (e) => {
       const code = e.keyCode || e.which;
-      if (consumed.has(code)) {
+      if (consumed.has(code) && code !== 16) { // Shift's own key-up always reaches the site, or it thinks Shift is still down
         consumed.delete(code);
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -501,6 +849,8 @@
     let lastTouch = 0;
     canvas.addEventListener('touchstart', () => { lastTouch = Date.now(); }, { passive: true });
     canvas.addEventListener('mousedown', (e) => { if (Date.now() - lastTouch > 800) onDown(e.clientX, e.clientY); });
+    // A click ends picking with Space.
+    document.addEventListener('mousedown', () => { if (pick) endPick(); }, true);
     // Any tap elsewhere clears the rings.
     document.addEventListener('mousedown', (e) => {
       if (e.target === canvas) return;
@@ -809,6 +1159,11 @@
       .dksm-digit-placed { outline: 3px dashed #d0189c !important; outline-offset: -4px; }
       .dksm-digit-note { outline: 2px dotted #d0189c !important; outline-offset: -4px; }
       html.dark-mode .dksm-digit-placed, html.dark-mode .dksm-digit-note { outline-color: #ff5fd2 !important; }
+      /* Picking with Space: the cell the arrows are on. */
+      .dksm-pick { box-shadow: inset 0 0 0 3px #227832 !important; }
+      html.dark-mode .dksm-pick { box-shadow: inset 0 0 0 3px #6fdc84 !important; }
+      /* The keyboard on a combination, the Puzzle Menu or a header button (. , Alt+M). */
+      #puzzleCombinations [tabindex]:focus, #puzzleCalculator [tabindex]:focus, #puzzleMenu li:focus { outline: 3px solid #5b8def; outline-offset: -2px; }
       /* The tabs share the window's width (it is narrow on a small phone), each up to 64px, and are 33px tall. */
       #puzzleCombinations .controls-inner.dksm-has-sc-tabs, #puzzleCalculator .controls-inner.dksm-has-sc-tabs { padding-bottom: 37px !important; }
       .dksm-tab-row { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; align-items: flex-end; gap: 3px; padding: 0 3px; pointer-events: none; }
@@ -845,11 +1200,16 @@
     ['selectUnits', 'B', 'Select the box'],
     ['selectUnits', 'G', 'Select the cage'],
     ['addUnits', 'Shift+R/I/B/G', 'Add row/col/box/cage'],
+    ['pickKeys', 'Space', 'Keep cells, pick more'],
+    ['showDigit', 'W', 'Show this digit'],
     ['fadeKeys', 'Alt+1–9', 'Fade combos with #'],
     ['fadeKeys', 'Shift+Alt+1–9', 'Fade without #'],
     ['buttonKeys', 'T', 'Pause/start timer'],
-    ['buttonKeys', 'K', 'Calculator'],
+    ['buttonKeys', 'K or ,', 'Calculator'],
+    ['panelKeys', '.', 'Into Combinations'],
     ['buttonKeys', 'Alt+A', 'Start Again'],
+    ['buttonKeys', 'Alt+M', 'Puzzle Menu'],
+    ['buttonKeys', 'Alt+,', 'Preferences'],
   ];
   // Our keys join the site's keyboard list, which is laid out in three columns (desktop only) so no line
   // wraps or overlaps. The list must not widen the page: the instructions sit in a flex box whose width follows
@@ -949,9 +1309,11 @@
     { key: 'redo', label: 'Redo: Shift+Backspace; Touchscreen: Redo beside Undo' },
     { key: 'selectUnits', label: 'Select R row, I column, B box, G cage' },
     { key: 'addUnits', label: 'Add to the selection: Shift+R/I/B/G' },
-    { key: 'showDigit', label: 'Double-tap a digit to show every cell with it' },
+    { key: 'showDigit', label: 'Double-tap a digit, or W at the cursor, to show every cell with it' },
+    { key: 'pickKeys', label: 'Space keeps the selection: arrows move an outline, Space adds or takes out a cell' },
     { key: 'fadeKeys', label: 'Alt+1 to 9 fades combinations with that digit; Shift+Alt+digit those without' },
-    { key: 'buttonKeys', label: 'T pause timer, K Calculator, Alt+A Start Again' },
+    { key: 'buttonKeys', label: 'T pause timer, K or , Calculator, Alt+A Start Again, Alt+M Puzzle Menu, Alt+, Preferences' },
+    { key: 'panelKeys', label: '. into Combinations; there and in the Calculator: arrows, Enter fades, H show/hide, R reset, Esc back' },
     { key: 'fadeTabs', label: 'Touchscreen: − and ! tabs in Combinations and the Calculator: the next digit fades combinations with it (−) or without it (!); hold to keep on' },
     { key: 'hideTab', label: 'Touchscreen: Show/Hide tab in Combinations' },
     { key: 'resetTab', label: 'Touchscreen: Reset tab in Combinations and the Calculator' },

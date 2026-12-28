@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Hide play buttons
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.5
+// @version      0.3.0
 // @description  On Daily Killer Sudoku, hide the play buttons you don't use (Hint, P, Underline, Question mark) and block their keys. Choose them from the Tampermonkey menu.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -30,7 +30,8 @@
 //   element that the DKS Scripts settings panel shares.
 // - The site's code: it wraps the site's key handling to ignore the P, U and Q keys while their buttons
 //   are hidden, and the site's Hint so that it does nothing while Hint is hidden. Every other key goes
-//   straight to the site. No key is recorded or saved.
+//   straight to the site. While its small window is open, that window's own keys (H, P, U, Q, arrows,
+//   Space, Esc) stay in it. No key is recorded or saved.
 //
 // HOW IT WORKS, in more detail
 // ============================================================================================
@@ -54,17 +55,186 @@
 
   // The one storage key this script uses, and the four buttons it can hide, with their labels.
   const SETTINGS_KEY = 'dksm.buttons';
+  // Each has its key in the small window (its underlined letter), kept here so it can be translated later.
   const ITEMS = [
-    { key: 'hint', label: 'Hint' },
-    { key: 'promote', label: 'P (move between note and digit)' },
-    { key: 'underline', label: 'Underline' },
-    { key: 'question', label: 'Question mark' },
+    { key: 'hint', label: 'Hint', letter: 'h' },
+    { key: 'promote', label: 'P (move between note and digit)', letter: 'p' },
+    { key: 'underline', label: 'Underline', letter: 'u' },
+    { key: 'question', label: 'Question mark', letter: 'q' },
   ];
   // Settings when nothing is saved yet, the ids of the style and the small window, and a marker so the
   // site's routines are never wrapped twice.
   const DEFAULTS = { enabled: true, hint: true, promote: true, underline: true, question: true }; // true = hidden
   const STYLE_ID = 'dksm-buttons-style';
   const PANEL_ID = 'dksm-buttons-panel';
+  // Firefox: a function handed to the page must be exported to it, or the page can't call it.
+  const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
+
+  // ---- Keyboard pop-ups: the rules every DKS Scripts pop-up shares (each script keeps its own copy) ----
+  // A pop-up that takes the keyboard carries data-dksm-pop (when it opened) and data-dksm-keys (its keys, for the
+  // / list). The keyboard goes inside on open; Tab and Shift+Tab go round inside it; arrows move between its
+  // buttons; Enter or Space presses one; a button's underlined letter presses it. Esc closes the newest pop-up,
+  // wherever the keyboard is. No key pressed inside reaches the grid. On close the keyboard goes back to the grid,
+  // with the selection as it was.
+  const POP_SEL = '[data-dksm-pop]';
+  let popSeq = 0;
+  const isTyping = (t) => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !/^(checkbox|radio|button)$/.test(t.type || ''));
+  const inPop = (e) => !!(e && e.target && e.target.closest && e.target.closest(POP_SEL));
+  // The newest open pop-up (any script's), or null.
+  function newestPop() {
+    let best = null, at = -1;
+    for (const el of document.querySelectorAll(POP_SEL)) {
+      const v = parseFloat(el.getAttribute('data-dksm-pop')) || 0;
+      if (el.isConnected && v > at) { best = el; at = v; }
+    }
+    return best;
+  }
+  // A button's key: its letter underlined (the first one in its own word) and kept in data-dksm-key.
+  function keyLabel(btn, text, letter) {
+    btn.textContent = '';
+    const i = letter ? text.toLowerCase().indexOf(letter.toLowerCase()) : -1;
+    if (i < 0) { btn.textContent = text; return btn; }
+    btn.dataset.dksmKey = letter.toLowerCase();
+    const u = document.createElement('u');
+    u.className = 'dksm-key';
+    u.textContent = text[i];
+    btn.append(text.slice(0, i), u, text.slice(i + 1));
+    return btn;
+  }
+  const focusables = (el) => [...el.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => !x.disabled && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  // The button nearest in an arrow's direction from the focused one.
+  function arrowMove(el, from, dir) {
+    const list = focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
+    if (!list.length) return;
+    if (!from || list.indexOf(from) < 0) { list[0].focus(); return; }
+    const a = from.getBoundingClientRect();
+    const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, score = Infinity;
+    for (const b of list) {
+      if (b === from) continue;
+      const r = b.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
+      const main = dir === 'ArrowRight' ? dx : dir === 'ArrowLeft' ? -dx : dir === 'ArrowDown' ? dy : -dy;
+      const side = dir === 'ArrowRight' || dir === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+      if (main < 4) continue;
+      const s = main + side * 2.5;
+      if (s < score) { score = s; best = b; }
+    }
+    if (best) best.focus();
+  }
+  // Make a pop-up take the keyboard. o: { close(), keys: [[key, what]...], first: element to focus,
+  // toggle: the letter that opened it (closes it too), name: the title for the / list, onKey(e, typing): its own
+  // keys first (true: used), arrows(e): its own arrow keys (true: used) }.
+  function kbdPop(el, o) {
+    el.setAttribute('data-dksm-pop', String(Date.now() + (++popSeq) / 1000));
+    if (o.keys) el.setAttribute('data-dksm-keys', JSON.stringify({ name: o.name || '', rows: o.keys }));
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (el.__dksmPopKeys) return;
+    el.__dksmPopKeys = true;
+    el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const typing = isTyping(t);
+      e.stopPropagation(); // nothing pressed inside reaches the grid
+      if (e.key === 'Escape' || e.key === '/' || e.key === '?') return; // handled on the window (see popEscape)
+      if (e.key === 'Tab') {
+        const list = focusables(el);
+        if (!list.length) return;
+        const i = list.indexOf(document.activeElement);
+        const next = e.shiftKey ? (i <= 0 ? list[list.length - 1] : list[i - 1]) : (i < 0 || i === list.length - 1 ? list[0] : list[i + 1]);
+        e.preventDefault();
+        next.focus();
+        return;
+      }
+      if (o.onKey && o.onKey(e, typing) === true) { e.preventDefault(); return; }
+      if (typing) return;
+      if (/^Arrow/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (o.arrows && o.arrows(e) === true) { e.preventDefault(); return; }
+        e.preventDefault();
+        arrowMove(el, document.activeElement, e.key);
+        return;
+      }
+      if (e.key.length === 1 && /[a-z]/i.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        const b = [...el.querySelectorAll('[data-dksm-key="' + k + '"]')].find((x) => !x.disabled && x.getClientRects().length);
+        if (b) { e.preventDefault(); b.focus(); b.click(); return; }
+        if (o.toggle && k === o.toggle.toLowerCase()) { e.preventDefault(); o.close(); return; }
+      }
+    });
+    el.addEventListener('keyup', (e) => { if (e.key !== 'Shift') e.stopPropagation(); });
+  }
+  // On open: the keyboard goes inside. (After the element is on the page.)
+  function popFocus(el, first) {
+    const f = first || focusables(el)[0] || el;
+    try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  // On close: the keyboard goes back to the grid, with the selection as it was.
+  function popClosed(el) {
+    if (el) el.removeAttribute('data-dksm-pop');
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected || (el && el.contains(a))) {
+      try { if (a && a.blur) a.blur(); } catch (e) { /* ignore */ }
+      const p = W.DKS && W.DKS.puzzle;
+      if (p && typeof p.focus === 'function' && !newestPop()) { try { p.focus(); } catch (e) { /* ignore */ } }
+    }
+  }
+  // Esc closes the newest pop-up, if it is this script's, wherever the keyboard is.
+  function popEscape(isMine, close) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && e.keyCode !== 27) return;
+      const top = newestPop();
+      if (!top || !isMine(top)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    }, true);
+  }
+  // The site takes focus away from any text box but its Calculator's every second; not from a pop-up.
+  function popKeepFocus() {
+    const pp = W.DKS && W.DKS.Puzzle && W.DKS.Puzzle.prototype;
+    if (!pp || typeof pp.onTimerTick !== 'function' || pp.onTimerTick.__dksmPopFocus) return;
+    const tick = pp.onTimerTick;
+    pp.onTimerTick = forPage(function () {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest(POP_SEL)) return undefined;
+      return tick.apply(this, arguments);
+    });
+    pp.onTimerTick.__dksmPopFocus = true;
+  }
+  // Titles use the site's own condensed heading font.
+  function popTitleFont() {
+    const h = document.querySelector('#puzzleCombinations h2, .puzzle h2, h2');
+    if (h) document.documentElement.style.setProperty('--dksm-title-font', getComputedStyle(h).fontFamily);
+  }
+
+  // The keys the / list shows while the small window is open.
+  const PANEL_KEYS = [['H P U Q', 'Hide or show Hint, P, Underline, Question mark'], ['Up, Down, Space', 'Move and tick'], ['Esc', 'Close']];
+  const POP_CSS = `
+      /* The look every DKS Scripts pop-up shares. */
+      .dksm-pop { --p-bg: #fff; --p-ink: #222; --p-mut: #667; --p-btn: #e6e9f0; --p-line: #cfd3dc; --p-red-bg: #f3d4d4; --p-red: #7a1d1d; }
+      html.dark-mode .dksm-pop { --p-bg: #212632; --p-ink: #e8e8e8; --p-mut: #b8c0d4; --p-btn: #3d4558; --p-line: #3d4558; --p-red-bg: #5c2a2e; --p-red: #ffd9d9; }
+      .dksm-pop { box-sizing: border-box; background: var(--p-bg); color: var(--p-ink); border: 1px solid var(--p-line); border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(0,0,0,.3); font: 15px/1.4 system-ui, sans-serif; padding: 12px 14px 14px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      .dksm-pop .dksm-pop-title { font: 700 18px/36px var(--dksm-title-font, system-ui), sans-serif; margin: 0 0 8px; padding: 0 44px 0 0; color: var(--p-ink); white-space: nowrap; }
+      .dksm-pop button { box-sizing: border-box; background: var(--p-btn); color: var(--p-ink); border: 0; border-radius: 6px; min-height: 34px; padding: 4px 12px;
+        font: 500 15px/1.2 system-ui, sans-serif; text-shadow: none; box-shadow: none; cursor: pointer; }
+      html.touchscreen-layout .dksm-pop button { min-height: 40px; }
+      .dksm-pop button.dksm-pop-main, .dksm-pop button.dksm-pop-on { background: #227832; color: #fff; font-weight: 600; }
+      .dksm-pop button.dksm-pop-red { background: var(--p-red-bg); color: var(--p-red); }
+      .dksm-pop button.dksm-pop-final { background: #b3261e; color: #fff; font-weight: 600; }
+      .dksm-pop button:disabled { opacity: .4; cursor: default; }
+      .dksm-pop .dksm-pop-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; min-height: 0; padding: 0; background: transparent; color: var(--p-mut); font-size: 18px; line-height: 1; z-index: 2; }
+      html.touchscreen-layout .dksm-pop .dksm-pop-x { width: 40px; height: 40px; }
+      .dksm-pop input[type=checkbox] { accent-color: #227832; }
+      .dksm-pop u.dksm-key { text-decoration: underline 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; }
+      .dksm-pop :focus-visible { outline: 3px solid #5b8def; outline-offset: 1px; }
+      #${PANEL_ID} { position: fixed; z-index: 2147483646; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        min-width: 260px; max-width: 90vw; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      #${PANEL_ID} .dksm-pop-title { margin: 0 44px 8px 0; }
+      #${PANEL_ID} label { display: flex; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
+      #${PANEL_ID} input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
+      #${PANEL_ID} .dksm-btn-note { font-size: 12px; color: var(--p-mut); margin-top: 6px; }
+  `;
   const PATCH_FLAG = '__dksmButtons';
 
   // ---- settings: saved in Tampermonkey's storage for this script only ----
@@ -142,51 +312,74 @@
   }
 
   // ---- settings panel ----
+  // The small window: a tick box per button, the ✕ to close it. The keyboard goes inside; Esc or a click away
+  // closes it and the keyboard goes back to the grid.
+  function closePanel() {
+    const panel = document.getElementById(PANEL_ID);
+    if (panel) { popClosed(panel); panel.remove(); }
+  }
+  let installedKeys = false;
   function openPanel() {
-    let panel = document.getElementById(PANEL_ID);
-    if (panel) { panel.remove(); return; }
-    const dark = document.documentElement.classList.contains('dark-mode');
-    panel = document.createElement('div');
+    if (document.getElementById(PANEL_ID)) { closePanel(); return; }
+    if (!document.getElementById(STYLE_ID + '-pop')) {
+      const st = document.createElement('style');
+      st.id = STYLE_ID + '-pop';
+      st.textContent = POP_CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    if (!installedKeys) {
+      installedKeys = true;
+      popEscape((top) => top.id === PANEL_ID, closePanel);
+      popKeepFocus();
+      document.addEventListener('mousedown', (e) => { const p = document.getElementById(PANEL_ID); if (p && !p.contains(e.target)) closePanel(); }, true);
+    }
+    popTitleFont();
+    const panel = document.createElement('div');
     panel.id = PANEL_ID;
+    panel.className = 'dksm-pop';
     panel.setAttribute('role', 'dialog');
-    panel.style.cssText = [
-      'position:fixed', 'z-index:2147483646', 'left:50%', 'top:50%', 'transform:translate(-50%,-50%)',
-      'min-width:240px', 'max-width:90vw', 'padding:14px 16px', 'border-radius:8px',
-      'font:15px/1.4 system-ui,sans-serif', 'box-shadow:0 6px 24px rgba(0,0,0,.35)',
-      dark ? 'background:#212632;color:#e8e8e8' : 'background:#fff;color:#222',
-    ].join(';');
+    for (const type of ['mousedown', 'touchstart']) panel.addEventListener(type, (e) => e.stopPropagation());
     const title = document.createElement('div');
+    title.className = 'dksm-pop-title';
     title.textContent = 'Hide these play buttons';
-    title.style.cssText = 'font-weight:600;margin-bottom:8px';
     panel.appendChild(title);
-    for (const { key, label } of ITEMS) {
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'dksm-pop-x';
+    x.textContent = '\u2715';
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', closePanel);
+    panel.appendChild(x);
+    for (const { key, label, letter } of ITEMS) {
       const row = document.createElement('label');
-      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer';
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.checked = !!settings[key];
       box.dataset.key = key;
-      box.style.cssText = 'width:18px;height:18px';
       box.addEventListener('change', () => {
         settings = Object.assign({}, settings, { [key]: box.checked });
         saveSettings(settings);
         applyClasses();
       });
       row.appendChild(box);
-      row.appendChild(document.createTextNode(label));
+      row.appendChild(keyLabel(document.createElement('span'), label, letter));
       panel.appendChild(row);
     }
     const note = document.createElement('div');
+    note.className = 'dksm-btn-note';
     note.textContent = 'Hidden buttons also ignore their keys. Saved in this browser.';
-    note.style.cssText = 'font-size:12px;opacity:.75;margin-top:6px';
     panel.appendChild(note);
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.textContent = 'Done';
-    close.style.cssText = 'margin-top:10px;padding:6px 14px;font:inherit;cursor:pointer';
-    close.addEventListener('click', () => panel.remove());
-    panel.appendChild(close);
     document.body.appendChild(panel);
+    // Up and down move through the tick boxes; Space ticks one.
+    kbdPop(panel, { close: closePanel, name: 'Hide play buttons', keys: PANEL_KEYS, arrows: (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return false;
+      const boxes = [...panel.querySelectorAll('input[type=checkbox]')];
+      const at = boxes.indexOf(document.activeElement);
+      const to = at < 0 ? 0 : Math.max(0, Math.min(boxes.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)));
+      boxes[to].focus();
+      return true;
+    } });
+    popFocus(panel, panel.querySelector('input[type=checkbox]'));
   }
 
   // Tampermonkey menu: one item that opens the small window, on puzzle pages.
