@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Entry modes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.5
+// @version      0.2.0
 // @description  On Daily Killer Sudoku: switch what the number keys give, for Cell colours and Corner marks. Touchscreen: hold a number key for a flag, or switch the number pad to a colour or corner pad. Laptop/Desktop: A numbers, S corner marks, D colours, with a tab in Combinations.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -31,7 +31,7 @@
 //   the site's list of keys. The only HTML it writes is its own fixed markup (a digit or "123"). It also uses
 //   the hidden #dksm-bus element that the DKS Scripts settings panel shares.
 // - Keys and taps: on Laptop/Desktop it listens for A, S and D, and while colour or corner mode is on for 1 to 9,
-//   C and Escape (never while you type in a box or a site dialog is open); on Touchscreen, for holds on the
+//   C (never while you type in a box or a site dialog is open), and Esc closes a flag; on Touchscreen, for holds on the
 //   number pad, FILL and CLEAR included. Other keys and taps go to the site. No key is recorded or saved.
 // - The site's code: one step after the site sets up its number pad for the selected cells: on the colour or
 //   corner pad (Touchscreen) the FILL/CLEAR key always shows CLEAR. A digit from the hold flag, and a short tap
@@ -62,7 +62,7 @@
 // Laptop/Desktop:
 //   - A, S and D pick what the number keys 1 to 9 give, by the key's place on the keyboard: A numbers, S corner
 //     marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode, C clears those
-//     from the selected cells and Escape goes back to numbers.
+//     from the selected cells; A goes back to numbers. (Esc no longer does: it never changes the mode.)
 //   - A tab in the Combinations window shows the mode ("123", the corner icon or the colour wheel); a click goes
 //     to the next one.
 //   - In colour mode, a colour bar under the grid shows each number's colour; a click colours the selected cells.
@@ -315,7 +315,7 @@
         : cornerMode ? '<span class="dksm-cc-tabcorner"><b>1</b></span>' : '<span class="dksm-cc-tab123">123</span>';
       const names = { number: 'numbers (A)', corner: 'corner marks (S)', colour: 'colours (D)' };
       const now = colourMode ? 'Colour mode: the number keys give colours.' : cornerMode ? 'Corner mode: the number keys give corner marks.' : 'The number keys give numbers.';
-      tab.title = now + ' A click for ' + names[nextMode()] + '. Escape for numbers.';
+      tab.title = now + ' A click for ' + names[nextMode()] + '. A for numbers.';
       tab.setAttribute('aria-label', colourMode ? 'Colour mode' : cornerMode ? 'Corner mode' : 'Number mode');
     }
   }
@@ -423,11 +423,14 @@
   }
   // Laptop/Desktop keys: A, S and D pick the mode (one row, by the key's place on the keyboard, as SudokuPad keeps
   // its mode keys together); in colour mode 1 to 9 colour, in corner mode 1 to 9 put corner marks; C clears and
-  // Escape goes back to digits. A key it uses is held back from the site, including its release.
+  // A goes back to digits (Esc never changes the mode). A key it uses is held back from the site, including its release.
   function installKeys() {
     const swallowed = new Set();
     const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     window.addEventListener('keydown', (e) => {
+      if (e.target && e.target.closest && e.target.closest('[data-dksm-pop]')) return; // a pop-up's own keys
+      // Esc closes a flag first (Touchscreen with a keyboard).
+      if (e.key === 'Escape' && document.getElementById(FLAG_ID)) { e.preventDefault(); e.stopImmediatePropagation(); closeFlag(); return; }
       if (!keysOn() || e.ctrlKey || e.altKey || e.metaKey || typing(e.target)) return;
       if (W.DKS && W.DKS.modal && typeof W.DKS.modal.isVisible === 'function' && W.DKS.modal.isVisible()) return;
       const p = puzzle();
@@ -440,8 +443,6 @@
       else if (colourMode && colours() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => colourSelection(0);
       else if (cornerMode && corners() && /^[1-9]$/.test(k)) act = () => cornerSelection(+k);
       else if (cornerMode && corners() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => cornerSelection(0);
-      // Escape goes back one step at a time: while Magnify's close-up is on, it closes that first.
-      else if ((colourMode || cornerMode) && k === 'Escape' && !document.documentElement.classList.contains('dksm-mag')) act = () => toNumbers();
       if (!act) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -503,6 +504,7 @@
       : colourMode ? ['digit'].concat(K ? ['corner', 'number-pad', 'corner-pad'] : ['number-pad'])
         : [].concat(C ? ['colour'] : [], K ? ['corner'] : [], C ? ['colour-pad'] : [], K ? ['corner-pad'] : []));
     for (const k of kinds) f.appendChild(flagButton(k, d));
+    flagClose(f);
     document.body.appendChild(f);
     const fw = f.offsetWidth;
     const fh = f.offsetHeight;
@@ -529,7 +531,18 @@
     f.addEventListener('touchend', (e) => { lastTouch = Date.now(); act(e); });
     f.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
     f.addEventListener('click', (e) => { if (Date.now() - lastTouch > 600) act(e); else { e.preventDefault(); e.stopPropagation(); } });
-    flagTimer = setTimeout(closeFlag, 4000);
+  }
+  // The flag's ✕ (top right). Not a button, so the flag's own buttons stay what they were.
+  function flagClose(f) {
+    const x = document.createElement('span');
+    x.className = 'dksm-cc-x';
+    x.setAttribute('role', 'button');
+    x.setAttribute('aria-label', 'Close');
+    x.textContent = '\u2715';
+    const shut = (e) => { e.preventDefault(); e.stopPropagation(); closeFlag(); };
+    x.addEventListener('touchend', shut);
+    x.addEventListener('click', shut);
+    f.appendChild(x);
   }
 
   // The clear flag drops just below the held FILL or CLEAR key, over the number pad (never over the grid). It stays
@@ -551,6 +564,7 @@
       b.textContent = label;
       f.appendChild(b);
     }
+    flagClose(f);
     const update = () => {
       const cells = selected();
       let any = false;
@@ -636,7 +650,8 @@
     };
     document.addEventListener('touchend', end, { capture: true, passive: false });
     // A key closes the clear flag (Touchscreen with a keyboard).
-    window.addEventListener('keydown', () => { const f = document.getElementById(FLAG_ID); if (f && f.classList.contains('dksm-cc-clear-flag')) closeFlag(); }, true);
+    window.addEventListener('keydown', () => { if (document.getElementById(FLAG_ID)) closeFlag(); }, true);
+    document.addEventListener('mousedown', (e) => { const f = document.getElementById(FLAG_ID); if (f && !f.contains(e.target)) closeFlag(); }, true);
     document.addEventListener('touchcancel', end, { capture: true, passive: false });
     window.addEventListener('resize', () => setTimeout(placePad, 60));
     window.addEventListener('scroll', () => placePad(), { passive: true });
@@ -669,9 +684,11 @@
       #${PAD_ID}.dksm-cc-colour-mode .dksm-cc-key::before { content: ""; position: absolute; inset: 4px; border-radius: 4px; background: var(--dksm-cc); }
       #${PAD_ID}.dksm-cc-colour-mode .dksm-cc-num { position: absolute; top: 7px; right: 9px; font: 700 12px/1 system-ui, sans-serif; color: rgba(0,0,0,.6); }
       html.dark-mode #${PAD_ID}.dksm-cc-colour-mode .dksm-cc-num { color: rgba(255,255,255,.85); }
-      #${FLAG_ID} { position: fixed; z-index: 2147483600; display: flex; gap: 6px; padding: 6px; border-radius: 10px; background: #2a3040;
-        box-shadow: 0 4px 16px rgba(0,0,0,.45); }
-      #${FLAG_ID}::after { content: ""; position: absolute; top: 100%; left: calc(var(--dksm-cc-arrow, 50%) - 7px); border: 7px solid transparent; border-top-color: #2a3040; }
+      #${FLAG_ID} { position: fixed; z-index: 2147483600; display: flex; gap: 6px; padding: 6px 30px 6px 6px; border-radius: 10px; background: #212632;
+        border: 1px solid #3d4558; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+      #${FLAG_ID}::after { content: ""; position: absolute; top: 100%; left: calc(var(--dksm-cc-arrow, 50%) - 7px); border: 7px solid transparent; border-top-color: #212632; }
+      #${FLAG_ID} .dksm-cc-x { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+        border-radius: 6px; color: #e8e8e8; font: 700 15px/1 system-ui, sans-serif; cursor: pointer; }
       #${FLAG_ID} button { width: 46px; height: 46px; border: 0; border-radius: 8px; padding: 0; margin: 0; cursor: pointer; }
       #${FLAG_ID} .dksm-cc-swatch { background: var(--dksm-cc); box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); }
       #${FLAG_ID} .dksm-cc-wheel { background: conic-gradient(#f4a6a6, #ffcf99, #fff0a0, #c7e6a4, #a3e0d8, #a8c6f2, #d2bff0, #f4a6a6); border-radius: 50%; }
@@ -684,7 +701,7 @@
       #${FLAG_ID} .dksm-cc-cpad { background: #3d4558; display: grid; grid-template-columns: repeat(3, 10px); grid-auto-rows: 10px; gap: 2px; place-content: center; }
       #${FLAG_ID} .dksm-cc-cpad i { position: relative; background: rgba(232,234,238,.25); border-radius: 2px; }
       #${FLAG_ID} .dksm-cc-cpad i::after { content: ""; position: absolute; top: 1px; right: 1px; width: 3px; height: 3px; border-radius: 50%; background: #e8eaee; }
-      #${FLAG_ID}.dksm-cc-clear-flag::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #2a3040; }
+      #${FLAG_ID}.dksm-cc-clear-flag::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #212632; }
       #${FLAG_ID} button.dksm-cc-clr { width: auto; min-width: 58px; padding: 0 8px; background: #3d4558; color: #fff; font: 600 15px/46px system-ui, sans-serif; }
       #${FLAG_ID} button.dksm-cc-clr-all { background: #8a2f2f; }
       #${FLAG_ID} button.dksm-cc-clr[disabled] { opacity: .35; cursor: default; }

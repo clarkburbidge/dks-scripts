@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Magnify
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.2
+// @version      0.2.0
 // @description  On Daily Killer Sudoku: Mag, a close-up of the grid. One box and a ring of cells round it fill the grid's space, about 1.8 times bigger, and everything still works in it. Touchscreen: long-press a cell, then Mag (with Shortcuts). Laptop/Desktop: M.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -31,7 +31,7 @@
 // - The page: while Mag is on, a zoom (a CSS transform) on the grid, the grid's box clipped to its own size, the
 //   edge tabs and map over the grid, and one style. The grid is drawn sharper (a bigger canvas) from the first
 //   Mag on. It also uses the hidden #dksm-bus element that the DKS Scripts settings panel shares.
-// - Keys and taps: Laptop/Desktop M, Escape, Ctrl+arrows, Home, Page Up, End and Page Down (with or without Ctrl),
+// - Keys and taps: Laptop/Desktop M, Escape, Ctrl+arrows, Ctrl+Shift+arrows, Home, Page Up, End and Page Down (with or without Ctrl),
 //   and the mouse wheel over the grid, only while Mag is on (M also turns it on). Arrow keys stay the site's.
 //   Touchscreen: a Mag tab in Shortcuts' long-press menu, and the tabs over the grid.
 // - The site's code: it wraps the grid's "which cell is at this point" (so taps and clicks find the right cell in
@@ -47,11 +47,11 @@
 // zoom off first. The canvas is redrawn at 3 times its size (once) so lines and sums stay sharp when zoomed.
 // The site's pause/solved overlay sits over the grid; with the zoom the grid is drawn under it, so while Mag is on
 // taps pass through the overlay (but not through its message box).
-// Moves: B tabs and Ctrl+arrows move the view 3 cells (a box), R / C tabs one row or column, the corner tabs
-// diagonally (B: Home, Page Up, End, Page Down; RC: the same with Ctrl). The view stops at the grid's edges, where
-// the tabs that can't move are greyed. Arrow keys move the cursor as always, and the view slides to keep it in
-// sight. Escape goes back one step: an open long-press menu first, then Mag (Entry modes leaves Escape to Mag while
-// Mag is on, then takes it for its mode).
+// Moves: B tabs and Ctrl+arrows move the view 3 cells (a box), R / C tabs and Ctrl+Shift+arrows one row or column,
+// the corner tabs diagonally (B: Home, Page Up, End, Page Down; RC: the same with Ctrl). The view stops at the grid's
+// edges, where the tabs that can't move are greyed. Arrow keys move the cursor as always, and the view slides to keep
+// it in sight. Escape goes back one step at a time, and Mag closes last: an open pop-up, menu or flag first, then the
+// keyboard leaving the Calculator, Combinations or Puzzle Menu, then picking cells or a shown digit's rings.
 
 (function () {
   'use strict';
@@ -353,6 +353,7 @@
     const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
     window.addEventListener('keydown', (e) => {
       if (!on() || e.altKey || e.metaKey || typing(e.target)) return;
+      if (e.target && e.target.closest && e.target.closest('[data-dksm-pop]')) return; // a pop-up's own keys
       if (W.DKS && W.DKS.modal && typeof W.DKS.modal.isVisible === 'function' && W.DKS.modal.isVisible()) return;
       const p = puzzle();
       if (p && p._isInCalculatorMode) return;
@@ -360,12 +361,21 @@
       if (e.key === 'Escape' && view && !e.ctrlKey && !e.shiftKey) {
         // One step back at a time: an open long-press menu closes first (Shortcuts does that).
         if (document.getElementById(POPUP_ID) || Date.now() - popupGoneAt < 80) return;
+        // Mag closes last: after any pop-up or flag, the keyboard leaving the Calculator, Combinations or Puzzle Menu,
+        // and picking cells or the rings around a shown digit (Shortcuts).
+        const html = document.documentElement;
+        const a = document.activeElement;
+        if (document.querySelector('[data-dksm-pop]') || document.getElementById('dksm-cc-flag')) return;
+        if (a && a.closest && a.closest('#puzzleCombinations, #puzzleCalculator, #puzzleMenu')) return;
+        if (html.dataset.dksmDigit || html.dataset.dksmPicking) return;
         act = close;
       } else if (keysOn() && e.code === 'KeyM' && !e.ctrlKey && !e.shiftKey) {
         act = () => { if (!e.repeat) { if (view) close(); else openAt(b._currentCursor); } };
-      } else if (keysOn() && view && e.ctrlKey && !e.shiftKey && ARROWS[e.key]) {
+      } else if (keysOn() && view && e.ctrlKey && ARROWS[e.key]) {
+        // Ctrl+arrows: a box; Ctrl+Shift+arrows: one row or column.
         const [dr, dc] = ARROWS[e.key];
-        act = () => move(dr * 3, dc * 3);
+        const step = e.shiftKey ? 1 : 3;
+        act = () => move(dr * step, dc * step);
       } else if (keysOn() && view && !e.shiftKey && DIAGS[e.key]) {
         const [dr, dc] = DIAGS[e.key];
         const step = e.ctrlKey ? 1 : 3;

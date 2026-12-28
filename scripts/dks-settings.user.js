@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.38
+// @version      0.6.3
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -36,7 +36,9 @@
 //   'dksm.view' (the panel's list choices) and 'dksm.ack' (which new scripts and updates you have seen).
 // - Files: Export saves a .json file of every script's settings to your device; Import reads only a file
 //   you choose.
-// - The page: the "DKS Scripts" menu items, the panel, and one style. It also uses the hidden #dksm-bus
+// - Keys: on a Laptop/Desktop puzzle page it listens for ? only (never while you type in a box), to show the
+//   list of keys. No key is recorded or saved.
+// - The page: the "DKS Scripts" menu items, the panel, the ? key list, and one style. It also uses the hidden #dksm-bus
 //   element that every DKS Scripts script shares. It reloads the page only when you press OK after an install.
 // - The site: it adds its menu items, and on a puzzle page pauses the timer while the panel is open (through the
 //   site's own pause), starting it again on close if it paused it. It doesn't otherwise touch the puzzle.
@@ -63,6 +65,145 @@
   // The site's own JS objects (DKS) live on the page window; Tampermonkey may sandbox `window`. Used only to pause
   // the puzzle's timer while the panel is open.
   const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+  // Firefox: a function handed to the page must be exported to it, or the page can't call it.
+  const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
+
+  // ---- Keyboard pop-ups: the rules every DKS Scripts pop-up shares (each script keeps its own copy) ----
+  // A pop-up that takes the keyboard carries data-dksm-pop (when it opened) and data-dksm-keys (its keys, for the
+  // / list). The keyboard goes inside on open; Tab and Shift+Tab go round inside it; arrows move between its
+  // buttons; Enter or Space presses one; a button's underlined letter presses it. Esc closes the newest pop-up,
+  // wherever the keyboard is. No key pressed inside reaches the grid. On close the keyboard goes back to the grid,
+  // with the selection as it was.
+  const POP_SEL = '[data-dksm-pop]';
+  let popSeq = 0;
+  const isTyping = (t) => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && !/^(checkbox|radio|button)$/.test(t.type || ''));
+  const inPop = (e) => !!(e && e.target && e.target.closest && e.target.closest(POP_SEL));
+  // The newest open pop-up (any script's), or null.
+  function newestPop() {
+    let best = null, at = -1;
+    for (const el of document.querySelectorAll(POP_SEL)) {
+      const v = parseFloat(el.getAttribute('data-dksm-pop')) || 0;
+      if (el.isConnected && v > at) { best = el; at = v; }
+    }
+    return best;
+  }
+  // A button's key: its letter underlined (the first one in its own word) and kept in data-dksm-key.
+  function keyLabel(btn, text, letter) {
+    btn.textContent = '';
+    const i = letter ? text.toLowerCase().indexOf(letter.toLowerCase()) : -1;
+    if (i < 0) { btn.textContent = text; return btn; }
+    btn.dataset.dksmKey = letter.toLowerCase();
+    const u = document.createElement('u');
+    u.className = 'dksm-key';
+    u.textContent = text[i];
+    btn.append(text.slice(0, i), u, text.slice(i + 1));
+    return btn;
+  }
+  const focusables = (el) => [...el.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => !x.disabled && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  // The button nearest in an arrow's direction from the focused one.
+  function arrowMove(el, from, dir) {
+    const list = focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
+    if (!list.length) return;
+    if (!from || list.indexOf(from) < 0) { list[0].focus(); return; }
+    const a = from.getBoundingClientRect();
+    const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, score = Infinity;
+    for (const b of list) {
+      if (b === from) continue;
+      const r = b.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
+      const main = dir === 'ArrowRight' ? dx : dir === 'ArrowLeft' ? -dx : dir === 'ArrowDown' ? dy : -dy;
+      const side = dir === 'ArrowRight' || dir === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+      if (main < 4) continue;
+      const s = main + side * 2.5;
+      if (s < score) { score = s; best = b; }
+    }
+    if (best) best.focus();
+  }
+  // Make a pop-up take the keyboard. o: { close(), keys: [[key, what]...], first: element to focus,
+  // toggle: the letter that opened it (closes it too), name: the title for the / list, onKey(e, typing): its own
+  // keys first (true: used), arrows(e): its own arrow keys (true: used) }.
+  function kbdPop(el, o) {
+    el.setAttribute('data-dksm-pop', String(Date.now() + (++popSeq) / 1000));
+    if (o.keys) el.setAttribute('data-dksm-keys', JSON.stringify({ name: o.name || '', rows: o.keys }));
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (el.__dksmPopKeys) return;
+    el.__dksmPopKeys = true;
+    el.addEventListener('keydown', (e) => {
+      const t = e.target;
+      const typing = isTyping(t);
+      e.stopPropagation(); // nothing pressed inside reaches the grid
+      if (e.key === 'Escape' || e.key === '/' || e.key === '?') return; // handled on the window (see popEscape)
+      if (e.key === 'Tab') {
+        const list = focusables(el);
+        if (!list.length) return;
+        const i = list.indexOf(document.activeElement);
+        const next = e.shiftKey ? (i <= 0 ? list[list.length - 1] : list[i - 1]) : (i < 0 || i === list.length - 1 ? list[0] : list[i + 1]);
+        e.preventDefault();
+        next.focus();
+        return;
+      }
+      if (o.onKey && o.onKey(e, typing) === true) { e.preventDefault(); return; }
+      if (typing) return;
+      if (/^Arrow/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (o.arrows && o.arrows(e) === true) { e.preventDefault(); return; }
+        e.preventDefault();
+        arrowMove(el, document.activeElement, e.key);
+        return;
+      }
+      if (e.key.length === 1 && /[a-z]/i.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        const b = [...el.querySelectorAll('[data-dksm-key="' + k + '"]')].find((x) => !x.disabled && x.getClientRects().length);
+        if (b) { e.preventDefault(); b.focus(); b.click(); return; }
+        if (o.toggle && k === o.toggle.toLowerCase()) { e.preventDefault(); o.close(); return; }
+      }
+    });
+    el.addEventListener('keyup', (e) => { if (e.key !== 'Shift') e.stopPropagation(); });
+  }
+  // On open: the keyboard goes inside. (After the element is on the page.)
+  function popFocus(el, first) {
+    const f = first || focusables(el)[0] || el;
+    try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  // On close: the keyboard goes back to the grid, with the selection as it was.
+  function popClosed(el) {
+    if (el) el.removeAttribute('data-dksm-pop');
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected || (el && el.contains(a))) {
+      try { if (a && a.blur) a.blur(); } catch (e) { /* ignore */ }
+      const p = W.DKS && W.DKS.puzzle;
+      if (p && typeof p.focus === 'function' && !newestPop()) { try { p.focus(); } catch (e) { /* ignore */ } }
+    }
+  }
+  // Esc closes the newest pop-up, if it is this script's, wherever the keyboard is.
+  function popEscape(isMine, close) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && e.keyCode !== 27) return;
+      const top = newestPop();
+      if (!top || !isMine(top)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    }, true);
+  }
+  // The site takes focus away from any text box but its Calculator's every second; not from a pop-up.
+  function popKeepFocus() {
+    const pp = W.DKS && W.DKS.Puzzle && W.DKS.Puzzle.prototype;
+    if (!pp || typeof pp.onTimerTick !== 'function' || pp.onTimerTick.__dksmPopFocus) return;
+    const tick = pp.onTimerTick;
+    pp.onTimerTick = forPage(function () {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest(POP_SEL)) return undefined;
+      return tick.apply(this, arguments);
+    });
+    pp.onTimerTick.__dksmPopFocus = true;
+  }
+  // Titles use the site's own condensed heading font.
+  function popTitleFont() {
+    const h = document.querySelector('#puzzleCombinations h2, .puzzle h2, h2');
+    if (h) document.documentElement.style.setProperty('--dksm-title-font', getComputedStyle(h).fontFamily);
+  }
 
   // Ids and classes of what this script adds, the export file's format name, and where the gists live.
   const PANEL_ID = 'dksm-settings-panel';
@@ -108,12 +249,15 @@
         'Open this panel from DKS Scripts in the main site menu (after Preferences) on any page, or in the puzzle menu (Touchscreen: More..., then DKS Scripts). On a puzzle the timer pauses while the panel is open, and starts again when you close it.',
         'The switch at the start of a row turns that script on or off. Tap a name to open its row: Info has its settings, Instructions explains it.',
         'Install and Update links open Tampermonkey\'s install page; then choose OK on "Reload to show install status?" and this panel opens again.',
+        'Hold / (with or without Shift) on a puzzle to see every key: the site\'s, and those of each script that is on. Let go and it closes; tap / instead to keep it open until Esc, / again, its \u2715 or a click. In a pop-up, its own keys come first, and Esc closes only the list. In the list, I opens the site\'s own instructions above the puzzle. The list fits itself to the window: when you zoom in, it goes to three columns, then smaller text, and scrolls only in a very small window.',
+        'Alt+/ opens and closes this panel on every page of the site. The keyboard goes inside: the up and down arrows move through the scripts, Space switches one on or off, the right and left arrows (or Enter) open and close its row, and on its tabs change between Info and Instructions. Each button\'s underlined letter presses it. Esc closes the panel, and the keyboard goes back to the grid.',
+        'Every DKS Scripts pop-up works the same way: the keyboard goes inside when it opens; the arrows and Tab move; Enter or Space presses; an underlined letter presses its button; Esc closes it, one step at a time, wherever the keyboard is; and nothing you press inside reaches the grid.',
         'Export saves every installed script\'s settings to a file; Import loads such a file, here or in another browser. Notes and snapshots are exported from their own scripts.',
         'The two buttons above the list show or hide the scripts not installed and the Update links; each choice is remembered. A red dot on a button, and a red name or Update link, mark something new since you last looked: Acknowledge new scripts or Acknowledge updates clears them.',
         'On a page where a script isn\'t running (off the puzzle, shown from your last puzzle), its Info tab asks "Not running on this page. Uninstalled it?": Remove from list takes it off the panel.',
-        'The top of the panel (the buttons above the list) and the bottom (Export, Import, Done) stay in place; only the list of scripts scrolls.',
+        'The top of the panel (its title, ✕ and the buttons above the list) and the bottom (Export, Import) stay in place; only the list of scripts scrolls.',
         'Settings are kept in this browser only.',
-        'Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). They keep everything in your browser and send none of your data anywhere; Settings only reads each script\'s version from its install link.',
+        'Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). The scripts take or send no personal data. Everything stays in your browser unless you export your settings; Settings only reads each script\'s version from its install link.',
       ],
     },
     'info-bar': {
@@ -146,7 +290,7 @@
         'With nothing faded and no Calculator, Fill is the site\'s own. Undo works as usual.',
       ],
       subs: {
-        calcReady: ['Outline the Calculator green when Fill will use it', 'A green outline round the Calculator once Fill will take its digits for the selected cells (after you leave its Sum and Size boxes). Switch it off to keep the Calculator plain; Fill works the same.'],
+        calcReady: ['Outline the Calculator green when Fill will use it', 'A green outline around the Calculator once Fill will take its digits for the selected cells (after you leave its Sum and Size boxes). Switch it off to keep the Calculator plain; Fill works the same.'],
       },
     },
     'button-visibility': {
@@ -155,6 +299,7 @@
         'Tick the buttons to hide on the Info tab.',
         'Hidden number-pad buttons keep their space, so the rest of the pad doesn\'t move.',
         'Notes that already have an underline or a question mark keep showing them.',
+        'The small "Hide these play buttons" window from the Tampermonkey menu takes the keyboard: H, P, U and Q tick or untick each, and Esc, ✕ or a click outside closes it.',
       ],
       subs: {
         hint: ['Hide Hint', 'Hides both Hint menu items, and no hint can be given.'],
@@ -174,16 +319,19 @@
       },
     },
     'long-press-menu': {
-      about: 'Touchscreen: long-press a cell for a menu to select or clear a row, column, box, cage, band or stack. Cell notes adds its Notes tab and Magnify its Mag tab, so they need this script for those, not Shortcuts.',
+      about: 'Touchscreen: long-press a cell for a menu to select or clear a row, column, box, cage, band or stack. On Laptop/Desktop, right-click a cell or press L for the same menu. Cell notes adds its Notes tab and Magnify its Mag tab, so they need this script for those, not Shortcuts.',
       howto: [
         'Long-press a cell. The menu opens beside it, with tabs: Select, Clear, and Notes and Mag when Cell notes and Magnify are installed.',
-        'Select: Row, Column, Box, Cage, Band (the three rows of boxes) or Stack (the three columns of boxes) through that cell. The + above and below Row add the next row up or down, and the + either side of Column the next column; press again for more. The 8 + round Box add the box on that side. A + that would go off the grid is greyed out, and holding a button tints what it would add. The menu stays open so you can keep adding.',
+        'Select: Row, Column, Box, Cage, Band (the three rows of boxes) or Stack (the three columns of boxes) through that cell. The + above and below Row add the next row up or down, and the + either side of Column the next column; press again for more. The 8 + around Box add the box on that side. A + that would go off the grid is greyed out, and holding a button tints what it would add. The menu stays open so you can keep adding.',
         'Clear: pick Row, Column, Box, Cage, Band or Stack (of that cell), Selection or Grid, and the cells are tinted red; then Values, Pencil marks, Corner marks (with Corner marks), Colours (with Cell colours) or All (all of them) clears them, and one Undo brings them back.',
-        '✕, a tap outside the menu or any key closes it. Two fingers on the grid still select cells as the site does, and never open the menu.',
+        'On Laptop/Desktop, right-click a cell (Ctrl and click on a Mac, or tap with two fingers on a trackpad) for the same menu, or press L for the cursor cell. Your selection stays as it was, and left-click and drag select as before. Hover over a button to see what it would add or clear.',
+        '✕, a tap or click outside the menu, Esc or L closes it. Two fingers on the grid still select cells as the site does, and never open the menu.',
+        'With a keyboard, the menu takes the keys while it is open: 1 to 4 change tab; the arrows move and Enter presses (the highlighted button shows what it would add or clear); R, C (or I), B, G pick row, column, box, cage, N and T band and stack; in Clear, E and D pick the selection and the grid, then V values, P pencil marks, S corner marks, O colours and A all. In the Notes tab the keyboard starts in the note, and Ctrl+Enter saves.',
         'Shortcuts keeps the keys (R, I, B, G and the rest). Use Shortcuts 0.5.0 or later with this script: older versions have their own copy of the menu.',
       ],
       subs: {
         holdKeeps: ['A tap selects when you lift your finger, so a long press keeps the selection', 'A tap on the grid selects the cell when you lift your finger, not when it lands; while your finger is down the cell shows a light highlight. So a long press leaves your selection as it was while the menu is open, ready for Clear or a note. Dragging still selects as before: it starts from the first cell as soon as your finger reaches the next one. Off: the site selects the cell as your finger lands, so a long press selects just that cell.'],
+        rightClick: ['Laptop/Desktop: right-click a cell, or press L, for this menu', 'Right-click a cell on the grid for this menu, or press L to open it at the cursor cell. The right-click never reaches the site, so your selection stays as it was, and the browser\'s own right-click menu is kept off the grid only. Off: a right-click selects the cell, as the site does.'],
         addUnits: ['With cells selected, the menu\'s Row, Column, Box and Cage add to the selection', 'With cells selected, long-press another cell; your selection stays, and the menu\'s Row, Column, Box and Cage add the one through that cell instead of replacing the selection. Holding one tints what it adds; a greyed one adds nothing; an amber dot means it overlaps a selected row, column or box, which stops Innies and outies counting.'],
       },
     },
@@ -194,14 +342,19 @@
         'Undo stays the site\'s own; Redo, fades and selections work with it.',
         'On Touchscreen, a row of tabs on the bottom edge of the Combinations window: ✎ (Cell notes), − and ! to fade by the next digit, Show/Hide and Reset. The Calculator window has its own row: ∑+ (Advanced calculator), −, ! and Reset, which act on the Calculator\'s combinations.',
         'On Laptop/Desktop, the site\'s instructions and keyboard list fold under "Intro & Shortcuts" above the puzzle, closed until you click it. The keys that are switched on are listed there with the site\'s own, in three columns.',
+        'Any arrow key starts on the grid when nothing has the keyboard yet, at R1C1 if there is no cursor.',
+        'On the site\'s questions (Start Again and the rest), Enter presses the button the keyboard is on, so Tab to No then Enter keeps your grid.',
+        'Esc takes one step back at a time: the keyboard leaves Combinations, the Calculator or the Puzzle Menu, then picking with Space or a shown digit\'s rings end. It never changes a digit, a mark or your selection.',
       ],
       subs: {
         redo: ['Redo: Shift+Backspace; Touchscreen: Redo beside Undo', 'Shift+Backspace (Backspace is the site\'s Undo). Touchscreen: Redo at the right of the Undo row in the Menu tab. Laptop/Desktop: Redo in the Puzzle Menu.'],
         selectUnits: ['Select R row, I column, B box, G cage', 'R selects the current cell\'s row, I its column, B its box, G its cage (C stays the site\'s Clear). On Touchscreen, the Long-press menu script selects and clears with a long press on a cell.'],
-        addUnits: ['Add to the selection: Shift+R/I/B/G', 'Shift+R, I, B or G adds the row, column, box or cage at the cursor to the cells already selected.'],
-        showDigit: ['Double-tap a digit to show every cell with it', 'Double-click or double-tap a placed digit: cells with it placed get a dashed magenta ring, cells with it in their notes a dotted one. The rings go at the next tap or key.'],
+        addUnits: ['Add to the selection: Shift+R/I/B/G', 'Shift+R, I, B or G adds the row, column, box or cage at the cursor to the cells already selected. On from the start.'],
+        showDigit: ['Double-tap a digit, or W at the cursor, to show every cell with it', 'Double-click or double-tap a placed digit, or press W on it: cells with it placed get a dashed magenta ring, cells with it in their notes a dotted one. The rings go at the next tap or key (W again, or Esc).'],
+        pickKeys: ['Space keeps the selection: arrows move an outline, Space adds or takes out a cell', 'Press Space and your selection stays, with a green outline on the cursor\'s cell. The arrows move the outline; Space adds that cell to the selection, or takes it out. The next digit or command uses all the selected cells. Esc or a click ends it.'],
         fadeKeys: ['Alt+1 to 9 fades combinations with that digit; Shift+Alt+digit those without', 'Alt plus any digit 1 to 9 fades every combination containing that digit; Shift+Alt plus the digit fades every one without it. It works on the Calculator when you are using it, otherwise on the Combinations panel. Touchscreen: the Calculator counts while its tab is open. Laptop/Desktop: once you type in it or click it, until you select other cells, and while Fill outlines it green. Each fade flashes a green "−9" or "!9" sign for a second, over the number pad when one is on screen, otherwise over the grid; taps go through it. Undo reverses it.'],
-        buttonKeys: ['T pause timer, K Calculator, Alt+A Start Again', 'T pauses or starts the timer, K opens the Calculator, Alt+A starts again (the site still asks first).'],
+        buttonKeys: ['T pause timer, K or , Calculator, Alt+A Start Again, Alt+M Puzzle Menu, Alt+, Preferences', 'T pauses or starts the timer, K or , (comma) goes into the Calculator, Alt+A starts again (the site still asks first), Alt+M goes into the Puzzle Menu (the up and down arrows move, Enter presses, Esc goes back) and Alt+, (comma) opens the site\'s Preferences.'],
+        panelKeys: ['. into Combinations; there and in the Calculator: arrows, Enter fades, H show/hide, R reset, Esc back', '. (full stop) goes into the Combinations panel: the arrows move between the combinations, Enter or Space fades or unfades one, H shows or hides them, R resets them, and Esc goes back to the grid. In the Calculator, the down arrow from Sum or Size goes to its combinations, with the same keys.'],
         fadeTabs: ['Touchscreen: − and ! tabs in Combinations and the Calculator: the next digit fades combinations with it (−) or without it (!); hold to keep on', 'The − and ! tabs are in both the Combinations window and the Calculator window, and fade the combinations of the window you tap them in. Tap − and the next digit you tap on the number pad fades every combination containing it, instead of going into the cells; tap ! and it fades every one without it. Tap the tab again to turn it off. Hold the tab to keep it on (a lock shows) until you tap it again. While one is on, a green sign shows over the number pad, and each fade flashes "−9" or "!9".'],
         hideTab: ['Touchscreen: Show/Hide tab in Combinations', 'The eye tab shows or hides the combinations, like the Hide button on Laptop/Desktop.'],
         resetTab: ['Touchscreen: Reset tab in Combinations and the Calculator', 'The arrows tab, in the Combinations window and in the Calculator window, brings every faded combination of that window back. Undo brings the fades back one at a time, as with the site\'s own Reset.'],
@@ -229,9 +382,11 @@
         'Take a snapshot before trying a guess; roll back to return to it. Undo reverses a rollback.',
         'A snapshot keeps every digit, note, underline, question mark and faded combination. The timer is not touched.',
         'Up to 10 snapshots per puzzle, for the 30 puzzles used most recently, in this browser only.',
+        'Delete asks first: Yes, delete or Cancel.',
+        'Z opens the list with the keyboard inside: the up and down arrows pick a snapshot, R rolls back to it, D deletes it (Y yes, C cancel), T takes a new one. Esc, Z, ✕ or a click outside closes it.',
       ],
       subs: {
-        keys: ['Keys: Alt+N take a snapshot, Alt+Backspace roll back', 'Alt+N takes a snapshot; Alt+Backspace rolls back to the newest one.'],
+        keys: ['Keys: Z the list, Alt+N take a snapshot, Alt+Backspace roll back', 'Z opens the list; Alt+N takes a snapshot; Alt+Backspace rolls back to the newest one.'],
       },
     },
     'peers-conflicts': {
@@ -239,6 +394,7 @@
       howto: [
         'Tap a cell: its row, column and box turn pale green, its cage a little stronger.',
         'Red marks a clash in what you have entered, not whether a digit is right.',
+        'With a keyboard, press X to remove the red notes from the cell you are on (or the selected cells); a last note left becomes the value. Then move on with the arrows.',
       ],
       subs: {
         peers: ['Tint the selected cell’s row, column, box and cage', 'Pale green on the row, column and box of the last cell tapped, stronger on its cage.'],
@@ -247,6 +403,7 @@
         noteClash: ['Red notes that a placed digit rules out', 'A note digit that a placed digit in the same row, column, box or cage rules out turns red.'],
         cageSets: ['Red notes that a naked set in a cage rules out', 'Off to start. When cells of one cage are noted with only as many digits as cells (two cells noted 2 5, or three noted 1 2, 2 3, 1 3), those digits turn red in the rest of the cage, and in the rest of any row, column or box holding all those cells. A whole cage noted down to one combination counts too, such as a 2-cell 17 noted 8 9. It reads only your notes, as you wrote them, so it trusts them.'],
         houseSets: ['Red notes that a naked set across cages rules out', 'Off to start. The same for cells in one row, column or box but in different cages: two cells noted only 2 5 turn the 2s and 5s red in the rest of that row, column or box. Pairs, triples and quads.'],
+        zapKey: ['X removes the red notes from the selected cells', 'On Laptop/Desktop (or with a keyboard): press X to take the red note digits out of the cell you are on, or out of the selected cells, and leave the other notes alone. If one note is left, it becomes the cell's value (a cell with just one note gets it too), unless two selected cells that see each other would get the same digit. Near the end of a puzzle, move with the arrows and press X in each cell. It works on up to 9 cells at a time, so it never clears the whole grid in one press. Undo puts them back.'],
       },
     },
     'innies-outies': {
@@ -272,7 +429,9 @@
         'A note starts with its cells, such as "R4C3, R5C3: "; write the rest. On Touchscreen the note box moves up above the on-screen keyboard.',
         'Or tap a "Start with" button above a new note to begin it another way, with the cells in the order you selected them: A, B: (the usual start), A + B =, A − B =, A = B +, A = B − or A = B. With three or more cells the sign goes between each cell after the first, such as "R5C4 = R5C5 + R5C6 +". The rest of the note is kept.',
         'To change the order, use the strip of cells under the starters: drag a cell onto another, or tap one and then the other, to swap them. The signs stay where they are.',
-        'In the long-press menu\'s Notes tab, Save is also at the top, next to the close, so you can save while the on-screen keyboard is up.',
+        'In the long-press menu\'s Notes tab, Save is at the top, under the ✕, so you can save while the on-screen keyboard is up. On Laptop/Desktop the new note\'s Cancel and Save sit under its title and stay in view.',
+        'Deleting a note asks first: Yes, delete or Cancel. Saved notes asks the same before deleting a puzzle\'s notes.',
+        'With a keyboard: N opens the note with the keyboard in it, Ctrl+Enter saves, and Alt plus 1 to 6 picks a Start with button. In the order strip, Tab to a cell, then the left or right arrow moves it. Esc goes back one step at a time: from a note to the list (a half-written new note is kept for the next N on those cells), from Saved notes to Notes, then closes. In the list, the up and down arrows and Enter open a note; N new note, E edit, D delete, S select its cells, U use the selected cells, R restore the Calculator, A Saved notes.',
         'Each note gets a letter that is never reused in the puzzle, so "see C" stays true, and one of six colours, each as different as possible from the note before it. Open a note in the list to tint its cells.',
         'A note can keep the Calculator\'s size, total and fades, and put them back later.',
         'Saved notes (from the list) shows every puzzle with notes: open, export or delete them, archive solved ones, and set how many puzzles to keep (200 to start). Start Again wipes the puzzle\'s notes.',
@@ -289,7 +448,8 @@
         'When the selection is whole cages, the Total fills in by itself; otherwise type it, such as an innie sum.',
         'Each cell\'s digits come from its notes (no notes: 1 to 9), less what the board settles: digits placed in its row, column, box or cage, and the switches below. "Ruled out by the board" lists each, with the reason.',
         'It shows each cell\'s possible digits, in board order, and the combinations, each with how many ways it fits. Tap a combination to fade it; the digits follow.',
-        'Fill notes writes the digits into the cells as notes, as one Undo step. Esc or Close closes the panel.',
+        'Fill notes writes the digits into the cells as notes, as one Undo step. Esc (from anywhere), Shift+K or ✕ closes the panel.',
+        'With a keyboard, it starts in the Total box; the down arrow goes to the combinations, the arrows move and Enter fades one, F fills notes and U unfades all.',
         'With too many empty cells it stops after about 8 seconds and suggests adding notes first.',
         'On a narrow Touchscreen it fills the space below the grid, covering the advert only while it is open, and moves up above the on-screen keyboard while you type the total.',
       ],
@@ -301,12 +461,12 @@
     'entry-modes': {
       about: 'Switch what the number keys give: digits, colours (with Cell colours) or corner marks (with Corner marks). It is the way in for both, so either works without the other. On its own it does nothing.',
       howto: [
-        'Touchscreen: select cells, then hold a number key. A flag shows that key\'s colour and corner mark (tap one to put it in the selected cells), then the colour wheel and corner pad icon (tap one to turn the number pad into that pad). Each switch shows a sign over the grid for a moment: the colour ring, 1 2 3 4 in the corners, or 123. A button shows only when its script is installed.',
+        'Touchscreen: select cells, then hold a number key. A flag (it stays until you tap outside it or its ✕) shows that key\'s colour and corner mark (tap one to put it in the selected cells), then the colour wheel and corner pad icon (tap one to turn the number pad into that pad). Each switch shows a sign over the grid for a moment: the colour ring, 1 2 3 4 in the corners, or 123. A button shows only when its script is installed.',
         'On the colour or corner pad a tap puts that colour or corner mark in the selected cells. These pads always show CLEAR (never FILL), and it takes off only the colours, or only the corner marks; digits and pencil marks stay. Hold a key for its digit and the other pads, including the number pad icon to go back.',
         'With Cell colours, small colour dots on the number keys show which colour each key gives. The number keys enter their digit when you lift your finger.',
         'On the number pad, CLEAR takes everything off the selected cells: digit, pencil marks, colours and corner marks. A cell with no digit or pencil marks shows FILL instead, and a quick tap still fills.',
-        'Hold FILL or CLEAR for the clear flag, over the number pad: Digit, Pencil, Corner and Colour (and All on the colour and corner pads). Each takes just that off the selected cells, as one Undo step; one with nothing to clear is greyed. The flag stays open for another, until you tap outside it, tap All or press a key. So you can take a digit off and keep its corner marks, or take corner marks off and keep the digit.',
-        'Laptop/Desktop: A, S and D pick what the number keys 1 to 9 give: A numbers, S corner marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode a digit adds that colour or corner mark to the selected cells (or takes it off if they all have it), C takes them off, A or Escape goes back to numbers (while Magnify\'s close-up is on, Escape closes that first), and Backspace is still Undo.',
+        'Hold FILL or CLEAR for the clear flag, over the number pad: Digit, Pencil, Corner and Colour (and All on the colour and corner pads). Each takes just that off the selected cells, as one Undo step; one with nothing to clear is greyed. The flag stays open for another, until you tap outside it or its ✕, tap All or press a key. So you can take a digit off and keep its corner marks, or take corner marks off and keep the digit.',
+        'Laptop/Desktop: A, S and D pick what the number keys 1 to 9 give: A numbers, S corner marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode a digit adds that colour or corner mark to the selected cells (or takes it off if they all have it), C takes them off, A goes back to numbers, and Backspace is still Undo. Esc never changes the mode.',
         'Laptop/Desktop: the tab beside ✎ and P-lock in the Combinations window shows 123, the corner icon or the colour wheel (green border); click it for the next mode. In colour mode a colour bar under the grid shows each number\'s colour; click one to colour the selected cells. The site\'s keyboard list shows "A - Number mode", "S - Corner mark mode" and "D - Colour mode".',
       ],
       subs: {
@@ -322,7 +482,7 @@
         'A cell can hold several colours at once: a colour is added to the selected cells, or taken off when they all have it already, as with notes. Each change is one step on Undo.',
         'Several colours split the cell from its centre into equal slices, in colour order, clockwise: 2 make a slash from the top-left corner, 4 an X.',
         'The site\'s Clear takes the colours off too: CLEAR on the number pad (Touchscreen) or C (Laptop/Desktop, when the keys give numbers) clears the selected cells\' digits, marks and colours in one Undo step.',
-        'A selected coloured cell shows its colour under the pink highlight, with an outline round the whole selection.',
+        'A selected coloured cell shows its colour under the pink highlight, with an outline around the whole selection.',
         'Touchscreen, with the Long-press menu: long-press a cell, then Clear, to take the colours off a row, column, box, cage, band, stack, the selection or the whole grid. Colours clears just them; All clears values, pencil marks, corner marks and colours together. One Undo brings them back.',
         'Colours are kept for each puzzle in this browser.',
       ],
@@ -342,17 +502,17 @@
       subs: {},
     },
     magnify: {
-      about: 'Mag: a close-up of the grid. One box and the ring of cells round it fill the grid\'s space, about 1.8 times bigger, and everything still works in it: digits, pencil marks, colours, corner marks, notes and the long-press menu. The grid keeps its place on the page, so nothing else moves.',
+      about: 'Mag: a close-up of the grid. One box and the ring of cells around it fill the grid\'s space, about 1.8 times bigger, and everything still works in it: digits, pencil marks, colours, corner marks, notes and the long-press menu. The grid keeps its place on the page, so nothing else moves.',
       howto: [
-        'Touchscreen, with the Long-press menu: long-press a cell, then Mag. That cell\'s box shows close up, with a ring of cells round it (at the grid\'s edge the view stops at the edge).',
+        'Touchscreen, with the Long-press menu: long-press a cell, then Mag. That cell\'s box shows close up, with a ring of cells around it (at the grid\'s edge the view stops at the edge).',
         'Tabs on the edges move the view: R (top and bottom) or C (left and right) one row or column, B a whole box. In each corner, B moves a box diagonally and RC one row and one column. A tab that can\'t move (at the grid\'s edge) is greyed.',
         'The map at the top right shows the whole grid small, with the cells in view lit. Tap it (it has a small ✕) to go back to the whole grid. Long-press, then Mag again, does the same.',
-        'Laptop/Desktop: M turns Mag on (at the cursor\'s box) and off. Arrow keys move the cursor as always, and the view slides to keep it in sight. Ctrl+arrows move the view a box. Home, Page Up, End and Page Down move it a box up-left, up-right, down-left and down-right; with Ctrl, one row and one column. The tabs can be clicked too, and the mouse wheel over the grid moves a row (Shift+wheel a column).',
-        'Escape goes back one step at a time: an open long-press menu closes first, then Mag, then (with Entry modes) the number keys go back to numbers.',
+        'Laptop/Desktop: M turns Mag on (at the cursor\'s box) and off. Arrow keys move the cursor as always, and the view slides to keep it in sight. Ctrl+arrows move the view a box, Ctrl+Shift+arrows one row or column. Home, Page Up, End and Page Down move it a box up-left, up-right, down-left and down-right; with Ctrl, one row and one column. The tabs can be clicked too, and the mouse wheel over the grid moves a row (Shift+wheel a column).',
+        'Esc goes back one step at a time, and Mag closes last: an open menu or pop-up first, then the keyboard leaving Combinations, the Calculator or the Puzzle Menu, then picking with Space or a shown digit\'s rings, then Mag.',
         'On a small screen held sideways the site asks you to turn it upright, so there is no grid to magnify there.',
       ],
       subs: {
-        keyboard: ['Laptop/Desktop: M for Mag, keys and mouse wheel to move it', 'M turns Mag on and off; Ctrl+arrows, Home, Page Up, End and Page Down (Ctrl for one row and column) and the mouse wheel move the view. Off: those keys and the wheel are left alone; the tabs and the long-press menu still work.'],
+        keyboard: ['Laptop/Desktop: M for Mag, keys and mouse wheel to move it', 'M turns Mag on and off; Ctrl+arrows (a box), Ctrl+Shift+arrows (a row or column), Home, Page Up, End and Page Down (Ctrl for one row and column) and the mouse wheel move the view. Off: those keys and the wheel are left alone; the tabs and the long-press menu still work.'],
       },
     },
   };
@@ -509,6 +669,23 @@
   function installStyle() {
     if (document.getElementById(STYLE_ID)) return;
     const css = `
+      /* The / key list: the shared pop-up look (.dksm-pop, below), solid like the others, with its own layout. */
+      #dksm-keys-list { position: fixed; z-index: 2147483646; left: 50%; top: 12px; transform: translateX(-50%); box-sizing: border-box;
+        width: min(820px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: hidden; padding: 12px 14px 14px 16px; font: 17px/1.3 system-ui, sans-serif; }
+      #dksm-keys-list.dksm-keys-3 { width: min(1180px, calc(100vw - 24px)); }
+      #dksm-keys-list.dksm-keys-3 .dksm-keys-cols { columns: 3; }
+      #dksm-keys-list.dksm-keys-scroll { overflow: auto; }
+      #dksm-keys-list .dksm-keys-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: .4em; padding-right: 44px; }
+      #dksm-keys-list .dksm-keys-head .dksm-pop-title { margin: 0; padding: 0; }
+      #dksm-keys-list .dksm-keys-head span { font-size: .82em; color: var(--p-mut); }
+      #dksm-keys-list .dksm-keys-cols { columns: 2; column-gap: 2em; }
+      #dksm-keys-list .dksm-keys-group { break-inside: avoid; margin: 0 0 .95em; }
+      #dksm-keys-list h4 { display: flex; align-items: center; gap: .5em; margin: 0 0 .35em; font-size: .94em; color: var(--p-mut); text-transform: uppercase; letter-spacing: .03em; }
+      #dksm-keys-list .dksm-keys-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.73em; height: 1.73em; border-radius: 6px;
+        background: #227832; color: #fff; font-size: .94em; text-transform: none; }
+      #dksm-keys-list .dksm-keys-row { display: flex; gap: .6em; align-items: center; margin: .3em 0; }
+      #dksm-keys-list kbd { flex: 0 0 auto; min-width: 2em; text-align: center; padding: .25em .5em; border: 0; border-bottom: 2px solid rgba(0,0,0,.25);
+        border-radius: 4px; background: var(--p-btn); color: var(--p-ink); font: 700 .94em system-ui, sans-serif; }
       /* Phone menu: our item shows on the second page (after More...), like Preferences. */
       html.touchscreen-layout .sm-puzzle-menu ul li.${ITEM_CLASS} { display: none; }
       html.touchscreen-layout .sm-puzzle-menu ul.second-page li.${ITEM_CLASS} { display: list-item; }
@@ -519,12 +696,29 @@
       /* Five items on the second page (Start Again, Hint, Preferences, DKS Scripts, Back); four if Hint is hidden. */
       html.touchscreen-layout .sm-puzzle-menu ul.second-page li { height: 20%; }
       html.touchscreen-layout.dksm-hide-hint .sm-puzzle-menu ul.second-page li { height: 25%; }
+      /* The look every DKS Scripts pop-up shares. */
+      .dksm-pop { --p-bg: #fff; --p-ink: #222; --p-mut: #667; --p-btn: #e6e9f0; --p-line: #cfd3dc; --p-red-bg: #f3d4d4; --p-red: #7a1d1d; }
+      html.dark-mode .dksm-pop { --p-bg: #212632; --p-ink: #e8e8e8; --p-mut: #b8c0d4; --p-btn: #3d4558; --p-line: #3d4558; --p-red-bg: #5c2a2e; --p-red: #ffd9d9; }
+      .dksm-pop { box-sizing: border-box; background: var(--p-bg); color: var(--p-ink); border: 1px solid var(--p-line); border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(0,0,0,.3); font: 15px/1.4 system-ui, sans-serif; padding: 12px 14px 14px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      .dksm-pop .dksm-pop-title { font: 700 18px/36px var(--dksm-title-font, system-ui), sans-serif; margin: 0 0 8px; padding: 0 44px 0 0; color: var(--p-ink); white-space: nowrap; }
+      .dksm-pop button { box-sizing: border-box; background: var(--p-btn); color: var(--p-ink); border: 0; border-radius: 6px; min-height: 34px; padding: 4px 12px;
+        font: 500 15px/1.2 system-ui, sans-serif; text-shadow: none; box-shadow: none; cursor: pointer; }
+      html.touchscreen-layout .dksm-pop button { min-height: 40px; }
+      .dksm-pop button.dksm-pop-main, .dksm-pop button.dksm-pop-on { background: #227832; color: #fff; font-weight: 600; }
+      .dksm-pop button.dksm-pop-red { background: var(--p-red-bg); color: var(--p-red); }
+      .dksm-pop button.dksm-pop-final { background: #b3261e; color: #fff; font-weight: 600; }
+      .dksm-pop button:disabled { opacity: .4; cursor: default; }
+      .dksm-pop .dksm-pop-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; min-height: 0; padding: 0; background: transparent; color: var(--p-mut); font-size: 18px; line-height: 1; z-index: 2; }
+      html.touchscreen-layout .dksm-pop .dksm-pop-x { width: 40px; height: 40px; }
+      .dksm-pop input[type=checkbox] { accent-color: #227832; }
+      .dksm-pop u.dksm-key { text-decoration: underline 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; }
+      .dksm-pop :focus-visible { outline: 3px solid #5b8def; outline-offset: 1px; }
       #${PANEL_ID} { position: fixed; z-index: 2147483646; left: 50%; top: 50%; transform: translate(-50%, -50%);
-        width: min(360px, 92vw); max-height: 86vh; overflow: hidden; padding: 14px 16px; border-radius: 8px;
-        display: flex; flex-direction: column; box-sizing: border-box;
-        font: 15px/1.4 system-ui, sans-serif; background: #fff; color: #222; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
-      html.dark-mode #${PANEL_ID} { background: #212632; color: #e8e8e8; color-scheme: dark; scrollbar-color: #5a6375 #212632; }
-      #${PANEL_ID} h3 { margin: 0 0 8px; font-size: 17px; }
+        width: min(360px, 92vw); max-height: 86vh; overflow: hidden; display: flex; flex-direction: column; }
+      html.dark-mode #${PANEL_ID} { color-scheme: dark; scrollbar-color: #5a6375 #212632; }
+      #${PANEL_ID} .dksm-head[tabindex] { border-radius: 6px; }
+      #${PANEL_ID} .dksm-head:focus-visible { outline: 3px solid #5b8def; outline-offset: 1px; }
       #${PANEL_ID} .dksm-script { border-top: 1px solid rgba(128,128,128,.3); padding: 8px 0; }
       #${PANEL_ID} .dksm-head { display: flex; align-items: center; gap: 8px; }
       #${PANEL_ID} .dksm-name { flex: 1; font-weight: 600; }
@@ -545,9 +739,7 @@
       #${PANEL_ID} .dksm-disclaimer { font-size: 13px; line-height: 1.45; margin: 0 0 6px; font-weight: 500; }
       #${PANEL_ID} .dksm-support { font-size: 13px; line-height: 1.45; opacity: .85; margin: 0 0 10px; }
       #${PANEL_ID} .dksm-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-      #${PANEL_ID} button { padding: 6px 12px; font: inherit; cursor: pointer; border-radius: 4px;
-        border: 1px solid rgba(128,128,128,.5); background: transparent; color: inherit; }
-      #${PANEL_ID} button.dksm-done { margin-left: auto; }
+      #${PANEL_ID} button { padding: 4px 12px; cursor: pointer; }
       #${PANEL_ID} .dksm-status { font-size: 13px; margin-top: 8px; min-height: 1em; }
       #${PANEL_ID} .dksm-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
       #${PANEL_ID} .dksm-main .dksm-name { flex: 1 1 auto; }
@@ -661,11 +853,12 @@
   }
 
   // An on/off switch.
-  function checkbox(checked, onChange, key) {
+  function checkbox(checked, onChange, key, fk) {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.checked = !!checked;
     if (key) box.dataset.key = key;
+    if (fk) box.dataset.fk = fk;
     box.addEventListener('change', () => onChange(box.checked));
     return box;
   }
@@ -682,6 +875,7 @@
     const chev = el('span', 'dksm-chev' + (open ? ' dksm-open' : ''), '›');
     chev.setAttribute('aria-hidden', 'true');
     const toggle = () => { expanded[entry.id] = !open; renderPanel(); };
+    rowKeys(head, entry.id, toggle);
     if (!info) {
       // Not installed: open it to read what it does before installing.
       head.appendChild(el('span', 'dksm-nobox'));
@@ -702,7 +896,7 @@
     const master = info.settings.find((s) => s.key === 'enabled');
     const subs = info.settings.filter((s) => s.key !== 'enabled');
     const on = !master || info.values.enabled !== false;
-    if (master) head.appendChild(checkbox(on, (v) => setValues(info.id, { enabled: v }), 'enabled'));
+    if (master) head.appendChild(checkbox(on, (v) => setValues(info.id, { enabled: v }), 'enabled', 'c:' + info.id + ':enabled'));
     else head.appendChild(el('span', 'dksm-nobox'));
     // Name, then (version) and any Update link, then a large chevron at the end of the line that turns down when open.
     const ver = el('span', 'dksm-ver', info.version ? '(' + info.version + ')' : '');
@@ -726,7 +920,7 @@
         }
         for (const s of subs) {
           const row = el('label', 'dksm-row');
-          row.appendChild(checkbox(info.values[s.key], (v) => setValues(info.id, { [s.key]: v }), s.key));
+          row.appendChild(checkbox(info.values[s.key], (v) => setValues(info.id, { [s.key]: v }), s.key, 'c:' + info.id + ':' + s.key));
           row.appendChild(document.createTextNode(s.label));
           box.appendChild(row);
         }
@@ -734,6 +928,53 @@
       }, subs));
     }
     panel.appendChild(wrap);
+  }
+
+  // A script's row takes the keyboard: up and down arrows move through the rows, Space switches the script on or off,
+  // right and left arrows (or Enter) open and close its row.
+  function rowKeys(head, id, toggle) {
+    head.tabIndex = 0;
+    head.dataset.fk = 'h:' + id;
+    head.__dksmToggle = toggle;
+  }
+  // Which element had the keyboard, so it gets it back after the panel is drawn again.
+  const focusKeyOf = (panel) => { const a = document.activeElement; return a && panel.contains(a) && a.dataset ? a.dataset.fk || '' : ''; };
+  // The panel's own keys, for the / list.
+  const PANEL_KEYS = [['Up, Down', 'Move through the scripts'], ['Space', 'Switch a script on or off'], ['Right, Left or Enter', 'Open or close a script\'s row; change tab'],
+    ['Tab', 'Go round the buttons'], ['H or S, U', 'Hide or show scripts not installed, updates'], ['E, I', 'Export, import'], ['Esc', 'Close']];
+  function panelArrows(panel, e) {
+    const a = document.activeElement;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const items = [...panel.querySelectorAll('.dksm-list .dksm-head[tabindex], .dksm-list .dksm-tabbar .dksm-tab-on, .dksm-list .dksm-subs input[type=checkbox]')];
+      if (!items.length) return true;
+      let i = items.indexOf(a);
+      if (i < 0) { const head = a && a.closest && a.closest('.dksm-head'); i = head ? items.indexOf(head) : -1; }
+      const next = items[i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      next.focus();
+      next.scrollIntoView({ block: 'nearest' });
+      return true;
+    }
+    const head = a && a.closest && a.closest('.dksm-head[tabindex]');
+    if (head && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      const open = !!head.querySelector('.dksm-chev.dksm-open');
+      if ((e.key === 'ArrowRight') !== open && head.__dksmToggle) head.__dksmToggle();
+      return true;
+    }
+    if (a && a.classList && a.classList.contains('dksm-tab') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      const other = [...a.parentNode.querySelectorAll('.dksm-tab')].find((b) => b !== a);
+      if (other) { const fk = other.dataset.fk; other.click(); const again = panel.querySelector('[data-fk="' + fk + '"]'); if (again) again.focus(); }
+      return true;
+    }
+    return false;
+  }
+  function panelKey(panel, e, typing) {
+    if (typing) return false;
+    const a = document.activeElement;
+    const head = a && a.classList && a.classList.contains('dksm-head') ? a : null;
+    if (!head) return false;
+    if (e.key === 'Enter') { if (head.__dksmToggle) head.__dksmToggle(); return true; }
+    if (e.key === ' ') { const box = head.querySelector('input[type=checkbox]'); if (box) box.click(); return true; }
+    return false;
   }
 
   // An open row: Info (settings, or for Settings itself how installing works) and Instructions tabs.
@@ -748,6 +989,7 @@
       const b = el('button', 'dksm-tab' + (current === key ? ' dksm-tab-on' : ''), label);
       b.type = 'button';
       b.dataset.tab = key;
+      b.dataset.fk = 't:' + id + ':' + key;
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(current === key));
       b.addEventListener('click', () => { tabOf[id] = key; renderPanel(); });
@@ -805,6 +1047,7 @@
     const chev = el('span', 'dksm-chev' + (expanded[SELF.id] ? ' dksm-open' : ''), '›');
     chev.setAttribute('aria-hidden', 'true');
     const toggle = () => { expanded[SELF.id] = !expanded[SELF.id]; renderPanel(); };
+    rowKeys(head, SELF.id, toggle);
     for (const part of [name, ver, chev]) part.addEventListener('click', toggle);
     // No switch: this script is the panel itself.
     head.appendChild(el('span', 'dksm-nobox'));
@@ -823,7 +1066,7 @@
     const p = (text) => help.appendChild(el('p', null, text));
     p('Settings is the only script you install in Tampermonkey yourself. Install the others with their Install links below: each opens Tampermonkey\'s install page, then reload this page to see it here.');
     p('When a newer version of a script is out, an Update link shows next to it. Tampermonkey also checks for updates by itself, about once a day.');
-    p('Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). They keep everything in your browser and send none of your data anywhere; Settings only reads each script\'s version from its install link.');
+    p('Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). The scripts take or send no personal data. Everything stays in your browser unless you export your settings; Settings only reads each script\'s version from its install link.');
     p('Set-up, once per browser:');
     const ul = el('ul');
     [
@@ -877,8 +1120,10 @@
     const newScripts = missing.filter(isNewScript);
     const newUps = ups.filter((u) => isNewUpdate(u.id, u.version));
     const toggle = (cls, label, count, key, dot) => {
-      const b = el('button', 'dksm-toggle ' + cls + (view[key] ? ' dksm-shown' : ''), (view[key] ? 'Hide ' : 'Show ') + label + ' (' + count + ')');
+      const text = (view[key] ? 'Hide ' : 'Show ') + label + ' (' + count + ')';
+      const b = keyLabel(el('button', 'dksm-toggle ' + cls + (view[key] ? ' dksm-shown' : '')), text, key === 'updates' ? 'u' : text[0]);
       b.type = 'button';
+      b.dataset.fk = 'view-' + key;
       b.setAttribute('aria-pressed', view[key] ? 'true' : 'false');
       if (dot) { const d = el('span', 'dksm-dot'); d.title = 'New since you last acknowledged'; b.appendChild(d); }
       b.addEventListener('click', () => { view[key] = !view[key]; save(VIEW_KEY, view); renderPanel(); });
@@ -911,9 +1156,16 @@
     if (!panel) return;
     const oldList = panel.querySelector('.dksm-list');
     const scrolled = oldList ? oldList.scrollTop : 0;
+    const fk = focusKeyOf(panel);
     panel.textContent = '';
     const top = el('div', 'dksm-top');
-    top.appendChild(el('h3', null, 'DKS Scripts'));
+    top.appendChild(el('h3', 'dksm-pop-title', 'DKS Scripts'));
+    const x = el('button', 'dksm-pop-x dksm-close', '\u2715');
+    x.type = 'button';
+    x.dataset.fk = 'close';
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', closePanel);
+    top.appendChild(x);
     top.appendChild(el('p', 'dksm-disclaimer', 'DKS Scripts are unofficial and not associated with Daily Killer Sudoku, other than as a Patron, admirer and solver!'));
     top.appendChild(supportNote());
     if (Object.keys(installed).some((id) => !live.has(id))) {
@@ -933,24 +1185,22 @@
     panel.appendChild(bottom);
 
     const buttons = el('div', 'dksm-buttons');
-    const exp = el('button', 'dksm-export', 'Export');
+    const exp = keyLabel(el('button', 'dksm-export'), 'Export', 'e');
     exp.type = 'button';
+    exp.dataset.fk = 'export';
     exp.addEventListener('click', exportSettings);
-    const imp = el('button', 'dksm-import', 'Import');
+    const imp = keyLabel(el('button', 'dksm-import'), 'Import', 'i');
     imp.type = 'button';
+    imp.dataset.fk = 'import';
     const file = document.createElement('input');
     file.type = 'file';
     file.accept = '.json,application/json';
     file.style.display = 'none';
     file.addEventListener('change', () => { if (file.files && file.files[0]) importFile(file.files[0]); });
     imp.addEventListener('click', () => file.click());
-    const done = el('button', 'dksm-done', 'Done');
-    done.type = 'button';
-    done.addEventListener('click', closePanel);
     buttons.appendChild(exp);
     buttons.appendChild(imp);
     buttons.appendChild(file);
-    buttons.appendChild(done);
     bottom.appendChild(buttons);
     const st = el('div', 'dksm-status', status);
     if (reloadPrompt) {
@@ -961,6 +1211,7 @@
       st.appendChild(ok);
     }
     bottom.appendChild(st);
+    if (fk) { const again = panel.querySelector('[data-fk="' + fk + '"]'); if (again) { try { again.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
   }
 
   // Open the panel, ask every script to announce itself, and check for updates.
@@ -993,9 +1244,13 @@
       panel.id = PANEL_ID;
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-label', 'DKS Scripts settings');
+      panel.className = 'dksm-pop';
       // Keep taps inside the panel from reaching the site's "tap outside the puzzle" handlers.
-      ['mousedown', 'touchstart', 'keydown'].forEach((t) => panel.addEventListener(t, (e) => e.stopPropagation()));
+      ['mousedown', 'touchstart'].forEach((t) => panel.addEventListener(t, (e) => e.stopPropagation()));
+      kbdPop(panel, { close: closePanel, name: 'DKS Scripts settings', keys: PANEL_KEYS, arrows: (e) => panelArrows(panel, e), onKey: (e, typing) => panelKey(panel, e, typing) });
       document.body.appendChild(panel);
+      popTitleFont();
+      var fresh = true;
     }
     status = '';
     reloadPrompt = false;
@@ -1003,12 +1258,13 @@
     renderPanel();
     hello(); // refresh: scripts answer with their current settings
     checkUpdates();
+    if (fresh) popFocus(panel, panel.querySelector('.dksm-list .dksm-head[tabindex]'));
   }
 
   // Close the panel.
   function closePanel() {
     const panel = document.getElementById(PANEL_ID);
-    if (panel) panel.remove();
+    if (panel) { popClosed(panel); panel.remove(); }
     resumeTimer();
   }
 
@@ -1076,6 +1332,182 @@
     save(REOPEN_KEY, 0);
     if (Date.now() - reopenAt < 60000) setTimeout(openPanel, 300);
   }
+  // ---- the ? key list (Laptop/Desktop puzzle pages; Clark, Dec 27) ----
+  // Hold ? (Shift+/) to peek at every key of the site and of the scripts switched on here; tap it to keep the
+  // list open until Escape, ? or a click. Each script's keys show only while it, and the setting its keys
+  // belong to, are on. [keys, what they do, the script's setting they need (none: always)].
+  const KEY_LIST = [
+    ['The site', '\u25a6', null, [['1\u20139', 'Enter a digit'], ['Arrows', 'Move the cursor'], ['Shift+arrows', 'Select touching cells'], ['Backspace', 'Undo'],
+      ['C', 'Clear'], ['F', 'Fill pencil marks'], ['P', 'Promote a pencil mark'], ['Q / U', 'Question mark / underline']]],
+    ['DKS Scripts', '\u2699', null, [['/', 'This list (I: the site\'s instructions)'], ['Alt+/', 'DKS Scripts settings'], ['Esc', 'One step back, everywhere']]],
+    ['Shortcuts', '\u2328', 'shortcuts', [['R I B G', 'Select row, column, box, cage', 'selectUnits'], ['Shift+R I B G', 'Add to the selection', 'addUnits'],
+      ['Space', 'Keep the cells and pick more', 'pickKeys'], ['W', 'Show every cell with this digit', 'showDigit'],
+      ['Alt+1\u20139', 'Fade combinations with it', 'fadeKeys'], ['Shift+Alt+1\u20139', 'Fade combinations without it', 'fadeKeys'],
+      ['.', 'Into Combinations (Enter fades, H, R)', 'panelKeys'], ['K or ,', 'Calculator', 'buttonKeys'],
+      ['Shift+Backspace', 'Redo', 'redo'], ['T', 'Pause or start the timer', 'buttonKeys'], ['Alt+A', 'Start again', 'buttonKeys'],
+      ['Alt+M', 'Puzzle Menu', 'buttonKeys'], ['Alt+,', 'Preferences', 'buttonKeys']]],
+    ['Entry modes', '\u270e', 'entry-modes', [['A', 'Numbers', 'keyboard'], ['S', 'Corner marks', 'keyboard'], ['D', 'Colours', 'keyboard']]],
+    ['Long-press menu', '\u2630', 'long-press-menu', [['L', 'Menu for the cursor cell (or right-click a cell)', 'rightClick']]],
+    ['Cell notes', '\u2709', 'cell-notes', [['N', 'Notes: the selection\'s note, or a new one']]],
+    ['Peers and conflicts', '\u25ce', 'peers-conflicts', [['X', 'Remove the red notes; a last note becomes the value', 'zapKey']]],
+    ['Snapshots', '\u2398', 'snapshots', [['Z', 'The list', 'keys'], ['Alt+N', 'Take a snapshot', 'keys'], ['Alt+Backspace', 'Roll back', 'keys']]],
+    ['P-lock', '\u{1F512}\ufe0e', 'p-lock', [['Alt+P', 'Lock pencil marks or values']]],
+    ['Advanced calculator', '\u2211', 'advanced-calculator', [['Shift+K', 'Open it']]],
+    ['Magnify', '\u2315', 'magnify', [['M', 'Mag close-up', 'keyboard'], ['Ctrl+arrows', 'Move Mag a box', 'keyboard'], ['Ctrl+Shift+arrows', 'Move Mag one row or column', 'keyboard']]],
+  ];
+  const KEYS_ID = 'dksm-keys-list';
+  // The groups to show: the site's, then each script that announced here and is on, with its switched-on keys.
+  function keyGroups() {
+    const out = [];
+    for (const [name, icon, id, rows] of KEY_LIST) {
+      let values = null;
+      if (id) {
+        const info = installed[id];
+        if (!info || !live.has(id) || !info.values || info.values.enabled === false) continue;
+        values = info.values;
+      }
+      const shown = rows.filter((r) => !r[2] || !values || values[r[2]] !== false);
+      if (shown.length) out.push([name, icon, shown]);
+    }
+    return out;
+  }
+  function closeKeys() { const k = document.getElementById(KEYS_ID); if (k) k.remove(); }
+  function showKeys() {
+    closeKeys();
+    const box = document.createElement('div');
+    box.id = KEYS_ID;
+    box.className = 'dksm-pop';
+    const head = document.createElement('div');
+    head.className = 'dksm-keys-head';
+    const h = document.createElement('div');
+    h.className = 'dksm-pop-title';
+    h.textContent = 'Keys';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'dksm-pop-x';
+    x.tabIndex = -1;
+    x.title = 'Close (Esc)';
+    x.textContent = '\u2715'; // a mousedown anywhere closes the list (installKeyList), the ✕ included
+    const tip = document.createElement('span');
+    tip.textContent = 'Hold / to peek \u00b7 tap / to keep it open \u00b7 Esc or / closes';
+    head.append(h, tip);
+    const cols = document.createElement('div');
+    cols.className = 'dksm-keys-cols';
+    // In a pop-up, its own keys come first.
+    const groups = keyGroups();
+    const top = newestPop();
+    if (top) {
+      try {
+        const own = JSON.parse(top.getAttribute('data-dksm-keys') || 'null');
+        if (own && own.rows && own.rows.length) groups.unshift([own.name || 'This window', '\u2605', own.rows]);
+      } catch (e) { /* ignore */ }
+    }
+    for (const [name, icon, rows] of groups) {
+      const g = document.createElement('div');
+      g.className = 'dksm-keys-group';
+      const t = document.createElement('h4');
+      const ic = document.createElement('span');
+      ic.className = 'dksm-keys-icon';
+      ic.textContent = icon;
+      t.append(ic, document.createTextNode(name));
+      g.appendChild(t);
+      for (const [k, what] of rows) {
+        const r = document.createElement('div');
+        r.className = 'dksm-keys-row';
+        const kb = document.createElement('kbd');
+        kb.textContent = k;
+        const w = document.createElement('span');
+        w.textContent = what;
+        r.append(kb, w);
+        g.appendChild(r);
+      }
+      cols.appendChild(g);
+    }
+    box.append(head, cols, x);
+    box.addEventListener('mousedown', (e) => e.stopPropagation());
+    document.body.appendChild(box);
+    box.setAttribute('data-dksm-pop', String(Date.now() + 0.999)); // newest, so Esc closes it first
+    popTitleFont();
+    fitKeys();
+  }
+  // Fit the list to the window without a scrollbar: two columns at full size; if too tall, three columns when the
+  // window is wide enough; then smaller text and icons, down to a size still easy to read; only then a scrollbar.
+  // Worked out on each open, and again on a resize or zoom while it is open.
+  const KEYS_FONT = 17, KEYS_MIN_FONT = 11;
+  function fitKeys() {
+    const box = document.getElementById(KEYS_ID);
+    if (!box) return;
+    const fits = () => box.scrollHeight <= box.clientHeight + 1;
+    box.classList.remove('dksm-keys-3', 'dksm-keys-scroll'); // keeps dksm-pop
+    box.style.fontSize = KEYS_FONT + 'px';
+    if (fits()) return;
+    if (window.innerWidth >= 900) {
+      box.classList.add('dksm-keys-3');
+      if (fits()) return;
+    }
+    for (let f = KEYS_FONT - 1; f >= KEYS_MIN_FONT; f -= 1) {
+      box.style.fontSize = f + 'px';
+      if (fits()) return;
+    }
+    box.classList.add('dksm-keys-scroll');
+  }
+  function installKeyList() {
+    let downAt = 0;
+    let pinned = false;
+    // / with or without Shift; also the character ? on keyboards that have it on another key.
+    const isSlash = (e) => e.key === '/' || e.key === '?' || e.code === 'Slash' || (e.keyCode || e.which) === 191;
+    const shut = () => { const k = document.getElementById(KEYS_ID); if (k) popClosed(k); closeKeys(); pinned = false; downAt = 0; };
+    window.addEventListener('keydown', (e) => {
+      const open = !!document.getElementById(KEYS_ID);
+      if (!isSlash(e) || e.ctrlKey || e.altKey || e.metaKey) {
+        // While the list is open, other keys are held back from the grid and pop-ups behind it (Esc closes it, below).
+        if (open && !/^(Shift|Control|Alt|Meta|Escape|CapsLock)$/.test(e.key)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          // I: the site's own instructions above the grid (opened out of Shortcuts' "Intro & Shortcuts" fold).
+          if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.altKey && !e.metaKey && ![...document.querySelectorAll(POP_SEL)].some((x) => x.id !== KEYS_ID)) { shut(); showInstructions(); }
+        }
+        return;
+      }
+      if (isTyping(e.target)) return; // in a text box, / types
+      e.preventDefault(); // also keeps Firefox's quick find shut
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (open && pinned) { shut(); return; }
+      downAt = Date.now();
+      showKeys();
+    }, true);
+    window.addEventListener('keyup', (e) => {
+      if (!downAt || !isSlash(e)) return;
+      const held = Date.now() - downAt;
+      downAt = 0;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (held >= 400) shut(); else pinned = true; // a hold peeks; a tap keeps it open
+    }, true);
+    popEscape((top) => top.id === KEYS_ID, shut);
+    document.addEventListener('mousedown', () => { if (document.getElementById(KEYS_ID)) shut(); }, true);
+    window.addEventListener('resize', fitKeys);
+    popKeepFocus();
+  }
+  function showInstructions() {
+    const intro = document.querySelector('.intro-text');
+    if (!intro) return;
+    const fold = document.getElementById('dksm-intro-fold');
+    if (fold && intro.classList.contains('dksm-intro-folded')) fold.click();
+    try { (fold || intro).scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+  }
+  if (ON_PUZZLE) installKeyList();
+  // Alt+/ opens and closes the DKS Scripts panel, on every page of the site; Esc closes it.
+  window.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || !(e.code === 'Slash' || e.key === '/' || e.key === '?' || (e.keyCode || e.which) === 191)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (document.getElementById(PANEL_ID)) closePanel(); else openPanel();
+  }, true);
+  popEscape((top) => top.id === PANEL_ID, closePanel);
+
   // The site may build its menus late; try again for a few seconds.
   let tries = 0;
   const wait = setInterval(() => {
