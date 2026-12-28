@@ -31,6 +31,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.6.4 (2026-12-28)
+
+- Fix: 0.6.3 didn't run, so the DKS Scripts menu items and Alt+/ were missing. They're back.
+
 ### 0.6.3 (2026-12-28)
 
 - **Key list on / (Laptop/Desktop):** hold / (with or without Shift) on a puzzle to see every key, the site's and those of each script that's on; let go and it closes. Tap / instead to keep it open until Esc, / again, its ✕ or a click. In a pop-up, that pop-up's own keys come first. In the list, I opens the site's own instructions. The list fits the window: three columns, then smaller text, and it scrolls only as a last step.
