@@ -2796,21 +2796,34 @@ async function runPeersScenario(page, t) {
   const noteRed = await page.evaluate(([r, c]) => [...DKS.puzzle.board._cells[r][c].element[0].querySelectorAll('.dksm-note-clash')].map((e) => e.textContent).join(), pick.C);
   add('a note that a placed digit rules out turns red (that digit only)', noteRed === String(pick.d), `red notes "${noteRed}"`);
   // 0.2.0: X takes the red note digits out of the selected cell (one Undo step), and does nothing on a big selection.
+  // 0.2.1: a last note left becomes the value; two cells that see each other and would get the same digit stay notes.
   if (!touch) {
-    const marks = (rc) => page.evaluate(([r, c]) => DKS.puzzle.board._cells[r][c].pencilMarks.join(''), rc);
+    const state = (rc) => page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; return x.value + '/' + x.pencilMarks.join(''); }, rc);
+    const other = pick.d === 9 ? 8 : 9;
     await tapCell(pick.C);
     await key('x');
-    const zapped = await marks(pick.C);
+    const zapped = await state(pick.C);
     await undo();
     await page.waitForTimeout(120);
-    const back = await marks(pick.C);
+    const back = await state(pick.C);
     await page.evaluate(() => { const b = DKS.puzzle.board; b._removeHighlightFromHighlightedCells(); b.highlightedCells = [].concat(...b._cells); b._drawHighlightedCells(); DKS.puzzle.updateControlsBasedOnHighlightedCells(); });
     await key('x');
-    const big = await marks(pick.C);
+    const big = await state(pick.C);
+    // C and B's row neighbour... use C and another empty cell in C's row, both noted only "other": neither is placed.
+    const twin = await page.evaluate(([[r, c], o]) => { const b = DKS.puzzle.board; const C = b._cells[r][c];
+      const T = b._cells[r].find((x) => x !== C && !x.value && !x.isValueFixed && !x.pencilMarks.length);
+      if (!T) return null;
+      C.pencilMarks = [o]; T.pencilMarks = [o]; C.render(); T.render();
+      b._removeHighlightFromHighlightedCells(); b.highlightedCells = [C, T]; b._drawHighlightedCells(); DKS.puzzle.updateControlsBasedOnHighlightedCells();
+      return [T.row, T.column]; }, [pick.C, other]);
+    await key('x');
+    const twins = twin ? (await state(pick.C)) + ' ' + (await state(twin)) : 'none';
+    if (twin) await page.evaluate(([[r, c], [tr, tc], d, o]) => { const b = DKS.puzzle.board; b._cells[tr][tc].pencilMarks = []; b._cells[tr][tc].render();
+      b._cells[r][c].pencilMarks = [d, o]; b._cells[r][c].render(); DKS.puzzle.updateControlsBasedOnHighlightedCells(); }, [pick.C, twin, pick.d, other]);
     await tapCell(pick.C);
-    const other = String(pick.d === 9 ? 8 : 9);
-    add('X removes only the red note from the selected cell; Undo puts it back; X does nothing with the whole grid selected',
-      zapped === other && back.length === 2 && big.length === 2, `after X "${zapped}", after Undo "${back}", whole grid "${big}"`);
+    add('X removes the red note and places the last note as the value; Undo puts it back; nothing with the whole grid selected; two cells that see each other stay notes',
+      zapped === other + '/' && back === '0/' + [pick.d, other].join('') && big === back && (twins === 'none' || twins === `0/${other} 0/${other}`),
+      `after X "${zapped}", after Undo "${back}", whole grid "${big}", twins "${twins}"`);
   }
   // Remove A's digit: the note is fine again.
   await tapCell(pick.A);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.2
+// @version      0.6.3
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -394,7 +394,7 @@
       howto: [
         'Tap a cell: its row, column and box turn pale green, its cage a little stronger.',
         'Red marks a clash in what you have entered, not whether a digit is right.',
-        'With a keyboard, press X to remove the red notes from the cell you are on (or the selected cells), then move on with the arrows.',
+        'With a keyboard, press X to remove the red notes from the cell you are on (or the selected cells); a last note left becomes the value. Then move on with the arrows.',
       ],
       subs: {
         peers: ['Tint the selected cell’s row, column, box and cage', 'Pale green on the row, column and box of the last cell tapped, stronger on its cage.'],
@@ -403,7 +403,7 @@
         noteClash: ['Red notes that a placed digit rules out', 'A note digit that a placed digit in the same row, column, box or cage rules out turns red.'],
         cageSets: ['Red notes that a naked set in a cage rules out', 'Off to start. When cells of one cage are noted with only as many digits as cells (two cells noted 2 5, or three noted 1 2, 2 3, 1 3), those digits turn red in the rest of the cage, and in the rest of any row, column or box holding all those cells. A whole cage noted down to one combination counts too, such as a 2-cell 17 noted 8 9. It reads only your notes, as you wrote them, so it trusts them.'],
         houseSets: ['Red notes that a naked set across cages rules out', 'Off to start. The same for cells in one row, column or box but in different cages: two cells noted only 2 5 turn the 2s and 5s red in the rest of that row, column or box. Pairs, triples and quads.'],
-        zapKey: ['X removes the red notes from the selected cells', 'On Laptop/Desktop (or with a keyboard): press X to take the red note digits out of the cell you are on, or out of the selected cells, and leave the other notes alone. Near the end of a puzzle, move with the arrows and press X in each cell. It works on up to 9 cells at a time, so it never clears the whole grid in one press. Undo puts them back.'],
+        zapKey: ['X removes the red notes from the selected cells', 'On Laptop/Desktop (or with a keyboard): press X to take the red note digits out of the cell you are on, or out of the selected cells, and leave the other notes alone. If one note is left, it becomes the cell's value (a cell with just one note gets it too), unless two selected cells that see each other would get the same digit. Near the end of a puzzle, move with the arrows and press X in each cell. It works on up to 9 cells at a time, so it never clears the whole grid in one press. Undo puts them back.'],
       },
     },
     'innies-outies': {
@@ -1349,7 +1349,7 @@
     ['Entry modes', '\u270e', 'entry-modes', [['A', 'Numbers', 'keyboard'], ['S', 'Corner marks', 'keyboard'], ['D', 'Colours', 'keyboard']]],
     ['Long-press menu', '\u2630', 'long-press-menu', [['L', 'Menu for the cursor cell (or right-click a cell)', 'rightClick']]],
     ['Cell notes', '\u2709', 'cell-notes', [['N', 'Notes: the selection\'s note, or a new one']]],
-    ['Peers and conflicts', '\u25ce', 'peers-conflicts', [['X', 'Remove the red notes from the selected cells', 'zapKey']]],
+    ['Peers and conflicts', '\u25ce', 'peers-conflicts', [['X', 'Remove the red notes; a last note becomes the value', 'zapKey']]],
     ['Snapshots', '\u2398', 'snapshots', [['Z', 'The list', 'keys'], ['Alt+N', 'Take a snapshot', 'keys'], ['Alt+Backspace', 'Roll back', 'keys']]],
     ['P-lock', '\u{1F512}\ufe0e', 'p-lock', [['Alt+P', 'Lock pencil marks or values']]],
     ['Advanced calculator', '\u2211', 'advanced-calculator', [['Shift+K', 'Open it']]],

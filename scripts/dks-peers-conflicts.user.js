@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Peers and conflicts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.0
+// @version      0.2.1
 // @description  On Daily Killer Sudoku: tint the selected cell's row, column, box and cage, and show rule breaks in your own entries in red (repeated digits, cages that add up wrong, notes that clash with a placed digit).
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -33,7 +33,8 @@
 //   the tints and red digits follow every tap, key, Undo or Fill. The site's routines still run first,
 //   unchanged, and an error in this script can't stop them.
 // - Keys: X (Laptop/Desktop, or any layout with a keyboard) removes the red note digits from the selected cells,
-//   at most 9 cells at a time, as one Undo step. That is the only change it ever makes to your entries.
+//   at most 9 cells at a time, and a cell left with one note gets it as its value, as one Undo step. That is the
+//   only change it ever makes to your entries.
 //
 // HOW IT WORKS, in more detail
 // ============================================================================================
@@ -324,29 +325,54 @@
     const cur = board._currentCursor;
     return cur && typeof cur === 'object' && 'row' in cur ? [cur] : [];
   }
-  // Returns how many note digits went, or -1 when the selection is too big.
+  // A cell left with one note (and no question mark) gets it as its value, as the site does when you take away a note.
+  const lonely = (c) => !c.value && !c.isValueFixed && Array.isArray(c.pencilMarks) && c.pencilMarks.length === 1 && !c._addQuestionMarkToPencilMarks;
+  // Returns how many cells changed, or -1 when the selection is too big.
   function zapRed() {
     const p = W.DKS && W.DKS.puzzle;
     const board = p && p.board;
     if (!board || !canPlay(p) || typeof p.addCellsToUndoList !== 'function') return 0;
+    const n = board.size;
     const cells = zapCells(board);
     if (cells.length > ZAP_MAX) return -1;
-    const hit = cells.filter((c) => !c.value && !c.isValueFixed && Array.isArray(c.pencilMarks) && noteClash.has(c)
-      && c.pencilMarks.some((d) => noteClash.get(c).has(d)));
-    if (!hit.length) return 0;
-    const list = new W.Array();
-    for (const c of hit) list.push(c);
-    p.addCellsToUndoList(list); // one Undo step: the site records each cell as it is now
-    let gone = 0;
-    for (const c of hit) {
+    const open = (c) => !c.value && !c.isValueFixed && Array.isArray(c.pencilMarks);
+    // What each cell keeps once its red notes go.
+    const plan = new Map();
+    for (const c of cells) {
+      if (!open(c)) continue;
       const red = noteClash.get(c);
-      for (let i = c.pencilMarks.length - 1; i >= 0; i--) if (red.has(c.pencilMarks[i])) { c.pencilMarks.splice(i, 1); gone += 1; }
+      const keep = red ? c.pencilMarks.filter((d) => !red.has(d)) : c.pencilMarks.slice();
+      if (keep.length !== c.pencilMarks.length || (keep.length === 1 && !c._addQuestionMarkToPencilMarks)) plan.set(c, keep);
+    }
+    // Cells that would get the same value while seeing each other stay as notes (the site does the same on a
+    // multi-cell entry), so one press never places a digit twice in a row, column, box or cage.
+    const promote = [...plan].filter(([c, keep]) => keep.length === 1 && !c._addQuestionMarkToPencilMarks);
+    const blocked = new Set();
+    for (const [a, ka] of promote) for (const [b, kb] of promote) if (a !== b && ka[0] === kb[0] && sees(a, b, n)) { blocked.add(a); blocked.add(b); }
+    for (const c of blocked) if (plan.get(c).length === c.pencilMarks.length) plan.delete(c); // nothing else to do there
+    if (!plan.size) return 0;
+    const list = new W.Array();
+    for (const c of plan.keys()) list.push(c);
+    p.addCellsToUndoList(list); // one Undo step: the site records each cell as it is now
+    let placed = false;
+    for (const [c, keep] of plan) {
+      c.pencilMarks.splice(0, c.pencilMarks.length, ...keep);
+      if (keep.length === 1 && !blocked.has(c) && !c._addQuestionMarkToPencilMarks) {
+        c.value = c.pencilMarks.pop();
+        c._underlinePencilMarks = false;
+        placed = true;
+      } else if (!keep.length) {
+        c._underlinePencilMarks = false;
+        c._addQuestionMarkToPencilMarks = false;
+      }
+      c.removeErrorTint();
       c.render();
     }
     p._hasChangedSinceLastSave = true;
+    if (placed && typeof board.checkIfSolved === 'function') { try { board.checkIfSolved(true); } catch (e) { /* ignore */ } }
     if (typeof p.updateControlsBasedOnHighlightedCells === 'function') p.updateControlsBasedOnHighlightedCells();
     else refresh();
-    return gone;
+    return plan.size;
   }
   function installZapKey() {
     window.addEventListener('keydown', (e) => {
