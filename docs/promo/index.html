@@ -26,16 +26,16 @@
   .promise div { border-top: 2pt solid var(--green); padding-top: 5pt; font-size: 10pt; }
   .promise b { display: block; font-size: 11pt; }
   ol.steps { margin: 0 0 10pt; padding-left: 18pt; }
-  ol.steps li { margin-bottom: 4pt; }
-  table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 8pt; }
-  th, td { text-align: left; padding: 2pt 6pt; border-bottom: 1px solid var(--line); vertical-align: top; }
+  ol.steps li { margin-bottom: 2pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 5pt; }
+  th, td { text-align: left; padding: 1pt 6pt; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--soft); font-weight: 600; font-size: 9pt; }
   code, .key { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 9.5pt; }
   .key { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3pt; padding: 0 3pt; white-space: nowrap; }
   .link { font-family: Consolas, Menlo, monospace; font-size: 7.8pt; word-break: break-all; background: var(--tint); padding: 5pt 8pt; border-radius: 4pt; margin: 3pt 0 6pt; }
   .foot { position: absolute; left: 0.65in; right: 0.65in; bottom: 0.45in; font-size: 8.5pt; color: var(--soft); border-top: 1px solid var(--line); padding-top: 6pt; }
   .foot a { color: var(--green); }
-  .back { font-size: 10pt; }
+  .back { font-size: 10pt; line-height: 1.35; padding-top: 0.45in; }
   .back p { margin-bottom: 6pt; }
   .back h2 { font-size: 14pt; margin-bottom: 4pt; }
 </style>
@@ -60,7 +60,7 @@
     <div class="card"><h3>Advanced calculator</h3><p>The possible digits for any group of cells, even across cages, from your notes and the board.</p></div>
     <div class="card"><h3>Peers and conflicts</h3><p>Tints the cell's row, column, box and cage, and shows clashes in your entries in red.</p></div>
     <div class="card"><h3>Shortcuts</h3><p>Redo, select a whole unit by key, show every cell with a digit, and fade by key or tab.</p></div>
-    <div class="card"><h3>Long-press menu</h3><p>On Touchscreen, long-press a cell to select or clear a unit, write a note or open Mag.</p></div>
+    <div class="card"><h3>Long-press menu</h3><p>Long-press a cell, or right-click it, to select or clear a unit, write a note or open Mag.</p></div>
     <div class="card"><h3>Cell colours</h3><p>Colour any cells, several colours to a cell, under the digits and cage lines.</p></div>
     <div class="card"><h3>Corner marks</h3><p>Corner pencil marks, as in Snyder notation, beside the site's own marks.</p></div>
     <div class="card"><h3>Entry modes</h3><p>The number keys give colours or corner marks: hold a key, or press A, S or D.</p></div>
@@ -98,15 +98,18 @@
   <table>
     <colgroup><col style="width:30%"><col style="width:47%"><col style="width:23%"></colgroup>
     <tr><th>Key</th><th>What it does</th><th>Script</th></tr>
+    <tr><td><span class="key">/</span></td><td>Every key, in one list (hold, or tap to keep)</td><td>Settings</td></tr>
     <tr><td><span class="key">Shift+Backspace</span></td><td>Redo (Backspace is the site's Undo)</td><td>Shortcuts</td></tr>
     <tr><td><span class="key">R</span> <span class="key">I</span> <span class="key">B</span> <span class="key">G</span></td><td>Select the cell's row, column, box or cage</td><td>Shortcuts</td></tr>
-    <tr><td><span class="key">Alt</span> / <span class="key">Shift+Alt</span> + 1 to 9</td><td>Fade every combination with / without that digit</td><td>Shortcuts</td></tr>
+    <tr><td><span class="key">Alt</span> / <span class="key">Shift+Alt</span> + 1 to 9</td><td>Fade combinations with / without that digit</td><td>Shortcuts</td></tr>
     <tr><td><span class="key">T</span> / <span class="key">K</span></td><td>Pause or start the timer / open the Calculator</td><td>Shortcuts</td></tr>
-    <tr><td><span class="key">Alt+N</span> / <span class="key">Alt+Backspace</span></td><td>Take a snapshot / roll back to it</td><td>Snapshots</td></tr>
+    <tr><td><span class="key">Alt+N</span> / <span class="key">Alt+Backspace</span></td><td>Take a snapshot / roll back (Z: the list)</td><td>Snapshots</td></tr>
     <tr><td><span class="key">Alt+P</span></td><td>Entry lock: Normal, Value lock, Pencil lock</td><td>P-lock</td></tr>
     <tr><td><span class="key">Shift+K</span></td><td>Advanced calculator for the selected cells</td><td>Advanced calculator</td></tr>
     <tr><td><span class="key">N</span></td><td>Write a note for the selected cells</td><td>Cell notes</td></tr>
-    <tr><td><span class="key">A</span> / <span class="key">S</span> / <span class="key">D</span></td><td>Number keys give numbers / corners / colours</td><td>Entry modes</td></tr>
+    <tr><td><span class="key">A</span> / <span class="key">S</span> / <span class="key">D</span></td><td>Number keys: numbers / corners / colours</td><td>Entry modes</td></tr>
+    <tr><td><span class="key">X</span></td><td>Take the red notes out of the selected cells</td><td>Peers and conflicts</td></tr>
+    <tr><td><span class="key">L</span></td><td>The long-press menu at the cursor</td><td>Long-press menu</td></tr>
     <tr><td><span class="key">M</span></td><td>Mag: a close-up of the cursor's box</td><td>Magnify</td></tr>
   </table>
   <p style="font-size:10pt;color:var(--soft)">On Touchscreen: long-press a cell to select or clear a unit, write a note or open Mag; hold a number key for its colour or corner mark; double-tap a digit to show its cells; Redo sits beside Undo.</p>
