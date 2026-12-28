@@ -2795,6 +2795,23 @@ async function runPeersScenario(page, t) {
   await page.waitForTimeout(120);
   const noteRed = await page.evaluate(([r, c]) => [...DKS.puzzle.board._cells[r][c].element[0].querySelectorAll('.dksm-note-clash')].map((e) => e.textContent).join(), pick.C);
   add('a note that a placed digit rules out turns red (that digit only)', noteRed === String(pick.d), `red notes "${noteRed}"`);
+  // 0.2.0: X takes the red note digits out of the selected cell (one Undo step), and does nothing on a big selection.
+  if (!touch) {
+    const marks = (rc) => page.evaluate(([r, c]) => DKS.puzzle.board._cells[r][c].pencilMarks.join(''), rc);
+    await tapCell(pick.C);
+    await key('x');
+    const zapped = await marks(pick.C);
+    await undo();
+    await page.waitForTimeout(120);
+    const back = await marks(pick.C);
+    await page.evaluate(() => { const b = DKS.puzzle.board; b._removeHighlightFromHighlightedCells(); b.highlightedCells = [].concat(...b._cells); b._drawHighlightedCells(); DKS.puzzle.updateControlsBasedOnHighlightedCells(); });
+    await key('x');
+    const big = await marks(pick.C);
+    await tapCell(pick.C);
+    const other = String(pick.d === 9 ? 8 : 9);
+    add('X removes only the red note from the selected cell; Undo puts it back; X does nothing with the whole grid selected',
+      zapped === other && back.length === 2 && big.length === 2, `after X "${zapped}", after Undo "${back}", whole grid "${big}"`);
+  }
   // Remove A's digit: the note is fine again.
   await tapCell(pick.A);
   await digit(pick.d); // toggles it off
