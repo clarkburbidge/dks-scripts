@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Shortcuts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.0
+// @version      0.6.1
 // @description  On Daily Killer Sudoku: Redo, select a row/column/box/cage, show every cell with a digit, fade combinations by key, and keys for Pause, Calculator and Start Again, listed with the site's own keyboard shortcuts. Touchscreen: Redo next to Undo, double-tap a digit.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -666,6 +666,16 @@
       if (k === 'ArrowDown' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && on('panelKeys')) {
         const first = panelStops('calc')[0];
         if (first && first.classList.contains('combination-container')) { handOver(first); return true; }
+      }
+      // Tab from Size: the site draws the combinations again as the box is left, so the one Tab would land on is
+      // gone and the keyboard ended up on the second. Go to the first, once they are drawn.
+      if (k === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && on('panelKeys') && a.id === 'calculatorSizeInput') {
+        try { a.dispatchEvent(new Event('change', { bubbles: true })); } catch (err) { /* ignore */ }
+        setTimeout(() => {
+          const first = panelStops('calc').find((x) => x.classList.contains('combination-container'));
+          if (first) handOver(first);
+        }, 0);
+        return true;
       }
       return false;
     }

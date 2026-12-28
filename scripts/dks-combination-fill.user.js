@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Combination-aware Fill
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.3.3
+// @version      0.4.0
 // @description  On Daily Killer Sudoku, Fill (button or F) only enters digits from the combinations you haven't faded in the Combinations panel, or from the Calculator when you set it for the selected cells (narrowed to each cell's cage). The Calculator is outlined green while Fill will use it.
 // @author       KillerFun
 // @copyright    2026, Clark Burbidge (KillerFun)
@@ -22,12 +22,14 @@
 // The site's Fill (the Fill button, or F) writes every digit a cell's cage could hold, even from
 // combinations you have faded in the Combinations panel. With this script, Fill only uses the
 // combinations you haven't faded, or the Calculator's combinations when you set it for the
-// selected cells. The Calculator gets a green outline while Fill will use it.
+// selected cells. The Calculator gets a green outline while Fill will use it. F also fills from inside
+// the Calculator (its boxes or its combinations), and the keyboard goes back to the grid.
 //
 // WHAT IT TOUCHES (a summary for anyone checking the code before installing)
 // - Network: none. It never sends or fetches anything.
 // - Storage: one Tampermonkey value, 'dksm.comboFill', holding its two on/off settings. Nothing else.
 // - The page: one small style (the green outline) and a class on the Calculator to switch it on.
+// - Keys: F while the keyboard is in the Calculator fills the selected cells from it (the site's own Fill).
 //   It also uses the hidden #dksm-bus element that the DKS Scripts settings panel shares.
 // - The site's code: it wraps the site's own Fill for one cell at a time. The site still does the
 //   writing, the Undo record and the redraw; this script only chooses which digits are offered.
@@ -164,8 +166,12 @@
       // not the board: no outline until Enter (or a tap elsewhere) takes it out.
       // On the desktop layout F is the only way to Fill, and the site ignores keys until the board has focus
       // (a click on the board or the panels gives it; a click elsewhere on the page takes it away).
+      // 0.4.0: F also fills from inside the Calculator (see installCalcF), so the keyboard there counts too.
       const keysOnly = document.documentElement.classList.contains('desktop-layout');
-      ready = selected.length > 0 && !typingInCalculator(dks) && !(keysOnly && dks.puzzle._isInFocus === false)
+      // On a touch layout with no keyboard, Fill is the button, which a box being typed in still takes.
+      const html = document.documentElement.classList;
+      const inCalc = keyboardInCalculator() && (keysOnly || html.contains('keyboard-layout') || !typingInCalculator(dks));
+      ready = selected.length > 0 && (inCalc || (!typingInCalculator(dks) && !(keysOnly && dks.puzzle._isInFocus === false)))
         && !!calculatorCombos(dks, selected);
     }
     if (el.classList.contains(READY_CLASS) !== ready) el.classList.toggle(READY_CLASS, ready);
@@ -176,6 +182,54 @@
     try { if (calc && typeof calc.isFocusInInputs === 'function') return !!calc.isFocusInInputs(); } catch (e) { /* fall through */ }
     const el = document.activeElement;
     return !!(el && el.closest && el.closest('#puzzleCalculator') && /^(INPUT|TEXTAREA)$/.test(el.tagName));
+  }
+  // True while the keyboard is anywhere in the Calculator (its Sum or Size box, or one of its combinations).
+  // A fade redraws the combinations, and the one that had the keyboard goes, leaving it on the page itself: until
+  // the grid or something else takes it, it still counts as in the Calculator.
+  let calcHadKeys = false;
+  const inCalcEl = (el) => !!(el && el !== document.body && el.closest && el.closest('#puzzleCalculator'));
+  document.addEventListener('focusin', (e) => { calcHadKeys = inCalcEl(e.target); }, true);
+  document.addEventListener('mousedown', (e) => { if (!inCalcEl(e.target)) calcHadKeys = false; }, true);
+  function keyboardInCalculator() {
+    const el = document.activeElement;
+    if (inCalcEl(el)) return true;
+    const p = W.DKS && W.DKS.puzzle;
+    if (!calcHadKeys || (el && el !== document.body) || !p || p._isInFocus !== false) return (calcHadKeys = false);
+    return true;
+  }
+  // F inside the Calculator (Clark, Dec 28): fill the selected cells from it, with no Esc first, and give the grid
+  // the keyboard back. A box being typed in is left first, so the site takes in its total or size.
+  function fillFromCalculator() {
+    const dks = W.DKS;
+    const p = dks && dks.puzzle;
+    const board = p && p.board;
+    const FILL = dks && dks.Constants && dks.Constants.NUMBER_PAD_BUTTON_FILL;
+    if (!board || typeof board._toggleValueInHighlightedCells !== 'function' || typeof FILL !== 'number') return;
+    watchCalculator();
+    const selected = Array.isArray(board.highlightedCells) ? board.highlightedCells : [];
+    if (!selected.length || !calculatorCombos(dks, selected)) return;
+    try { if (typeof p.focus === 'function' && !p.hasBeenSolved) p.focus(); } catch (e) { /* ignore */ }
+    if ('_isInFocus' in p) p._isInFocus = true;
+    board._toggleValueInHighlightedCells(FILL);
+    if (typeof p.updateControlsBasedOnHighlightedCells === 'function') p.updateControlsBasedOnHighlightedCells();
+    updateReady();
+  }
+  function installCalcF() {
+    window.addEventListener('keydown', (e) => {
+      if (!settings.enabled || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) return;
+      if (!(e.key === 'f' || e.key === 'F' || e.code === 'KeyF') || !keyboardInCalculator()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const a = document.activeElement;
+      const typing = a && /^(INPUT|TEXTAREA)$/.test(a.tagName);
+      if (typing) {
+        // Leaving the box makes the site take in what was typed; then fill.
+        try { a.dispatchEvent(new Event('change', { bubbles: true })); a.blur(); } catch (err) { /* ignore */ }
+        setTimeout(() => { try { fillFromCalculator(); } catch (err) { /* ignore */ } }, 0);
+      } else {
+        try { if (a && a.blur) a.blur(); fillFromCalculator(); } catch (err) { /* ignore */ }
+      }
+    }, true);
   }
   // Add the outline's style to the page once: 3px of the logo green inside the Calculator's edge.
   function addReadyStyle() {
@@ -303,6 +357,7 @@
   // Calculator green whenever Fill would use it: four times a second, and straight after any tap, click or key.
   // These checks only read the page; the only thing they change is the outline.
   addReadyStyle();
+  installCalcF();
   const tick = () => { try { watchCalculator(); updateReady(); } catch (e) { /* ignore */ } };
   setInterval(tick, 250);
   ['input', 'change', 'click', 'keyup', 'touchend', 'mouseup', 'focusin', 'focusout'].forEach((t) => document.addEventListener(t, () => setTimeout(tick, 0), true));

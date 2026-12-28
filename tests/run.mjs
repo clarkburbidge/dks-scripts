@@ -444,7 +444,9 @@ async function runFillScenario(page, t) {
       await page.keyboard.type(String(pair.sum));
       await page.waitForTimeout(400);
       const typing = await page.evaluate(() => ({ focus: document.activeElement && document.activeElement.id, sum: DKS.puzzle._calculator._sum, sel: DKS.puzzle.board.highlightedCells.length }));
-      add('no green outline while the cursor is still in the Sum box', !(await calcReady()), JSON.stringify(typing));
+      // 0.4.0: with a keyboard (Laptop/Desktop, Touchscreen with keyboard) F fills from the box, so it is outlined there.
+      const keyed = t.layout !== 'touch'; // desktop, desktop-on-mobile, touch-keyboard
+      add(keyed ? 'green outline in the Sum box too, where F now fills' : 'no green outline while the cursor is still in the Sum box', (await calcReady()) === keyed, JSON.stringify(typing));
       await page.keyboard.press('Enter');
       await page.waitForTimeout(400);
       const entered = await page.evaluate(() => ({ inFocus: DKS.puzzle._isInFocus, calcMode: DKS.puzzle._isInCalculatorMode, focus: document.activeElement && document.activeElement.id, sum: DKS.puzzle._calculator._sum, sel: DKS.puzzle.board.highlightedCells.length }));
@@ -521,6 +523,38 @@ async function runFillScenario(page, t) {
     add('two cages: each cell uses its own cage', sameDigits(got[0], two.wantA) && sameDigits(got[1], two.wantB),
       `want ${fmtDigits(two.wantA)} + ${fmtDigits(two.wantB)}, got ${show(got)}`);
     await page.evaluate((rc) => { DKS.puzzle.undo(); DKS.puzzle.board._cells[rc[0]][rc[1]].cage.combinations.enableAll(); }, cage.cells[0]);
+  }
+  // 8. 0.4.0, Laptop/Desktop: F inside the Calculator fills (no Esc first), from its Size box and from a combination.
+  if (t.layout === 'desktop') {
+    const sum = await page.evaluate((rc) => DKS.puzzle.board._cells[rc[0]][rc[1]].cage.sum, cage.cells[0]);
+    const setCalc = async () => {
+      await select(cage.cells);
+      await page.fill('#calculatorSumInput', '');
+      await page.fill('#calculatorSizeInput', '');
+      await page.focus('#calculatorSumInput'); // as Shortcuts' , does (a click would clear the selection on the site)
+      await page.keyboard.type(String(sum));
+      await page.keyboard.press('Tab');
+      await page.keyboard.type(String(cage.cells.length));
+    };
+    await setCalc();
+    await page.keyboard.press('f');
+    await page.waitForTimeout(200);
+    const fromBox = await read(cage.cells);
+    const back = await page.evaluate(() => DKS.puzzle._isInFocus !== false && !document.activeElement.closest('#puzzleCalculator'));
+    await page.evaluate(() => DKS.puzzle.undo());
+    await setCalc();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    await page.locator('#puzzleCalculator .combination-container').first().focus();
+    await page.waitForTimeout(300);
+    const green = await calcReady();
+    await page.keyboard.press('f');
+    await page.waitForTimeout(200);
+    const fromCombo = await read(cage.cells);
+    await page.evaluate(() => { DKS.puzzle.undo(); DKS.puzzle._calculator._onSizeChanged(0); });
+    add('F inside the Calculator fills from it (Size box, and a focused combination, outlined green); the grid gets the keyboard back',
+      allMatch(fromBox, cage.all) && allMatch(fromCombo, cage.all) && green && back,
+      `want ${fmtDigits(cage.all)}, from box ${show(fromBox)}, from combination ${show(fromCombo)}, green ${green}, back ${back}`);
   }
   return checks;
 }
