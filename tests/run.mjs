@@ -20,6 +20,7 @@
 // Results: results/report.html (open in a browser), results/results.json, results/<...>.png
 import { chromium, firefox, webkit } from 'playwright';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,12 @@ const opt = (name) => (args.find((a) => a.startsWith('--' + name + '=')) || '').
 const flag = (name) => args.includes('--' + name);
 const scriptFile = path.resolve(here, args.find((a) => !a.startsWith('--')) || '../scripts/dks-mobile-info-bar.user.js');
 const userscript = fs.readFileSync(scriptFile, 'utf8');
+// Every script in scripts/ must at least parse: one stray quote stops a whole script (Settings 0.6.3 did, Dec 28).
+for (const f of fs.readdirSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts')).filter((x) => x.endsWith('.user.js'))) {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', f);
+  try { new vm.Script('(function(){' + fs.readFileSync(file, 'utf8') + '\n})', { filename: file }); }
+  catch (e) { console.error(`${f} does not parse: ${e.message}`); process.exit(1); }
+}
 const SCRIPT = path.basename(scriptFile).replace(/\.user\.js$/, '');
 const IS_BORDER = SCRIPT === 'dks-signed-out-border';
 const IS_FILL = SCRIPT === 'dks-combination-fill';
