@@ -55,6 +55,7 @@ const IS_COLOURS = SCRIPT === 'dks-cell-colours';
 const IS_CORNERS = SCRIPT === 'dks-corner-marks';
 const IS_ENTRY = SCRIPT === 'dks-entry-modes';
 const IS_MAG = SCRIPT === 'dks-magnify';
+const IS_SITEFIX = SCRIPT === 'dks-site-fixes';
 // Which profiles the smoke test covers: the border script needs a signed-in page too.
 const SMOKE_PROFILES = IS_BORDER ? ['signed-out', 'free'] : ['signed-out'];
 const outDir = path.join(here, 'results');
@@ -4618,6 +4619,27 @@ async function runTask(browser, t) {
     } else if (IS_CALC) {
       await page.waitForFunction(() => DKS.Board.prototype.clearHighlightedCells.__dksmCalcKeep, null, { timeout: 10000 });
       result.checks = await runCalcScenario(page, t);
+      after = await page.evaluate(measure);
+      result.checks.push({ name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' });
+    } else if (IS_SITEFIX) {
+      // Site fixes 0.1.0: the Calculator's boxes step by 1 (the site sets 0.1); switched off, the site's step is back.
+      await page.waitForTimeout(500);
+      const steps = () => page.evaluate(() => ['calculatorSumInput', 'calculatorSizeInput'].map((i) => { const e = document.getElementById(i); return e ? e.getAttribute('step') : 'none'; }).join(','));
+      const fixed = await steps();
+      let bumped = null;
+      if (!t.vp.mobile) {
+        await page.evaluate(() => { const e = document.getElementById('calculatorSumInput'); e.value = '8'; e.focus(); });
+        await page.keyboard.press('ArrowUp');
+        bumped = await page.evaluate(() => document.getElementById('calculatorSumInput').value);
+        await page.evaluate(() => { const e = document.getElementById('calculatorSumInput'); e.value = ''; e.blur(); });
+      }
+      await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-site-fixes', JSON.stringify({ id: 'site-fixes', values: { calcStep: false }, n: 1 })));
+      await page.waitForTimeout(200);
+      const off = await steps();
+      result.checks = [
+        { name: 'Calculator boxes step by 1' + (bumped === null ? '' : ' (up arrow on 8 gives 9)'), ok: fixed === '1,1' && (bumped === null || bumped === '9'), detail: `steps ${fixed}, after up arrow ${bumped}` },
+        { name: 'switched off, the site\'s own step is back', ok: off !== '1,1' && !/none/.test(off), detail: off },
+      ];
       after = await page.evaluate(measure);
       result.checks.push({ name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' });
     } else if (IS_HUB) {

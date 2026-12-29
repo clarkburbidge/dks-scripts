@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.5
+// @version      0.6.6
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -236,6 +236,7 @@
     { id: 'corner-marks', name: 'Corner marks', url: GIST + '6311cd09c98c0e142b5cdda6132ae7a7/raw/dks-corner-marks.user.js' },
     { id: 'entry-modes', name: 'Entry modes', url: GIST + 'e63edd6c4cdc7752190ccd6416d1a7c3/raw/dks-entry-modes.user.js' },
     { id: 'magnify', name: 'Magnify', url: GIST + '56788b4dafc7454c6700ad1b228e46e0/raw/dks-magnify.user.js' },
+    { id: 'site-fixes', name: 'Site fixes', url: '' }, // gist to come
   ];
 
   // What each script does and how to use it, for the Instructions tab (shown whether installed or not).
@@ -316,6 +317,16 @@
       ],
       subs: {
         autoSize: ['Fill in the size from the selected cells', 'Tapping the total box with cells selected puts their number in the size box, if it is empty or was filled in this way. A size you typed yourself is left alone.'],
+      },
+    },
+    'site-fixes': {
+      about: 'Small, temporary fixes for faults in the site itself. When the site fixes one, its fix here stops doing anything; once they all have, you can delete this script.',
+      howto: [
+        'Install it and leave it on: each fix acts only while the site still has that fault.',
+        'Switch a fix off below to see the site as it is without it.',
+      ],
+      subs: {
+        calcStep: ['Calculator up and down buttons move by 1, not 0.1', 'The site sets the Calculator\'s total and size boxes to go up and down in steps of 0.1, so the up and down buttons and arrow keys give 8.1, 8.2 and so on. This makes them go by 1. If the site already steps by whole numbers, it changes nothing.'],
       },
     },
     'long-press-menu': {
