@@ -4,9 +4,9 @@ Tampermonkey userscripts that add features and fun to solving puzzles on [Daily 
 
 DKS Scripts are unofficial and not associated with Daily Killer Sudoku, other than as a Patron, admirer and solver!
 
-**Use at your own risk.** DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from the links below, and read the code first if you can: it's all in [scripts/](scripts/), and Tampermonkey shows it before you install. Each script starts with a plain summary of what it does and what it touches (network, storage, the page), and has a short note above each part. They keep everything in your browser and send none of your data anywhere; Settings only reads each script's version from its install link.
+**Use at your own risk.** DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from the links below, and read the code first if you can: it's all in [scripts/](scripts/), and Tampermonkey shows it before you install. Each script starts with a plain summary of what it does and what it touches (network, storage, the page), and has a short note above each part. The scripts take or send no personal data. Everything stays in your browser unless you export your settings; Settings only reads each script's version from its install link.
 
-Help, requests and discussion: [DKS Scripts on Discord](https://discord.gg/4kxks2jU9b).
+Help, requests and discussion: [DKS Scripts on Discord](https://discord.gg/PhPAYWDnbw).
 
 ## Get started
 
@@ -18,27 +18,29 @@ Help, requests and discussion: [DKS Scripts on Discord](https://discord.gg/4kxks
 
 Scripts will notify of a new update in the Settings panel, and perform the update if the link is clicked. Settings and notes are kept in your browser only; Export and Import move them to another browser.
 
+On Laptop/Desktop, everything works by keyboard too. Hold or tap / on a puzzle for every key. Every DKS Scripts pop-up takes the keyboard when it opens: the arrows and Tab move, Enter presses, each button's underlined letter presses it, and Esc steps back one at a time, with your selection kept.
+
 ## The scripts
 
 | Script | What it does | Where |
 | --- | --- | --- |
-| Settings | The DKS Scripts panel: switch each script on or off, change its settings, install and update the others, export and import | Both |
+| Settings | The DKS Scripts panel: switch each script on or off, change its settings, install and update the others, export and import (Alt+/ opens it). Hold or tap / for a list of every key | Both |
 | Mobile info bar | A slim bar above the grid with the puzzle number, difficulty, date, average time and your play stats | Touchscreen |
 | Signed-out warning border | A red-orange border while you're signed out, so you know progress is only saved in this browser; green while signed in | Both |
 | Combination-aware Fill | Fill (or F) enters only the digits still possible: the combinations you haven't faded, or the Calculator's | Both |
 | Hide play buttons | Hide the play buttons you don't use, and switch off their keys | Both |
 | Calculator keeps selection | Tapping into the Calculator no longer clears your selected cells, and its size box fills in | Both |
-| Shortcuts | Redo (Shift+Backspace, or Redo beside Undo on Touchscreen), whole-unit selection keys (R, I, B, G), double-tap, fade keys (Alt plus any digit 1 to 9), button keys, Touchscreen tabs in Combinations (fade by the next digit, Show/Hide, Reset), and "Intro & Shortcuts" on Laptop/Desktop | Both |
-| Long-press menu | Long-press a cell to select or clear a row, column, box, cage, band or stack, write a note (with Cell notes) or open Mag (with Magnify); a tap selects when you lift your finger | Touchscreen |
+| Shortcuts | Redo (Shift+Backspace, or Redo beside Undo on Touchscreen), whole-unit selection keys (R, I, B, G), double-tap, fade keys (Alt plus any digit 1 to 9), button keys, , and . into the Calculator and Combinations, W to show a digit, Space to pick more cells, Touchscreen tabs in Combinations (fade by the next digit, Show/Hide, Reset), and "Intro & Shortcuts" on Laptop/Desktop | Both |
+| Long-press menu | Long-press a cell (Laptop/Desktop: right-click it, or press L) to select or clear a row, column, box, cage, band or stack, write a note (with Cell notes) or open Mag (with Magnify); a tap selects when you lift your finger | Both |
 | P-lock | Lock digit entry to values or to pencil marks: Alt+P, a long press on the ↑ promote button, or the "P ↗ P" tab beside ✎ | Both |
-| Snapshots | Save the grid before a guess and roll back in one tap; Undo reverses a rollback | Both |
-| Peers and conflicts | Tints the selected cell's row, column, box and cage, and shows clashes between your own entries in red | Both |
+| Snapshots | Save the grid before a guess and roll back in one tap; Undo reverses a rollback; Z opens the list | Both |
+| Peers and conflicts | Tints the selected cell's row, column, box and cage, and shows clashes between your own entries in red; X takes the red notes out of the selected cells | Both |
 | Innies and outies | Select whole rows, columns or boxes to see the innie and outie sums (the 45 rule), with those cells outlined | Both |
 | Cell notes | Write a note about any group of cells, marked on the grid with a coloured letter, and keep the Calculator with it | Both |
 | Cell colours | Colour any cells, several colours to a cell, under the digits and cage lines; the site's Clear takes them off too. Put in through Entry modes | Both |
 | Corner marks | Corner pencil marks, as in Snyder notation, beside the site's own marks in the middle; up to 7 in a cell, in a set order. Put in through Entry modes | Both |
 | Entry modes | Switch what the number keys give: digits, colours (with Cell colours) or corner marks (with Corner marks). Touchscreen: hold a number key, or use the colour and corner pads. Laptop/Desktop: A numbers, S corner marks, D colours | Both |
-| Magnify | Mag: a close-up of one box and the cells round it, about 1.8 times bigger, with everything still working in it. Touchscreen: long-press a cell, then Mag; tabs on the edges move the view. Laptop/Desktop: M, then Ctrl+arrows, Home, Page Up, End, Page Down or the mouse wheel | Both |
+| Magnify | Mag: a close-up of one box and the cells around it, about 1.8 times bigger, with all functions enabled in the zoom. Touchscreen: long-press a cell, then Mag; tabs on the edges move the view. Laptop/Desktop: M, then Ctrl+arrows, Home, Page Up, End, Page Down or the mouse wheel | Both |
 | Advanced calculator | The possible digits for any group of cells, even across cages (Shift+K), and write them back as notes | Both |
 
 *Where:* Touchscreen and Laptop/Desktop are the site's layouts; Both means every layout.
