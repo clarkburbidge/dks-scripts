@@ -6,7 +6,7 @@ Updated Dec 25, 2026 · Clark (@KillerFundoku on YouTube)
 
 The current list. The original Dec 4 plan follows below it as history.
 
-**Help, requests and discussion:** the DKS Scripts channel on the [Discord](https://discord.gg/4kxks2jU9b). Ask questions, report problems and suggest features there.
+**Help, requests and discussion:** the DKS Scripts channel on the [Discord](https://discord.gg/PhPAYWDnbw). Ask questions, report problems and suggest features there.
 
 ### Built (on main)
 
@@ -58,7 +58,7 @@ Nothing in the Dec 16 designs is built yet: Clark wants stills before builds. Th
 | Flash: Cell notes | A note icon when a note is saved or a Calculator snapshot is stored | Idea, Dec 15 (Clark considering) |
 | Flash: on/off toggles | Any script's on/off key or menu switch (e.g. Peers and conflicts, Innies and outies) shows its icon with on or off | Idea, Dec 15 (Clark considering) |
 | Feature requests from the DKS Facebook group | Go through the group's featured post that collects feature requests and add the ones that fit (no hints) to this list. Needs the post's text or a screenshot from Clark, since Facebook can't be read from here | To do |
-| DKS Scripts channel on the Discord | The place for help, requests and discussion about the scripts: https://discord.gg/4kxks2jU9b. Linked here; still to add to the README and the Settings panel | Link added Dec 14 |
+| DKS Scripts channel on the Discord | The place for help, requests and discussion about the scripts: https://discord.gg/PhPAYWDnbw. Linked here; still to add to the README and the Settings panel | Link added Dec 14 |
 | Rebind keys | Change any shortcut to a key you prefer, from the settings panel | Planned |
 | Same-digit highlight | Click a digit to light up every cell and note holding it (Shortcuts' "show a digit" covers part of this) | Done |
 | Other pages | My Puzzles defaults; home page tweaks | Planned |
