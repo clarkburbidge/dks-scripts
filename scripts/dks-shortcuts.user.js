@@ -1220,7 +1220,7 @@
     else showSign(sym, ch === null ? 'No combinations' : 'Nothing new', true);
   }
   // While − or ! is on (Clark, Jan 1): no sign over the number pad. The 1 to 9 area gets a green border and its
-  // keys read −1 to −9 or !1 to !9, so you can see the pad is taken and what each key does; the lock stays on
+  // keys read −1 to −9 or !1 to !9 (the pad is dark in both themes, so the bright green), so you can see the pad is taken and what each key does; the lock stays on
   // the tab. Without a number pad on screen the old sign shows over the grid instead.
   const PAD_EDGE_ID = 'dksm-pad-arm-edge';
   function drawPadArm(sym) {
@@ -1232,6 +1232,7 @@
       if (!b) continue;
       let l = b.querySelector(':scope > .dksm-pad-arm');
       if (!l) { l = document.createElement('span'); l.className = 'dksm-pad-arm'; b.appendChild(l); }
+      b.classList.add('dksm-pad-armed-key');
       l.textContent = sym + d;
       if (getComputedStyle(b).position === 'static') { b.style.position = 'relative'; b.dataset.dksmArmPos = '1'; }
       l.style.fontSize = Math.round(Math.min(b.getBoundingClientRect().height * 0.5, b.getBoundingClientRect().width * 0.42)) + 'px';
@@ -1245,6 +1246,7 @@
   function clearPadArm() {
     document.documentElement.classList.remove('dksm-pad-armed');
     for (const l of document.querySelectorAll('.dksm-pad-arm')) l.remove();
+    for (const b of document.querySelectorAll('.dksm-pad-armed-key')) b.classList.remove('dksm-pad-armed-key');
     for (const x of document.querySelectorAll('[data-dksm-arm-pos]')) { x.style.position = ''; delete x.dataset.dksmArmPos; }
     const e = document.getElementById(PAD_EDGE_ID);
     if (e) e.remove();
@@ -1383,12 +1385,10 @@
       .dksm-digit-placed { outline: 4px dashed #d0189c !important; outline-offset: -6px; } /* Clark, Jan 1: 4px, same as the dotted */
       .dksm-digit-note { outline: 4px dotted #d0189c !important; outline-offset: -6px; }
       html.dark-mode .dksm-digit-placed, html.dark-mode .dksm-digit-note { outline-color: #ff5fd2 !important; }
-      html.dksm-pad-armed [id^="numberPadButton"] > :not(.dksm-pad-arm):not([class*="dksm"]) { visibility: hidden !important; }
+      .dksm-pad-armed-key > :not(.dksm-pad-arm):not([class*="dksm"]) { visibility: hidden !important; }
       .dksm-pad-arm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
-        font-weight: 800; line-height: 1; font-family: system-ui, sans-serif; color: #227832; z-index: 2; }
-      html.dark-mode .dksm-pad-arm { color: #3fcf5a; }
-      #dksm-pad-arm-edge { position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box; border: 3px solid #227832; border-radius: 6px; }
-      html.dark-mode #dksm-pad-arm-edge { border-color: #2fa046; }
+        font-weight: 800; line-height: 1; font-family: system-ui, sans-serif; color: #3fcf5a; z-index: 2; }
+      #dksm-pad-arm-edge { position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box; border: 3px solid #2fa046; border-radius: 6px; }
       .dksm-scan { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
       .dksm-scan-line { background: rgba(208, 24, 156, .10); }
       .dksm-scan-box { background: rgba(208, 24, 156, .12); }
