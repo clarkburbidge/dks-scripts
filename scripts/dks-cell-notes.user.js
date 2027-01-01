@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.0
+// @version      0.6.1
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -60,7 +60,7 @@
 //             B's cells), opens B instead of starting a new note. Cells from two notes, or noted and plain
 //             cells together, start a new note. No selection: the list.
 //   Marks:    each note has a letter (A-Z without I and O, then AA, AB...) in one of six colours, drawn in the
-//             middle of the top edge of its cells (up to 3; more show 2 and a +), leaving the corners to Corner marks. Letters are never reused in a puzzle, so "see C" stays true.
+//             middle of the top edge of its cells (up to 3; more show 2 and a +), in the same spot in every cell unless a cage sum is really under them, leaving the corners to Corner marks. Letters are never reused in a puzzle, so "see C" stays true.
 //   List:     an accordion, one note open at a time; the open note's cells get a light tint in its colour.
 //             Tapping a cell that has notes offers "2 notes" (Touchscreen) or lists them first (Laptop/Desktop).
 //   Calculator: a note can keep the Calculator's size, sum and faded combinations, and put them back later.
@@ -461,19 +461,35 @@
   function notesAt(cell) {
     return data.notes.filter((n) => n.cells.some(([r, c]) => r === cell.row && c === cell.column));
   }
-  // The cells that show a cage sum (worked out once).
-  let sums = null;
+  // The cells that show a cage sum, with how far across the cell the sum reaches (0 to 1), worked out once.
+  // A cage with no known sum (some puzzle types hide them) draws nothing there, so it is left out.
+  let sums = null, sumCtx = null;
   function sumCells() {
     if (!sums) {
-      sums = new Set();
+      sums = new Map();
       const b = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
-      for (const cage of (b && b._cages) || []) if (cage && cage._cellThatWouldHoldSum) sums.add(cage._cellThatWouldHoldSum);
+      const K = (W.DKS && W.DKS.Constants) || {};
+      const cellSize = b && b.size && K.PUZZLE_BOARD_SIZE ? K.PUZZLE_BOARD_SIZE / b.size : 0;
+      for (const cage of (b && b._cages) || []) {
+        if (!cage || !cage._cellThatWouldHoldSum) continue;
+        if (typeof cage.hasKnownSum === 'function' ? !cage.hasKnownSum() : !cage.sum) continue;
+        // The site draws the sum at the cage margin in sans-serif, as tall as PUZZLE_CAGE_SUM_HEIGHT (10-19 one
+        // unit further left): measure the same text to see how far it reaches.
+        let reach = 0.35;
+        if (cellSize && K.PUZZLE_CAGE_SUM_HEIGHT) {
+          if (!sumCtx) sumCtx = document.createElement('canvas').getContext('2d');
+          sumCtx.font = Math.floor(K.PUZZLE_CAGE_SUM_HEIGHT) + 'px sans-serif';
+          const w = sumCtx.measureText(String(cage.sum)).width;
+          reach = ((K.PUZZLE_CAGE_MARGIN || 0) + w - (cage.sum >= 10 && cage.sum <= 19 ? 1 : 0)) / cellSize;
+        }
+        sums.set(cage._cellThatWouldHoldSum, reach);
+      }
     }
     return sums;
   }
   // Draw the letters of a cell's notes in the middle of its top edge (the corners are Corner marks'), after the
-  // site draws the cell. Up to 3 letters; more show the first 2 and a +. In a cell with a cage sum, one letter
-  // (and a + when there are more), right of the sum.
+  // site draws the cell. Up to 3 letters; more show the first 2 and a +. They move right of a cage sum only when
+  // the sum would be under them.
   function decorate(cell) {
     const el = cell && cell.element && cell.element[0];
     if (!el) return;
@@ -490,25 +506,44 @@
     if (!settings.marks || !here.length) return;
     const box = document.createElement('div');
     box.className = 'dksm-gn-marks';
-    // The cage sum sits top left on the canvas: in its cell the letters move right of it, with room for one.
-    let bySum = false;
-    try { bySum = sumCells().has(cell); } catch (e) { /* ignore */ }
-    if (bySum) box.classList.add('dksm-gn-by-sum');
-    const room = bySum ? 1 : 3;
-    const show = here.length > room ? here.slice(0, Math.max(1, room - 1)) : here;
-    for (const n of show) {
-      const s = document.createElement('span');
-      s.textContent = letter(n.id);
-      s.style.color = colour(n.id);
-      box.appendChild(s);
-    }
-    if (here.length > show.length) {
-      const s = document.createElement('span');
-      s.className = 'dksm-gn-more';
-      s.textContent = '+';
-      box.appendChild(s);
-    }
+    // The letters sit in the same spot in every cell. Only where the cage sum (top left) would really be
+    // under them do they move just right of it, and show fewer if they still don't fit.
+    let reach = 0;
+    try { reach = sumCells().get(cell) || 0; } catch (e) { /* ignore */ }
+    const fill = (room) => {
+      box.textContent = '';
+      const show = here.length > room ? here.slice(0, Math.max(1, room - 1)) : here;
+      for (const n of show) {
+        const s = document.createElement('span');
+        s.textContent = letter(n.id);
+        s.style.color = colour(n.id);
+        box.appendChild(s);
+      }
+      if (here.length > show.length) {
+        const s = document.createElement('span');
+        s.className = 'dksm-gn-more';
+        s.textContent = '+';
+        box.appendChild(s);
+      }
+    };
+    fill(3);
     el.appendChild(box);
+    if (!reach) return;
+    const cw = el.getBoundingClientRect().width;
+    if (!cw) { box.classList.add('dksm-gn-by-sum'); fill(1); return; } // can't measure: the old safe spot
+    const gap = 2;
+    const clear = () => {
+      const a = box.firstChild && box.firstChild.getBoundingClientRect();
+      return !a || a.left - el.getBoundingClientRect().left >= reach * cw + gap;
+    };
+    if (clear()) return;
+    box.classList.add('dksm-gn-by-sum');
+    box.style.left = Math.ceil(reach * cw + gap) + 'px';
+    for (const room of [3, 2, 1]) {
+      fill(room);
+      const r = box.lastChild.getBoundingClientRect().right - el.getBoundingClientRect().left;
+      if (r <= cw * 0.84 || room === 1) break; // keep clear of the top right corner (Corner marks)
+    }
   }
   // Draw the letters on every cell again.
   function decorateAll() {
@@ -1714,7 +1749,7 @@
       .dksm-gn-marks { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 40%; display: flex; justify-content: center;
         flex-wrap: wrap; gap: 1px 3px; font: 800 clamp(10px, 1.4vw + 5px, 15px)/1 system-ui, sans-serif;
         pointer-events: none; z-index: 3; }
-      .dksm-gn-marks.dksm-gn-by-sum { left: 62%; width: 24%; flex-wrap: nowrap; }
+      .dksm-gn-marks.dksm-gn-by-sum { left: 62%; width: auto; transform: none; flex-wrap: nowrap; justify-content: flex-start; }
       .dksm-gn-marks span { display: block; }
       .dksm-gn-marks .dksm-gn-more { color: #333; }
       html.dark-mode .dksm-gn-marks .dksm-gn-more { color: #ddd; }
