@@ -4651,7 +4651,7 @@ async function runCluesScenario(page, t) {
     return [...document.querySelectorAll('[data-ads-enabled], [id*="BannerAd"], [id*="Advert"], .adsbygoogle, #numberPadButton5')].map(r).concat(r(DKS.puzzle.board._element[0])).join(' ');
   });
   const type = async (r, c, text) => { await sel(r, c); await key('='); await page.keyboard.type(text); await key('Enter'); };
-  const sign = () => page.evaluate(() => { const a = document.getElementById('dksm-act-sign'); return a ? [...a.children].map((x) => x.textContent).join(' / ') + (/line-through/.test(a.firstChild.style.cssText) ? ' (grey)' : '') : ''; });
+  const sign = () => page.evaluate(() => { const a = document.getElementById('dksm-act-sign'); return a ? ['.dksm-sign-sym', '.dksm-sign-line'].map((q) => (a.querySelector(q) || {}).textContent).join(' / ') + (a.dataset.none ? ' (grey)' : '') : ''; });
 
   if (!info.gt) {
     await key('=');
@@ -4745,12 +4745,31 @@ async function runCluesScenario(page, t) {
   add('a change is one Undo step, and Redo puts it back', c1 === '9' && c2 === '7\u201311' && c3 === '9', `${c1} ${c2} ${c3}`);
   await page.evaluate(() => DKS.puzzle.undo()); await wait();
 
+  // 7b. A note letter stays in the middle of the top edge beside a ?. It is the first noted cell of the grid, which
+  // used to be placed beside the whole range.
+  const letters = (r, c) => page.evaluate(([r, c]) => {
+    const cell = DKS.puzzle.board._cells[r - 1][c - 1], el = cell.element[0], o = el.getBoundingClientRect();
+    const box = (x) => { const q = x.getBoundingClientRect(); return [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]; };
+    const ls = [...el.querySelectorAll('.dksm-gn-marks span')].map(box), ms = [...el.querySelectorAll('.dksm-cm')].map(box);
+    const hit = ls.some((a) => ms.some((b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1));
+    const reach = (__dksmCageClues.clueAt(cell) || { reach: 0 }).reach * o.width;
+    return { n: ls.length, marks: ms.length, off: ls.length ? Math.round(((ls[0][0] + ls[0][2]) / 2 - o.width / 2) * 10) / 10 : null, hit, onClue: ls.some((a) => a[0] < reach - 0.5) };
+  }, [r, c]);
+  const note = async (r, c) => { await sel(r, c); await key('n'); await wait(250); await page.keyboard.type('x'); await key('Control+Enter'); await wait(250); await key('Escape'); await wait(); };
+  await note(4, 6);
+  const t1 = await letters(4, 6);
+  add('a note letter beside a ? stays in its usual spot', (await at(4, 6)) === '?' && t1.n === 1 && Math.abs(t1.off) < 0.6, JSON.stringify(t1));
+  await note(4, 3);
+
   // 8. No room: a ? for a range, never for a number; the tag.
   const corner = async (r, c) => { await sel(r, c); for (const n of [1, 2, 4, 8]) await page.evaluate((n) => __dksmCornerMarks.toggle(n), n); await wait(200); };
   await corner(4, 3);
   add('a number stays a number beside corner marks', (await at(4, 3)) === '16', await at(4, 3));
   await corner(4, 6);
   add('a range with no room becomes ?', (await at(4, 6)) === '?', await at(4, 6));
+  const t2 = await letters(4, 6), t3 = await letters(4, 3);
+  add('with 4 corner marks the letter still doesn\'t move beside a ?, and beside 16 it moves clear of the clue and the marks',
+    t2.marks === 4 && Math.abs(t2.off) < 0.6 && !t2.hit && !t2.onClue && t3.n === 1 && t3.marks === 4 && !t3.hit && !t3.onClue, JSON.stringify([t2, t3]));
   await sel(9, 9); await sel(4, 7);
   const tag = () => page.evaluate(() => {
     const e = document.getElementById('dksm-clue-tag'); if (!e) return null;

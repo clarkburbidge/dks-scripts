@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.3
+// @version      0.6.4
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -519,8 +519,8 @@
     if (!settings.marks || !here.length) return;
     const box = document.createElement('div');
     box.className = 'dksm-gn-marks';
-    // The letters sit in the same spot in every cell. Only where the cage sum (top left) would really be
-    // under them do they move just right of it, and show fewer if they still don't fit.
+    // The letters sit in the same spot in every cell. Only where a cage sum, a clue or a corner mark would really
+    // be under them do they move, and then just far enough (see place).
     let reach = 0;
     try { reach = sumCells().get(cell) || 0; } catch (e) { /* ignore */ }
     const fill = (room) => {
@@ -541,22 +541,70 @@
     };
     fill(3);
     el.appendChild(box);
-    if (!reach) return;
-    const cw = el.getBoundingClientRect().width;
-    if (!cw) { box.classList.add('dksm-gn-by-sum'); fill(1); return; } // can't measure: the old safe spot
-    const gap = 2;
-    const clear = () => {
-      const a = box.firstChild && box.firstChild.getBoundingClientRect();
-      return !a || a.left - el.getBoundingClientRect().left >= reach * cw + gap;
+    place(el, box, fill, reach);
+  }
+  // Move the letters clear of what shares the top edge: the sum or clue on their left, and Corner marks' digits on
+  // either side. They stay in the middle when nothing is under them. Else, in this order: the same letters moved as
+  // little as possible; one under the other; fewer of them; and last, smaller.
+  function place(el, box, fill, reach) {
+    const wide = el.getBoundingClientRect().width;
+    if (!wide) { if (reach) { box.classList.add('dksm-gn-by-sum'); fill(1); } return; } // can't measure: a safe spot
+    const scale = el.offsetWidth ? wide / el.offsetWidth : 1; // Mag's close-up is a zoomed cell
+    const cw = wide / scale;
+    // An element's sides and height within the cell, in the cell's own pixels.
+    const sides = (x) => {
+      const o = el.getBoundingClientRect(), q = x.getBoundingClientRect();
+      return { l: (q.left - o.left) / scale, r: (q.right - o.left) / scale, t: (q.top - o.top) / scale, b: (q.bottom - o.top) / scale };
     };
-    if (clear()) return;
-    box.classList.add('dksm-gn-by-sum');
-    box.style.left = Math.ceil(reach * cw + gap) + 'px';
+    const marks = Array.from(el.querySelectorAll(':scope > .dksm-cm')).map(sides);
+    // The letters' own sides (the box is wider than they are), and the free space beside them.
+    const extent = () => {
+      const all = Array.from(box.children).map(sides);
+      return { l: Math.min(...all.map((x) => x.l)), r: Math.max(...all.map((x) => x.r)), t: all[0].t, b: all[all.length - 1].b };
+    };
+    const free = (e) => {
+      let l = reach * cw, r = cw;
+      for (const m of marks) {
+        if (m.b <= e.t + 0.5 || m.t >= e.b - 0.5) continue; // above or below the letters
+        if ((m.l + m.r) / 2 < cw / 2) l = Math.max(l, m.r); else r = Math.min(r, m.l);
+      }
+      return { l, r };
+    };
+    // True when the letters are clear, after moving them if need be.
+    const settle = (gap) => {
+      const e = extent(), f = free(e);
+      if (e.l >= f.l + gap - 0.05 && e.r <= f.r - gap + 0.05) return true;
+      if (e.r - e.l > f.r - f.l - 2 * gap + 0.05) return false;
+      const by = e.l < f.l + gap ? f.l + gap - e.l : f.r - gap - e.r;
+      box.style.marginLeft = by + 'px';
+      return true;
+    };
+    if (settle(1)) return;
+    box.classList.add('dksm-gn-stack');
     for (const room of [3, 2, 1]) {
       fill(room);
-      const r = box.lastChild.getBoundingClientRect().right - el.getBoundingClientRect().left;
-      if (r <= cw * 0.84 || room === 1) break; // keep clear of the top right corner (Corner marks)
+      if (settle(1) || settle(0.3)) return;
     }
+    const e = extent(), f = free(e);
+    const size = parseFloat(getComputedStyle(box).fontSize) || 10;
+    box.style.fontSize = Math.max(6, Math.floor(size * (f.r - f.l - 0.8) / (e.r - e.l) * 10) / 10) + 'px';
+    if (!settle(0.3)) { // no room at all: start right of what is on the left
+      const now = extent();
+      box.style.marginLeft = (parseFloat(box.style.marginLeft) || 0) + free(now).l - now.l + 'px';
+    }
+  }
+  // Corner marks come and go without the site drawing the cell: find the letters' spot again in those cells.
+  function watchCorners() {
+    const b = board();
+    const root = b && b._element && b._element[0];
+    if (!root) return;
+    const isMark = (x) => x.nodeType === 1 && x.classList.contains('dksm-cm');
+    new MutationObserver((records) => {
+      const els = new Set();
+      for (const rec of records) if ([...rec.addedNodes, ...rec.removedNodes].some(isMark)) els.add(rec.target);
+      if (!els.size) return;
+      for (const row of b._cells) for (const cell of row) if (cell.element && els.has(cell.element[0])) { try { decorate(cell); } catch (e) { /* ignore */ } }
+    }).observe(root, { childList: true, subtree: true });
   }
   // Draw the letters on every cell again.
   function decorateAll() {
@@ -1732,6 +1780,7 @@
         return result;
       });
       cp.render[PATCH_FLAG] = true;
+      watchCorners();
     }
     // The site empties the Combinations window each time it redraws it (a click away from the grid, a pause,
     // a new selection): put the Notes tab back every time, not only when the selection changes.
@@ -1858,6 +1907,7 @@
         flex-wrap: wrap; gap: 1px 3px; font: 800 clamp(10px, 1.4vw + 5px, 15px)/1 system-ui, sans-serif;
         pointer-events: none; z-index: 3; }
       .dksm-gn-marks.dksm-gn-by-sum { left: 62%; width: auto; transform: none; flex-wrap: nowrap; justify-content: flex-start; }
+      .dksm-gn-marks.dksm-gn-stack { width: min-content; }
       .dksm-gn-marks span { display: block; }
       .dksm-gn-marks .dksm-gn-more { color: #333; }
       html.dark-mode .dksm-gn-marks .dksm-gn-more { color: #ddd; }
