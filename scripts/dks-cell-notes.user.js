@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.0
+// @version      0.6.1
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -31,8 +31,10 @@
 //   'dksm.notes.p.<puzzle number>', holding that puzzle's notes. It keeps up to 200 puzzles by default
 //   and asks before removing the oldest (a setting).
 // - Files: Export saves a .json file of your notes to your device; Import reads only a file you choose.
-// - The page: the letters on the grid, the Notes panel and tab, the Notes button, a short message, and one
-//   style. Note text is always shown as plain text, never read as HTML. It also uses the hidden #dksm-bus
+// - The page: the letters on the grid, the Notes panel and tab, the Notes button, a short green sign or message, a
+//   see-through peek at a cell's notes (the mouse resting on its letters, or its cells selected on
+//   Touchscreen; it never takes a tap), and one style. To show the peek it follows the mouse over the grid;
+//   nothing is recorded. Note text is always shown as plain text, never read as HTML. It also uses the hidden #dksm-bus
 //   element that the DKS Scripts settings panel shares.
 // - Keys: on Laptop/Desktop it listens for N (never while you type in a box). While its panel or the
 //   long-press Notes tab is open it also listens for that pop-up's own keys (arrows, Enter, Esc, each button's
@@ -58,7 +60,7 @@
 //             B's cells), opens B instead of starting a new note. Cells from two notes, or noted and plain
 //             cells together, start a new note. No selection: the list.
 //   Marks:    each note has a letter (A-Z without I and O, then AA, AB...) in one of six colours, drawn in the
-//             middle of the top edge of its cells (up to 3; more show 2 and a +), leaving the corners to Corner marks. Letters are never reused in a puzzle, so "see C" stays true.
+//             middle of the top edge of its cells (up to 3; more show 2 and a +), in the same spot in every cell unless a cage sum is really under them, leaving the corners to Corner marks. Letters are never reused in a puzzle, so "see C" stays true.
 //   List:     an accordion, one note open at a time; the open note's cells get a light tint in its colour.
 //             Tapping a cell that has notes offers "2 notes" (Touchscreen) or lists them first (Laptop/Desktop).
 //   Calculator: a note can keep the Calculator's size, sum and faded combinations, and put them back later.
@@ -81,7 +83,7 @@
   const SETTINGS_KEY = 'dksm.notes.settings';
   const INDEX_KEY = 'dksm.notes.index';
   const PUZZLE_KEY = 'dksm.notes.p.';
-  const DEFAULTS = { enabled: true, marks: true, quietRemoval: false, limit: 200 };
+  const DEFAULTS = { enabled: true, marks: true, quietRemoval: false, limit: 200, hoverPeek: true, touchPeek: true };
   const LIMITS = [50, 100, 200, 500, 1000];
   const EXPORT_FORMAT = 'dks-scripts-notes';
   const PATCH_FLAG = '__dksmNotes';
@@ -459,19 +461,35 @@
   function notesAt(cell) {
     return data.notes.filter((n) => n.cells.some(([r, c]) => r === cell.row && c === cell.column));
   }
-  // The cells that show a cage sum (worked out once).
-  let sums = null;
+  // The cells that show a cage sum, with how far across the cell the sum reaches (0 to 1), worked out once.
+  // A cage with no known sum (some puzzle types hide them) draws nothing there, so it is left out.
+  let sums = null, sumCtx = null;
   function sumCells() {
     if (!sums) {
-      sums = new Set();
+      sums = new Map();
       const b = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
-      for (const cage of (b && b._cages) || []) if (cage && cage._cellThatWouldHoldSum) sums.add(cage._cellThatWouldHoldSum);
+      const K = (W.DKS && W.DKS.Constants) || {};
+      const cellSize = b && b.size && K.PUZZLE_BOARD_SIZE ? K.PUZZLE_BOARD_SIZE / b.size : 0;
+      for (const cage of (b && b._cages) || []) {
+        if (!cage || !cage._cellThatWouldHoldSum) continue;
+        if (typeof cage.hasKnownSum === 'function' ? !cage.hasKnownSum() : !cage.sum) continue;
+        // The site draws the sum at the cage margin in sans-serif, as tall as PUZZLE_CAGE_SUM_HEIGHT (10-19 one
+        // unit further left): measure the same text to see how far it reaches.
+        let reach = 0.35;
+        if (cellSize && K.PUZZLE_CAGE_SUM_HEIGHT) {
+          if (!sumCtx) sumCtx = document.createElement('canvas').getContext('2d');
+          sumCtx.font = Math.floor(K.PUZZLE_CAGE_SUM_HEIGHT) + 'px sans-serif';
+          const w = sumCtx.measureText(String(cage.sum)).width;
+          reach = ((K.PUZZLE_CAGE_MARGIN || 0) + w - (cage.sum >= 10 && cage.sum <= 19 ? 1 : 0)) / cellSize;
+        }
+        sums.set(cage._cellThatWouldHoldSum, reach);
+      }
     }
     return sums;
   }
   // Draw the letters of a cell's notes in the middle of its top edge (the corners are Corner marks'), after the
-  // site draws the cell. Up to 3 letters; more show the first 2 and a +. In a cell with a cage sum, one letter
-  // (and a + when there are more), right of the sum.
+  // site draws the cell. Up to 3 letters; more show the first 2 and a +. They move right of a cage sum only when
+  // the sum would be under them.
   function decorate(cell) {
     const el = cell && cell.element && cell.element[0];
     if (!el) return;
@@ -488,25 +506,44 @@
     if (!settings.marks || !here.length) return;
     const box = document.createElement('div');
     box.className = 'dksm-gn-marks';
-    // The cage sum sits top left on the canvas: in its cell the letters move right of it, with room for one.
-    let bySum = false;
-    try { bySum = sumCells().has(cell); } catch (e) { /* ignore */ }
-    if (bySum) box.classList.add('dksm-gn-by-sum');
-    const room = bySum ? 1 : 3;
-    const show = here.length > room ? here.slice(0, Math.max(1, room - 1)) : here;
-    for (const n of show) {
-      const s = document.createElement('span');
-      s.textContent = letter(n.id);
-      s.style.color = colour(n.id);
-      box.appendChild(s);
-    }
-    if (here.length > show.length) {
-      const s = document.createElement('span');
-      s.className = 'dksm-gn-more';
-      s.textContent = '+';
-      box.appendChild(s);
-    }
+    // The letters sit in the same spot in every cell. Only where the cage sum (top left) would really be
+    // under them do they move just right of it, and show fewer if they still don't fit.
+    let reach = 0;
+    try { reach = sumCells().get(cell) || 0; } catch (e) { /* ignore */ }
+    const fill = (room) => {
+      box.textContent = '';
+      const show = here.length > room ? here.slice(0, Math.max(1, room - 1)) : here;
+      for (const n of show) {
+        const s = document.createElement('span');
+        s.textContent = letter(n.id);
+        s.style.color = colour(n.id);
+        box.appendChild(s);
+      }
+      if (here.length > show.length) {
+        const s = document.createElement('span');
+        s.className = 'dksm-gn-more';
+        s.textContent = '+';
+        box.appendChild(s);
+      }
+    };
+    fill(3);
     el.appendChild(box);
+    if (!reach) return;
+    const cw = el.getBoundingClientRect().width;
+    if (!cw) { box.classList.add('dksm-gn-by-sum'); fill(1); return; } // can't measure: the old safe spot
+    const gap = 2;
+    const clear = () => {
+      const a = box.firstChild && box.firstChild.getBoundingClientRect();
+      return !a || a.left - el.getBoundingClientRect().left >= reach * cw + gap;
+    };
+    if (clear()) return;
+    box.classList.add('dksm-gn-by-sum');
+    box.style.left = Math.ceil(reach * cw + gap) + 'px';
+    for (const room of [3, 2, 1]) {
+      fill(room);
+      const r = box.lastChild.getBoundingClientRect().right - el.getBoundingClientRect().left;
+      if (r <= cw * 0.84 || room === 1) break; // keep clear of the top right corner (Corner marks)
+    }
   }
   // Draw the letters on every cell again.
   function decorateAll() {
@@ -751,6 +788,53 @@
   }
 
   // ---- a short message ----
+  // ---- green sign (shared by the scripts: the same see-through sign as the A/S/D and Alt+digit ones) ----
+  // showSign(big, small, none): a big symbol, and a short line under it, in a green square over the middle of
+  // the grid at half strength; it fades after a second. none: grey and struck through (the key did nothing).
+  // Shortcuts' signs switch turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  function showSign(big, small, none) {
+    try {
+      if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
+      const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
+      const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
+      if (!r || !r.width) return false;
+      const mode = document.getElementById('dksm-cc-sign');
+      if (mode) mode.hidden = true; // one sign at a time
+      let f = document.getElementById('dksm-act-sign');
+      if (!f) {
+        f = document.createElement('div');
+        f.id = 'dksm-act-sign';
+        f.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(f);
+      }
+      const size = Math.round(r.width / 2);
+      const ink = none ? '#9aa3b2' : '#3fcf5a';
+      f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
+        + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + Math.max(3, Math.round(size / 45)) + 'px ' + (none ? '#8a93a3' : '#2fa046') + ';'
+        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + ink + ';'
+        + 'font-family:system-ui,sans-serif;font-weight:800;line-height:1;opacity:.5;transition:none;text-align:center';
+      f.textContent = '';
+      const g = document.createElement('div');
+      g.textContent = big;
+      g.style.fontSize = Math.round(size * (big.length > 2 ? 0.3 : big.length > 1 ? 0.36 : 0.5)) + 'px';
+      if (none) g.style.cssText += ';text-decoration:line-through;text-decoration-thickness:' + Math.max(3, Math.round(size / 45)) + 'px';
+      f.appendChild(g);
+      if (small) {
+        const s = document.createElement('div');
+        s.textContent = small;
+        s.style.cssText = 'font-size:' + Math.round(size * 0.12) + 'px;margin-top:' + Math.round(size * 0.06) + 'px;font-weight:700;white-space:nowrap';
+        f.appendChild(s);
+      }
+      void f.offsetWidth;
+      f.style.transition = 'opacity 1s ease-in 1s';
+      f.style.opacity = '0';
+      const until = Date.now() + 2050;
+      f.setAttribute('data-until', String(until));
+      setTimeout(() => { const x = document.getElementById('dksm-act-sign'); if (x && +x.getAttribute('data-until') <= Date.now()) x.remove(); }, 2100);
+      return true;
+    } catch (e) { return false; }
+  }
   function flash(text) {
     const old = document.getElementById('dksm-notes-flash');
     if (old) old.remove();
@@ -1403,11 +1487,11 @@
         persist();
         decorateAll();
         render();
-        flash(`Note ${letter(note.id)} saved`);
+        if (!showSign(letter(note.id), 'note saved')) flash(`Note ${letter(note.id)} saved`);
       } else {
         editing = { id: null, cells: pairs, text, keepCalc: false };
         saveEdit(text, false);
-        flash('Note saved');
+        if (!showSign('\u270e', 'note saved')) flash('Note saved');
       }
       closePop();
     }, !cells.length || (!note && !playing), 's', head);
@@ -1415,7 +1499,7 @@
     // Delete asks first: the button turns into "Yes, delete", with Cancel beside it.
     act('Delete', 'dksm-gn-pop-del dksm-pop-red', (b) => {
       b.hidden = true;
-      const yes = act('Yes, delete', 'dksm-gn-pop-del-yes dksm-pop-final', () => { deleteNote(note.id); flash(`Note ${letter(note.id)} deleted`); closePop(); }, false, 'y');
+      const yes = act('Yes, delete', 'dksm-gn-pop-del-yes dksm-pop-final', () => { deleteNote(note.id); if (!showSign(letter(note.id), 'note deleted')) flash(`Note ${letter(note.id)} deleted`); closePop(); }, false, 'y');
       const no = act('Cancel', 'dksm-gn-pop-del-no', () => { yes.remove(); no.remove(); b.hidden = false; b.focus(); }, false, 'c');
       yes.focus();
     }, !note, 'd');
@@ -1473,6 +1557,103 @@
   }
 
   // ---- hooking in ----
+  // ---- a see-through peek at the notes (Clark, Dec 31): hoverPeek (Laptop/Desktop), touchPeek (Touchscreen) ----
+  // Laptop/Desktop: the mouse resting on a cell's letters shows that cell's notes just below them.
+  // Touchscreen: selecting exactly a note's cells shows that note; selecting one cell with letters shows its notes.
+  // Either way it is see-through, never takes a tap or click (pointer-events: none) and never covers the
+  // selected cells. It goes when the mouse moves off the letters or the selection changes. Text only, never HTML.
+  const PEEK_ID = 'dksm-gn-peek';
+  function hidePeek() { const e = document.getElementById(PEEK_ID); if (e) e.remove(); }
+  function peekBox(notes) {
+    hidePeek();
+    const box = document.createElement('div');
+    box.id = PEEK_ID;
+    for (const n of notes) {
+      const row = document.createElement('div');
+      row.className = 'dksm-gn-peek-row';
+      const b = document.createElement('span');
+      b.className = 'dksm-gn-peek-badge';
+      b.textContent = letter(n.id);
+      b.style.background = colour(n.id);
+      const t = document.createElement('span');
+      t.textContent = String(n.text || '');
+      row.append(b, t);
+      box.appendChild(row);
+    }
+    document.body.appendChild(box);
+    return box;
+  }
+  // Anything of ours or the site's open over the grid: no peek then.
+  const busy = () => !!(editing || panelOpen && touch() || document.querySelector('[data-dksm-pop], #dksm-unit-popup')
+    || (W.DKS && W.DKS.modal && typeof W.DKS.modal.isVisible === 'function' && W.DKS.modal.isVisible()));
+  const gridRect = () => { const b = board(); return b && b._canvas ? b._canvas.getBoundingClientRect() : null; };
+  // Touchscreen: after each change of selection.
+  let peekKey = '';
+  function touchPeek() {
+    if (!on() || !settings.touchPeek || !touch() || busy()) { hidePeek(); peekKey = ''; return; }
+    const sel = selection();
+    let notes = [];
+    if (sel.length === 1) notes = notesAt(sel[0]);
+    else if (sel.length > 1) {
+      const key = (cells) => cells.map(([r, c]) => r + ',' + c).sort().join(';');
+      const want = key(sel.map(rc));
+      notes = data.notes.filter((n) => key(n.cells) === want);
+    }
+    const k = notes.map((n) => n.id + ':' + n.updated).join(',') + '@' + sel.map(rc).join(';');
+    if (!notes.length) { hidePeek(); peekKey = ''; return; }
+    if (k === peekKey && document.getElementById(PEEK_ID)) return;
+    peekKey = k;
+    const g = gridRect();
+    if (!g) return;
+    const b = board();
+    const n = b.size;
+    const top = Math.min(...sel.map((c) => g.top + g.height * c.row / n));
+    const bottom = Math.max(...sel.map((c) => g.top + g.height * (c.row + 1) / n));
+    const box = peekBox(notes);
+    box.classList.add('dksm-gn-peek-touch');
+    box.style.left = (g.left + 8) + 'px';
+    box.style.width = Math.max(120, g.width - 16) + 'px';
+    const h = box.offsetHeight;
+    box.style.top = (top - h - 6 >= g.top ? top - h - 6 : bottom + 6) + 'px';
+  }
+  // Laptop/Desktop: the mouse over a cell's letters, resting about a third of a second.
+  let hoverCell = null;
+  let hoverTimer = 0;
+  function marksUnder(x, y) {
+    for (const m of document.querySelectorAll('.dksm-gn-marks')) {
+      const r = m.getBoundingClientRect();
+      if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) return m;
+    }
+    return null;
+  }
+  function installHoverPeek() {
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!on() || !settings.hoverPeek || touch() || busy()) { if (hoverCell) { hoverCell = null; hidePeek(); } return; }
+      const m = marksUnder(e.clientX, e.clientY);
+      if (m === hoverCell) return;
+      hoverCell = m;
+      clearTimeout(hoverTimer);
+      hidePeek();
+      if (!m) return;
+      hoverTimer = setTimeout(() => {
+        if (hoverCell !== m || !m.isConnected || busy()) return;
+        const b = board();
+        const cell = b && [].concat(...b._cells).find((c) => c.element && c.element[0] === m.parentElement);
+        const notes = cell ? notesAt(cell) : [];
+        if (!notes.length) return;
+        const box = peekBox(notes);
+        const r = m.getBoundingClientRect();
+        const w = box.offsetWidth;
+        box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+        const h = box.offsetHeight;
+        box.style.top = (r.bottom + 8 + h <= window.innerHeight - 8 ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + 'px';
+      }, 300);
+    }, true);
+    // A click, key or scroll puts it away (it comes back on the next rest).
+    for (const t of ['mousedown', 'keydown', 'wheel']) document.addEventListener(t, () => { if (!touch()) { clearTimeout(hoverTimer); hoverCell = null; hidePeek(); } }, true);
+  }
+
   function install() {
     const dks = W.DKS;
     if (!dks || !dks.Puzzle || !dks.Cell || !dks.Board || !dks.puzzle || !dks.puzzle.board || !pid()) return false;
@@ -1509,6 +1690,7 @@
       pp.updateControlsBasedOnHighlightedCells = forPage(function () {
         const result = update.apply(this, arguments);
         try { if (!editing && !confirmRemove) render(); else updatePill(); } catch (e) { /* ignore */ }
+        try { touchPeek(); } catch (e) { /* ignore */ }
         return result;
       });
       pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG] = true;
@@ -1578,6 +1760,15 @@
     const style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = `
+      #${PEEK_ID} { position: fixed; z-index: 2147483000; max-width: 320px; box-sizing: border-box; padding: 8px 10px; border-radius: 10px;
+        pointer-events: none; font: 15px/1.35 system-ui, sans-serif; color: #1c1f26; background: rgba(255,255,255,.76);
+        border: 1px solid rgba(120,130,150,.45); box-shadow: 0 3px 12px rgba(0,0,0,.25); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+        overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      html.dark-mode #${PEEK_ID} { color: #eef; background: rgba(33,38,50,.74); border-color: rgba(120,130,160,.5); }
+      #${PEEK_ID}.dksm-gn-peek-touch { max-width: none; }
+      #${PEEK_ID} .dksm-gn-peek-row { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0; }
+      #${PEEK_ID} .dksm-gn-peek-badge { flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 3px; box-sizing: border-box; border-radius: 5px; color: #fff;
+        font: 700 13px/20px system-ui, sans-serif; text-align: center; }
       #dksm-unit-popup .dksm-gn-pop-text { display: block; width: 100%; box-sizing: border-box; height: 92px; margin: 0; padding: 8px; border-radius: 6px;
         border: 1px solid #dfe3ea; background: #f4f5f8; color: #222; font: 14px/1.35 system-ui, sans-serif; resize: none; }
       html.dark-mode #dksm-unit-popup .dksm-gn-pop-text { background: #1f2430; color: #fff; border-color: #57627c; }
@@ -1605,7 +1796,7 @@
       .dksm-gn-marks { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 40%; display: flex; justify-content: center;
         flex-wrap: wrap; gap: 1px 3px; font: 800 clamp(10px, 1.4vw + 5px, 15px)/1 system-ui, sans-serif;
         pointer-events: none; z-index: 3; }
-      .dksm-gn-marks.dksm-gn-by-sum { left: 62%; width: 24%; flex-wrap: nowrap; }
+      .dksm-gn-marks.dksm-gn-by-sum { left: 62%; width: auto; transform: none; flex-wrap: nowrap; justify-content: flex-start; }
       .dksm-gn-marks span { display: block; }
       .dksm-gn-marks .dksm-gn-more { color: #333; }
       html.dark-mode .dksm-gn-marks .dksm-gn-more { color: #ddd; }
@@ -1721,6 +1912,8 @@
     { key: 'enabled', label: 'On' },
     { key: 'marks', label: 'Show note letters on the grid' },
     { key: 'quietRemoval', label: 'Over the puzzle limit, remove the oldest notes without asking' },
+    { key: 'hoverPeek', label: 'Laptop/Desktop: rest the mouse on a letter to see its notes' },
+    { key: 'touchPeek', label: 'Touchscreen: select a note\u2019s cells to see it' },
   ];
   // The shared hidden element, made if no other script has made it yet.
   function hubBus() {
@@ -1769,6 +1962,7 @@
   // ---- start ----
   // Wait (up to ~10s) for the site's puzzle; if it never appears, do nothing.
   installStyle();
+  installHoverPeek();
   let tries = 0;
   const wait = setInterval(() => {
     tries += 1;

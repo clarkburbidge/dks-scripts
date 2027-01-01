@@ -55,6 +55,7 @@ const IS_COLOURS = SCRIPT === 'dks-cell-colours';
 const IS_CORNERS = SCRIPT === 'dks-corner-marks';
 const IS_ENTRY = SCRIPT === 'dks-entry-modes';
 const IS_MAG = SCRIPT === 'dks-magnify';
+const IS_SITEFIX = SCRIPT === 'dks-site-fixes';
 // Which profiles the smoke test covers: the border script needs a signed-in page too.
 const SMOKE_PROFILES = IS_BORDER ? ['signed-out', 'free'] : ['signed-out'];
 const outDir = path.join(here, 'results');
@@ -444,7 +445,9 @@ async function runFillScenario(page, t) {
       await page.keyboard.type(String(pair.sum));
       await page.waitForTimeout(400);
       const typing = await page.evaluate(() => ({ focus: document.activeElement && document.activeElement.id, sum: DKS.puzzle._calculator._sum, sel: DKS.puzzle.board.highlightedCells.length }));
-      add('no green outline while the cursor is still in the Sum box', !(await calcReady()), JSON.stringify(typing));
+      // 0.4.0: with a keyboard (Laptop/Desktop, Touchscreen with keyboard) F fills from the box, so it is outlined there.
+      const keyed = t.layout !== 'touch'; // desktop, desktop-on-mobile, touch-keyboard
+      add(keyed ? 'green outline in the Sum box too, where F now fills' : 'no green outline while the cursor is still in the Sum box', (await calcReady()) === keyed, JSON.stringify(typing));
       await page.keyboard.press('Enter');
       await page.waitForTimeout(400);
       const entered = await page.evaluate(() => ({ inFocus: DKS.puzzle._isInFocus, calcMode: DKS.puzzle._isInCalculatorMode, focus: document.activeElement && document.activeElement.id, sum: DKS.puzzle._calculator._sum, sel: DKS.puzzle.board.highlightedCells.length }));
@@ -521,6 +524,53 @@ async function runFillScenario(page, t) {
     add('two cages: each cell uses its own cage', sameDigits(got[0], two.wantA) && sameDigits(got[1], two.wantB),
       `want ${fmtDigits(two.wantA)} + ${fmtDigits(two.wantB)}, got ${show(got)}`);
     await page.evaluate((rc) => { DKS.puzzle.undo(); DKS.puzzle.board._cells[rc[0]][rc[1]].cage.combinations.enableAll(); }, cage.cells[0]);
+  }
+  // 8. 0.4.0, Laptop/Desktop: F inside the Calculator fills (no Esc first), from its Size box and from a combination.
+  if (t.layout === 'desktop') {
+    const sum = await page.evaluate((rc) => DKS.puzzle.board._cells[rc[0]][rc[1]].cage.sum, cage.cells[0]);
+    const setCalc = async () => {
+      await select(cage.cells);
+      await page.fill('#calculatorSumInput', '');
+      await page.fill('#calculatorSizeInput', '');
+      await page.focus('#calculatorSumInput'); // as Shortcuts' , does (a click would clear the selection on the site)
+      await page.keyboard.type(String(sum));
+      await page.keyboard.press('Tab');
+      await page.keyboard.type(String(cage.cells.length));
+    };
+    await setCalc();
+    await page.keyboard.press('f');
+    await page.waitForTimeout(200);
+    const fromBox = await read(cage.cells);
+    const back = await page.evaluate(() => DKS.puzzle._isInFocus !== false && !document.activeElement.closest('#puzzleCalculator'));
+    await page.evaluate(() => DKS.puzzle.undo());
+    await setCalc();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    await page.locator('#puzzleCalculator .combination-container').first().focus();
+    await page.waitForTimeout(300);
+    const green = await calcReady();
+    await page.keyboard.press('f');
+    await page.waitForTimeout(200);
+    const fromCombo = await read(cage.cells);
+    await page.evaluate(() => { DKS.puzzle.undo(); DKS.puzzle._calculator._onSizeChanged(0); });
+    add('F inside the Calculator fills from it (Size box, and a focused combination, outlined green); the grid gets the keyboard back',
+      allMatch(fromBox, cage.all) && allMatch(fromCombo, cage.all) && green && back,
+      `want ${fmtDigits(cage.all)}, from box ${show(fromBox)}, from combination ${show(fromCombo)}, green ${green}, back ${back}`);
+    // 9. 0.4.1: F with the keyboard on a combination in Combinations fills from the ones not faded, and shows a sign.
+    await openTab('puzzleCombinations');
+    await select(cage.cells);
+    const want = await page.evaluate((rc) => { const g = DKS.puzzle.board._cells[rc[0]][rc[1]].cage; if (g.combinations.combinations.length > 1) g.combinations.combinations[0].isEnabled = false;
+      DKS.puzzle.updateControlsBasedOnHighlightedCells();
+      return [...new Set(g.combinations.combinations.filter((c) => c.isEnabled).flatMap((c) => c.values))].sort((x, y) => x - y); }, cage.cells[0]);
+    await page.evaluate(() => { const c = document.querySelector('#puzzleCombinations .combination-container'); if (c) { c.setAttribute('tabindex', '-1'); c.focus(); } if ('_isInFocus' in DKS.puzzle) DKS.puzzle._isInFocus = false; });
+    await page.keyboard.press('f');
+    await page.waitForTimeout(150);
+    const inCombos = await read(cage.cells);
+    const sg = await page.evaluate(() => { const a = document.getElementById('dksm-act-sign'); return a ? a.innerText.replace(/\n/g, ' / ') : ''; });
+    const back2 = await page.evaluate(() => DKS.puzzle._isInFocus !== false && !document.activeElement.closest('#puzzleCombinations'));
+    await page.evaluate((rc) => { DKS.puzzle.undo(); DKS.puzzle.board._cells[rc[0]][rc[1]].cage.combinations.enableAll(); }, cage.cells[0]);
+    add('F inside Combinations fills from the combinations not faded, shows the F sign, and the grid gets the keyboard back',
+      allMatch(inCombos, want) && /^F/.test(sg) && back2, `want ${fmtDigits(want)}, got ${show(inCombos)}, sign "${sg}", back ${back2}`);
   }
   return checks;
 }
@@ -3722,6 +3772,43 @@ async function runNotesScenario(page, t) {
     await close();
   }
 
+  step = '9p';
+  // 9p. 0.6.0: the see-through peek. Laptop/Desktop: the mouse resting on a cell's letters; Touchscreen: that cell selected.
+  {
+    const spot = await page.evaluate(() => {
+      const m = [...document.querySelectorAll('.dksm-gn-marks')].find((x) => { const r = x.getBoundingClientRect(); return r.width && r.top > 0 && r.bottom < innerHeight; });
+      if (!m) return null;
+      const r = m.getBoundingClientRect();
+      const b = DKS.puzzle.board;
+      const cell = [].concat(...b._cells).find((c) => c.element && c.element[0] === m.parentElement);
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, rc: cell ? [cell.row, cell.column] : null, touch: document.documentElement.classList.contains('touchscreen-layout') };
+    });
+    if (!spot || !spot.rc) checks.push({ name: 'peek: no letters on screen to test', ok: true, info: true });
+    else if (!spot.touch && t.vp.mobile) checks.push({ name: 'peek: Laptop/Desktop layout on a touch device has no hover; not tested', ok: true, info: true });
+    else {
+      const peek = () => page.evaluate(() => { const e = document.getElementById('dksm-gn-peek'); return e ? { rows: e.children.length, pe: getComputedStyle(e).pointerEvents, bg: getComputedStyle(e).backgroundColor } : null; });
+      if (spot.touch) {
+        await page.evaluate(([r, c]) => { const b = DKS.puzzle.board; b._removeHighlightFromHighlightedCells(); b.highlightedCells = [b._cells[r][c]]; b._currentCursor = b._cells[r][c]; b._drawHighlightedCells(); DKS.puzzle.updateControlsBasedOnHighlightedCells(); }, spot.rc);
+        await page.waitForTimeout(200);
+        const shown = await peek();
+        await page.evaluate(() => { const b = DKS.puzzle.board; b._removeHighlightFromHighlightedCells(); b.highlightedCells = []; b._drawHighlightedCells(); DKS.puzzle.updateControlsBasedOnHighlightedCells(); });
+        await page.waitForTimeout(200);
+        const gone = !(await peek());
+        add('Touchscreen: selecting a cell with letters shows a see-through peek that taps pass through; it goes with the selection',
+          !!shown && shown.rows >= 1 && shown.pe === 'none' && /rgba/.test(shown.bg) && gone, JSON.stringify({ shown, gone }));
+      } else {
+        await page.mouse.move(spot.x, spot.y);
+        await page.waitForTimeout(550);
+        const shown = await peek();
+        await page.mouse.move(spot.x + 200, spot.y + 200);
+        await page.waitForTimeout(150);
+        const gone = !(await peek());
+        add('Laptop/Desktop: resting the mouse on a cell\'s letters shows a see-through peek that clicks pass through; it goes when the mouse moves on',
+          !!shown && shown.rows >= 1 && shown.pe === 'none' && /rgba/.test(shown.bg) && gone, JSON.stringify({ shown, gone }));
+      }
+    }
+  }
+
   step = '10';
   // 10. Off through the settings bus: no marks, no list, no button.
   await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-cell-notes', JSON.stringify({ id: 'cell-notes', values: { enabled: false } })));
@@ -4616,6 +4703,27 @@ async function runTask(browser, t) {
     } else if (IS_CALC) {
       await page.waitForFunction(() => DKS.Board.prototype.clearHighlightedCells.__dksmCalcKeep, null, { timeout: 10000 });
       result.checks = await runCalcScenario(page, t);
+      after = await page.evaluate(measure);
+      result.checks.push({ name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' });
+    } else if (IS_SITEFIX) {
+      // Site fixes 0.1.0: the Calculator's boxes step by 1 (the site sets 0.1); switched off, the site's step is back.
+      await page.waitForTimeout(500);
+      const steps = () => page.evaluate(() => ['calculatorSumInput', 'calculatorSizeInput'].map((i) => { const e = document.getElementById(i); return e ? e.getAttribute('step') : 'none'; }).join(','));
+      const fixed = await steps();
+      let bumped = null;
+      if (!t.vp.mobile) {
+        await page.evaluate(() => { const e = document.getElementById('calculatorSumInput'); e.value = '8'; e.focus(); });
+        await page.keyboard.press('ArrowUp');
+        bumped = await page.evaluate(() => document.getElementById('calculatorSumInput').value);
+        await page.evaluate(() => { const e = document.getElementById('calculatorSumInput'); e.value = ''; e.blur(); });
+      }
+      await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-site-fixes', JSON.stringify({ id: 'site-fixes', values: { calcStep: false }, n: 1 })));
+      await page.waitForTimeout(200);
+      const off = await steps();
+      result.checks = [
+        { name: 'Calculator boxes step by 1' + (bumped === null ? '' : ' (up arrow on 8 gives 9)'), ok: fixed === '1,1' && (bumped === null || bumped === '9'), detail: `steps ${fixed}, after up arrow ${bumped}` },
+        { name: 'switched off, the site\'s own step is back', ok: off !== '1,1' && !/none/.test(off), detail: off },
+      ];
       after = await page.evaluate(measure);
       result.checks.push({ name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' });
     } else if (IS_HUB) {
