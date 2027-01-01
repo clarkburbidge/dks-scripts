@@ -485,7 +485,7 @@
         'Saved notes (from the list) shows every puzzle with notes: open, export or delete them, archive solved ones, and set how many puzzles to keep (200 to start). Start Again wipes the puzzle\'s notes.',
       ],
       subs: {
-        marks: ['Show note letters on the grid', 'Each note\'s letter in the middle of the top edge of its cells (up to 3; more show 2 and a +), in the same spot in every cell. They move right of a cage sum only when the sum would be under them.'],
+        marks: ['Show note letters on the grid', 'Each note\'s letter in the middle of the top edge of its cells (up to 3; more show 2 and a +), in the same spot in every cell. They move only when a cage sum, a cage clue or a corner mark would be under them, and then just far enough.'],
         hoverPeek: ['Laptop/Desktop: rest the mouse on a letter to see its notes', 'Rest the mouse on a cell\'s letters for a moment and a see-through box shows that cell\'s notes just below them. It goes when the mouse moves on, and never gets in the way of a click.'],
         touchPeek: ['Touchscreen: select a note\u2019s cells to see it', 'Select exactly a note\'s cells (or one cell with letters) and a see-through box shows the note above them, or below near the top of the grid. Taps go straight through it; it goes when the selection changes.'],
         quietRemoval: ['Over the puzzle limit, remove the oldest notes without asking', 'Past the puzzle limit, the notes of the puzzle opened longest ago go without asking. Otherwise you are asked first, with an Export button.'],
