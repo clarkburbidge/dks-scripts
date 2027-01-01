@@ -31,6 +31,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.6.7 (2027-01-01)
+
+- Fix: the panel's list of scripts stays where you leave it, right down to the end. Dragging its scroll bar to the bottom no longer makes it jump back up while scripts announce themselves or update checks come back.
+
 ### 0.6.4 (2026-12-28)
 
 - Fix: 0.6.3 didn't run, so the DKS Scripts menu items and Alt+/ were missing. They're back.
