@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.1
+// @version      0.6.2
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -484,9 +484,22 @@
         }
         sums.set(cage._cellThatWouldHoldSum, reach);
       }
+      // A cage with no sum may have a clue there (Cage clues script): it says how far it reaches.
+      try {
+        const hk = W.__dksmCageClues;
+        if (hk && typeof hk.clueAt === 'function') {
+          for (const cage of (b && b._cages) || []) {
+            const h = cage && cage._cellThatWouldHoldSum;
+            const c = h ? hk.clueAt(h) : null;
+            if (c && c.reach > 0) sums.set(h, Math.max(sums.get(h) || 0, c.reach));
+          }
+        }
+      } catch (e) { /* no clues */ }
     }
     return sums;
   }
+  // Clues change: work the spots out again and draw the letters again.
+  document.addEventListener('dksm:cage-clues', () => { sums = null; try { decorateAll(); } catch (e) { /* ignore */ } });
   // Draw the letters of a cell's notes in the middle of its top edge (the corners are Corner marks'), after the
   // site draws the cell. Up to 3 letters; more show the first 2 and a +. They move right of a cage sum only when
   // the sum would be under them.
@@ -1614,7 +1627,9 @@
     box.style.left = (g.left + 8) + 'px';
     box.style.width = Math.max(120, g.width - 16) + 'px';
     const h = box.offsetHeight;
-    box.style.top = (top - h - 6 >= g.top ? top - h - 6 : bottom + 6) + 'px';
+    // Above the selection, unless the grid has no room there or a Cage clues tag is showing above it: then below.
+    const tag = [...document.querySelectorAll('.dksm-clue-tag')].some((t) => { const r = t.getBoundingClientRect(); return r.width && r.bottom <= top + 2 && r.bottom >= top - h - 8; });
+    box.style.top = (top - h - 6 >= g.top && !tag ? top - h - 6 : bottom + 6) + 'px';
   }
   // Laptop/Desktop: the mouse over a cell's letters, resting about a third of a second.
   let hoverCell = null;

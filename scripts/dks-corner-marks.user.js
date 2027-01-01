@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Corner marks
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.8
+// @version      0.1.9
 // @description  On Daily Killer Sudoku: corner pencil marks (Snyder notation), beside the site's centre marks. Put in through the Entry modes script: S switches the number keys to corner marks on Laptop/Desktop; on Touchscreen, hold a number key for its corner mark, or switch the number pad to a corner pad.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -136,14 +136,21 @@
   // The cage sums are drawn on the canvas, top left of one cell of each cage: that cell's 4th mark goes to the
   // right of the sum.
   let clues = null;
+  let clueReach = {}; // how far a Cage clues clue reaches across its cell (0 to 1), when it says
   function clueOf(k) {
     if (!clues) {
       clues = {};
+      clueReach = {};
       try {
         const b = board();
         for (const cage of (b && b._cages) || []) {
           const h = cage && cage._cellThatWouldHoldSum;
           if (h && cage.sum) clues[keyOf(h)] = String(cage.sum);
+          else if (h) { // no sum: a clue from the Cage clues script, as drawn there
+            const hk = W.__dksmCageClues;
+            const c = hk && typeof hk.clueAt === 'function' ? hk.clueAt(h) : null;
+            if (c && c.text) { clues[keyOf(h)] = String(c.text); if (c.reach > 0) clueReach[keyOf(h)] = c.reach; }
+          }
         }
       } catch (e) { /* no sums known: plain spots */ }
     }
@@ -153,7 +160,7 @@
   // edge is left to Cell notes' letters (Clark), so there are 7 spots.
   function spotsFor(k) {
     const clue = clueOf(k);
-    const tl = clue ? (clue.length === 1 ? 24 : 40) + 8 : 19;
+    const tl = clueReach[k] ? Math.min(60, Math.round(clueReach[k] * 100) + 8) : clue ? (clue.length === 1 ? 24 : 40) + 8 : 19;
     return [[81, 19], [81, 81], [19, 81], [tl, 19], [50, 81], [81, 50], [19, 50]];
   }
   // The site's pencil-mark colour, read from a hidden sample, once per theme.
@@ -306,6 +313,11 @@
   }
 
   // ---- hooks into the site ----
+  // Clues change (Cage clues script): work the clue spots out again and draw every cell again.
+  document.addEventListener('dksm:cage-clues', () => {
+    clues = null;
+    try { const b = board(); for (const row of (b && b._cells) || []) for (const c of row) paintCell(c); } catch (e) { /* ignore */ }
+  });
   function install() {
     const dks = W.DKS;
     if (!dks || !dks.Cell || !dks.puzzle || !dks.puzzle.board || !dks.puzzle.board._cells) return false;

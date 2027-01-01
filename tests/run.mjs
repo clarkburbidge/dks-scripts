@@ -2577,6 +2577,16 @@ async function runShortcutsScenario(page, t) {
     const c0 = await comboOn();
     await key('.');
     const inCombos = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#puzzleCombinations .combination-container'));
+    // The arrows move between the combinations (0.6.5: they stayed put before).
+    const focusIdx = () => page.evaluate(() => [...document.querySelectorAll('#puzzleCombinations .combination-container')].indexOf(document.activeElement));
+    const f0 = await focusIdx();
+    let moved = null;
+    if (c0 > 1) {
+      for (const k of ['ArrowDown', 'ArrowRight']) { await key(k); const f = await focusIdx(); if (f !== f0 && f >= 0) { moved = k; break; } }
+      await key(moved === 'ArrowDown' ? 'ArrowUp' : 'ArrowLeft');
+      const f1 = await focusIdx();
+      add('arrows move between the combinations after . (and back)', !!moved && f1 === f0, `from ${f0}, moved with ${moved}, back to ${f1}`);
+    }
     await key('Enter');
     const c1 = await comboOn();
     const still = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('#puzzleCombinations'));
