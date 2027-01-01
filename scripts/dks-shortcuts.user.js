@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Shortcuts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.6
+// @version      0.7.0
 // @description  On Daily Killer Sudoku: Redo, select a row/column/box/cage, show every cell with a digit, fade combinations by key, and keys for Pause, Calculator and Start Again, listed with the site's own keyboard shortcuts. Touchscreen: Redo next to Undo, double-tap a digit.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -87,7 +87,7 @@
   // one switch per part; Add units starts off), a marker so site routines are never wrapped twice, ids, and
   // how long a press counts as long and two taps count as a double tap (ms).
   const SETTINGS_KEY = 'dksm.shortcuts';
-  const DEFAULTS = { enabled: true, redo: true, selectUnits: true, addUnits: true, showDigit: true, fadeKeys: true, buttonKeys: true, panelKeys: true, pickKeys: true, signs: true, foldIntro: true, fadeTabs: true, hideTab: true, resetTab: true };
+  const DEFAULTS = { enabled: true, redo: true, selectUnits: true, addUnits: true, showDigit: true, scanLines: true, fadeKeys: true, buttonKeys: true, panelKeys: true, pickKeys: true, signs: true, foldIntro: true, fadeTabs: true, hideTab: true, resetTab: true };
   const PATCH_FLAG = '__dksmShortcuts';
   const STYLE_ID = 'dksm-shortcuts-style';
   const POPUP_ID = 'dksm-unit-popup'; // the Long-press menu script's popup (keys are left alone while typing a note in it)
@@ -464,6 +464,7 @@
       else if (!c.value && c.pencilMarks && c.pencilMarks.indexOf(d) !== -1) el.classList.add('dksm-digit-note');
     }
     document.documentElement.dataset.dksmDigit = String(d);
+    if (on('scanLines')) drawScan(b, d);
     const placed = document.querySelectorAll('.dksm-digit-placed').length, noted = document.querySelectorAll('.dksm-digit-note').length;
     showSign('W' + d, noted ? placed + ' + ' + noted + ' notes' : placed + ' placed');
     return true;
@@ -481,7 +482,32 @@
     showSign(big, added ? count + ' cells' : (kind === 'cage' ? 'cage' : kind));
   }
   // Take the double-tap rings away.
+  // With a digit shown (Clark, Jan 1): every row and column that has it placed gets a light pink tint and a
+  // dotted line through its middle, out from the digit to the grid's edges; each box that has it a little more
+  // tint. The cells left plain are where the digit can still go: the picture is the player's own cross-hatching.
+  function drawScan(b, d) {
+    const n = b.size || 9;
+    const bw = n === 6 ? 3 : Math.round(Math.sqrt(n)) || 3, bh = n === 6 ? 2 : bw;
+    const boxOf = (c) => Math.floor(c.row / bh) * 100 + Math.floor(c.column / bw);
+    const all = [].concat(...b._cells);
+    const placed = all.filter((c) => c.value === d);
+    const rows = new Set(placed.map((c) => c.row)), cols = new Set(placed.map((c) => c.column)), boxes = new Set(placed.map(boxOf));
+    for (const c of all) {
+      const el = c.element && c.element[0];
+      if (!el) continue;
+      const inRow = rows.has(c.row), inCol = cols.has(c.column), inBox = boxes.has(boxOf(c));
+      if (!inRow && !inCol && !inBox) continue;
+      const x = document.createElement('div');
+      x.className = 'dksm-scan' + (inRow || inCol ? ' dksm-scan-line' : '') + (inBox ? ' dksm-scan-box' : '');
+      if (c.value !== d) {
+        if (inRow) x.appendChild(Object.assign(document.createElement('span'), { className: 'dksm-scan-h' }));
+        if (inCol) x.appendChild(Object.assign(document.createElement('span'), { className: 'dksm-scan-v' }));
+      }
+      el.appendChild(x);
+    }
+  }
   function clearShownDigit() {
+    for (const el of document.querySelectorAll('.dksm-scan')) el.remove();
     for (const el of document.querySelectorAll('.dksm-digit-placed, .dksm-digit-note')) el.classList.remove('dksm-digit-placed', 'dksm-digit-note');
     delete document.documentElement.dataset.dksmDigit;
   }
@@ -1279,6 +1305,16 @@
       .dksm-digit-placed { outline: 4px dashed #d0189c !important; outline-offset: -6px; } /* Clark, Jan 1: 4px, same as the dotted */
       .dksm-digit-note { outline: 4px dotted #d0189c !important; outline-offset: -6px; }
       html.dark-mode .dksm-digit-placed, html.dark-mode .dksm-digit-note { outline-color: #ff5fd2 !important; }
+      .dksm-scan { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+      .dksm-scan-line { background: rgba(208, 24, 156, .10); }
+      .dksm-scan-box { background: rgba(208, 24, 156, .12); }
+      .dksm-scan-line.dksm-scan-box { background: rgba(208, 24, 156, .21); }
+      html.dark-mode .dksm-scan-line { background: rgba(255, 95, 210, .14); }
+      html.dark-mode .dksm-scan-box { background: rgba(255, 95, 210, .24); }
+      html.dark-mode .dksm-scan-line.dksm-scan-box { background: rgba(255, 95, 210, .34); }
+      .dksm-scan-h { position: absolute; left: 0; right: 0; top: calc(50% - 1.5px); border-top: 3px dotted #d0189c; }
+      .dksm-scan-v { position: absolute; top: 0; bottom: 0; left: calc(50% - 1.5px); border-left: 3px dotted #d0189c; }
+      html.dark-mode :is(.dksm-scan-h, .dksm-scan-v) { border-color: #ff5fd2; }
       /* Picking with Space: the cell the arrows are on. */
       .dksm-pick { box-shadow: inset 0 0 0 3px #227832 !important; }
       html.dark-mode .dksm-pick { box-shadow: inset 0 0 0 3px #6fdc84 !important; }
@@ -1430,6 +1466,7 @@
     { key: 'selectUnits', label: 'Select R row, I column, B box, G cage' },
     { key: 'addUnits', label: 'Add to the selection: Shift+R/I/B/G' },
     { key: 'showDigit', label: 'Double-tap a digit, or W at the cursor, to show every cell with it' },
+    { key: 'scanLines', label: 'With a digit shown: tint its rows, columns and boxes, with a dotted line through its rows and columns' },
     { key: 'pickKeys', label: 'Space keeps the selection: arrows move an outline, Space adds or takes out a cell' },
     { key: 'fadeKeys', label: 'Alt+1 to 9 fades combinations with that digit; Shift+Alt+digit those without' },
     { key: 'buttonKeys', label: 'T pause timer, K or , Calculator, Alt+A Start Again, Alt+M Puzzle Menu, Alt+, Preferences' },

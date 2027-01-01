@@ -2604,9 +2604,13 @@ async function runShortcutsScenario(page, t) {
     await page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; if (!x.value) { x.pencilMarks = []; x.value = 5; x.render(); } }, [ar, ac]);
     await key('w');
     const rings = await page.evaluate(() => document.querySelectorAll('.dksm-digit-placed').length);
+    // 0.7.0: its row and column get a dotted line through every cell but the digit's; its box gets the darker tint.
+    const scan = await page.evaluate(([r, c]) => { const b = DKS.puzzle.board, n = b.size; const el = (rr, cc) => b._cells[rr][cc].element[0];
+      const own = el(r, c).querySelector('.dksm-scan'); const other = el(r, (c + 1) % n).querySelector('.dksm-scan-h'); const down = el((r + 1) % n, c).querySelector('.dksm-scan-v');
+      return { own: !!own && !own.querySelector('.dksm-scan-h, .dksm-scan-v') && own.classList.contains('dksm-scan-box'), row: !!other, col: !!down, none: getComputedStyle(own || document.body).pointerEvents === 'none' }; }, [ar, ac]);
     await key('w');
-    const gone = await page.evaluate(() => document.querySelectorAll('.dksm-digit-placed, .dksm-digit-note').length);
-    add('W shows the digit under the cursor; W again clears it', rings >= 1 && gone === 0, `${rings} rings, then ${gone}`);
+    const gone = await page.evaluate(() => document.querySelectorAll('.dksm-digit-placed, .dksm-digit-note, .dksm-scan').length);
+    add('W shows the digit under the cursor (rings, and tints with dotted lines through its row and column); W again clears it', rings >= 1 && scan.own && scan.row && scan.col && scan.none && gone === 0, `${rings} rings, scan ${JSON.stringify(scan)}, then ${gone}`);
     // Space keeps the selection; arrows move the outline; Space adds that cell; a digit goes into them all; Esc ends it.
     const nc = ac + 2 < pick.size ? ac + 2 : ac - 2;
     const er = ar + 1 < pick.size ? ar + 1 : ar - 1;
