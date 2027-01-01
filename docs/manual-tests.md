@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.6.4 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.0 · Long-press menu 0.3.0 · Snapshots 0.2.0 · Peers and conflicts 0.2.1 · Innies and outies 0.2.2 · Cell notes 0.5.0 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.2.0 · Magnify 0.2.0
+**Versions covered:** Settings 0.6.7 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.0 · Long-press menu 0.3.0 · Snapshots 0.2.0 · Peers and conflicts 0.2.1 · Innies and outies 0.2.2 · Cell notes 0.5.0 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.2.0 · Magnify 0.2.0
 
 ## Before you start
 
@@ -38,6 +38,7 @@ This list is updated with every new feature or change, at the same time as the f
 | S17 | Key list fits (new in 0.6.3) | Tap /, then zoom the page in and out | Three columns, then smaller text; it scrolls only when nothing else fits; solid, with a title and ✕ | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | S18 | Panel by keyboard (new in 0.6.3) | On any page press Alt+/. Up and down arrows, Space on a script, right arrow, left and right on its tabs, an underlined letter, then Esc | The panel opens with the keyboard inside; Space switches the script; right opens its row; the tabs change; the letter presses its button; Esc closes, and the keyboard is back on the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | S19 | Every pop-up the same (new in 0.6.3) | Open Notes, Snapshots (Z), the long-press menu and the Advanced calculator in turn; use arrows, Tab, Enter and Esc in each; delete something in one | Each has a ✕ top right, a title and a green main button; the keyboard is inside; Esc steps back one at a time; on close your selection is unchanged; a delete asks first | [ ] | [ ] | [ ] |
+| S20 | List stays where you leave it (new in 0.6.7) | Open the DKS Scripts panel, drag the list's scroll bar (or swipe it) right to the bottom, and wait a few seconds | The list stays at the end and doesn't jump back up | [ ] | [ ] | [ ] |
 
 ## Mobile info bar
 
