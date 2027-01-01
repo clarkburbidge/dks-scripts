@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         DKS Scripts: Innies and outies
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.2
+// @version      0.3.0
 // @description  On Daily Killer Sudoku: select whole rows, columns or boxes and the Combinations panel shows what the innie and outie cells must add up to (the 45 rule), with those cells outlined on the grid.
-// @author       KillerFun
-// @copyright    2026, Clark Burbidge (KillerFun)
+// @author       Clark Burbidge
+// @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
@@ -22,7 +22,8 @@
 // When you select whole rows, columns or boxes, shows the innie and outie sums for them (the 45 rule)
 // in the Combinations panel and outlines those cells on the grid. It works the sums out only from the
 // cage totals and the digits you have placed, never from the solution, and only for the region you
-// selected yourself.
+// selected yourself. In a Greater-Than puzzle with the Cage clues script, a single-number clue you wrote
+// counts as its cage's total; sums that use one are orange, with a warning.
 //
 // WHAT IT TOUCHES (a summary for anyone checking the code before installing)
 // - Network: none. It never sends or fetches anything.
@@ -90,6 +91,16 @@
 
   // Firefox: a function handed to the page must be exported to it, or the page can't call it.
   const forPage = (fn) => (typeof exportFunction === 'function' ? exportFunction(fn, W) : fn);
+
+  // ---- a cage's total: the puzzle's own, or the single number you wrote as its clue (Cage clues script) ----
+  function clueSum(cage) {
+    try {
+      const api = W.__dksmCageClues;
+      return !cage.sum && api && typeof api.sumFor === 'function' ? Number(api.sumFor(cage)) || 0 : 0;
+    } catch (e) { return 0; }
+  }
+  const sumOf = (cage) => cage.sum || clueSum(cage);
+  const clued = (cages) => cages.filter((g) => !g.sum).length; // how many of these totals are clues
 
   // ---- the region: the selection, if it is whole units that don't overlap ----
   function units(board) {
@@ -175,7 +186,7 @@
     const dks = W.DKS;
     const board = dks && dks.puzzle && dks.puzzle.board;
     if (!board || !board._cells || !board._cages || !board._cages.length) return null;
-    if (!board._cages.some((c) => c && c.sum)) return null; // not a killer (e.g. Greater-Than): no cage sums at all
+    if (!board._cages.some((c) => c && sumOf(c))) return null; // no cage has a sum or a single-number clue
     const selected = new Set(board.highlightedCells || []);
     const n = board.size;
     const unitSum = (n * (n + 1)) / 2;
@@ -187,12 +198,15 @@
     const outies = [];
     const crossingCages = new Set();
     for (const cell of selected) if (cell.cage) crossingCages.add(cell.cage);
+    const none = missing(crossingCages);
+    if (none.length) return { unknown: true, cages: none };
+    const inside = [], across = [];
     for (const cage of crossingCages) {
-      if (!cage.sum || !cage.cells) return { unknown: true };
       const inCells = cage.cells.filter((c) => selected.has(c));
-      if (inCells.length === cage.cells.length) whole += cage.sum;
+      if (inCells.length === cage.cells.length) { whole += sumOf(cage); inside.push(cage); }
       else {
-        crossing += cage.sum;
+        crossing += sumOf(cage);
+        across.push(cage);
         innies.push(...inCells);
         outies.push(...cage.cells.filter((c) => !selected.has(c)));
       }
@@ -206,13 +220,20 @@
     // When every cell of the region pokes out, "innies = 45" says nothing new: only the outies are shown.
     const allInnies = innies.length === selected.size;
     return { region: region.map((u) => u.name), innies: allInnies ? [] : innies, outies, innieSum, outieSum,
-      pairs: pairs(selected, crossingCages, innieSum) };
+      innieClues: clued(inside), outieClues: clued(inside) + clued(across),
+      pairs: pairs(selected, crossingCages, innieSum, clued(inside)) };
   }
+
+  // The cages with no total to count, by place.
+  function missing(cages) {
+    return Array.from(cages).filter((g) => !g.cells || !sumOf(g)).map(firstCell).sort((a, b) => a.row - b.row || a.column - b.column);
+  }
+  const firstCell = (cage) => Array.from(cage.cells).sort((a, b) => a.row - b.row || a.column - b.column)[0];
 
   // One innie and one outie from the same region: count some poking-out cages as wholly inside (their outies
   // join the region), and when exactly one innie and one outie are left, innie − outie = innie sum − those
   // cages. Row 9 with cages 22 (R9C1, R9C2, R8C2) and 9 (R9C6, R8C5, R8C6): R9C6 − R8C2 = 21 − 22 = −1.
-  function pairs(selected, cages, innieSum) {
+  function pairs(selected, cages, innieSum, clues) {
     const parts = [];
     for (const cage of cages) {
       const inCells = cage.cells.filter((c) => selected.has(c));
@@ -221,13 +242,13 @@
     if (parts.length < 2 || parts.length > 12) return [];
     const found = [];
     for (let mask = 1; mask < (1 << parts.length) - 1; mask++) {
-      let ins = [], outs = [], absorbed = 0;
+      let ins = [], outs = [], absorbed = 0, used = clues;
       for (let i = 0; i < parts.length; i++) {
-        if (mask & (1 << i)) { outs = outs.concat(parts[i].outCells); absorbed += parts[i].cage.sum; }
+        if (mask & (1 << i)) { outs = outs.concat(parts[i].outCells); absorbed += sumOf(parts[i].cage); used += clued([parts[i].cage]); }
         else ins = ins.concat(parts[i].inCells);
         if (ins.length > 1 || outs.length > 1) break;
       }
-      if (ins.length === 1 && outs.length === 1) found.push({ innie: ins[0], outie: outs[0], diff: innieSum - absorbed });
+      if (ins.length === 1 && outs.length === 1) found.push({ innie: ins[0], outie: outs[0], diff: innieSum - absorbed, clues: used });
     }
     return found;
   }
@@ -255,11 +276,14 @@
     const innies = [];
     const outies = [];
     const loose = [];
+    const none = missing(cages);
+    if (none.length) return { unknown: true, cages: none };
+    const inside = [];
     for (const cage of cages) {
-      if (!cage.sum || !cage.cells) return { unknown: true };
       const inCells = cage.cells.filter((c) => selected.has(c));
       if (inCells.length === cage.cells.length) {
-        whole += cage.sum;
+        whole += sumOf(cage);
+        inside.push(cage);
         outies.push(...inCells.filter((c) => !inUnits.has(c)));
       } else {
         innies.push(...inCells.filter((c) => inUnits.has(c)));
@@ -278,6 +302,7 @@
       region: [name + ' + ' + extra + (extra === 1 ? ' cell' : ' cells')],
       innies, outies, loose,
       diff: region.length * unitSum - whole,
+      clues: clued(inside),
     };
   }
 
@@ -290,8 +315,9 @@
   }
 
   // One line: "Innies (3 cells): 17", or for one cell "Innie R4C3 = 6"; then what is left after placed digits.
-  function line(kind, cells, sum) {
-    const row = el('div', 'dksm-innies-line dksm-innies-' + kind);
+  // clues: how many of your cage clues are in the sum (it is orange then).
+  function line(kind, cells, sum, clues) {
+    const row = el('div', 'dksm-innies-line dksm-innies-' + kind + (clues ? ' dksm-innies-clue' : ''));
     const name = kind === 'in' ? 'Innie' : 'Outie';
     const head = el('div', 'dksm-innies-head');
     head.appendChild(el('span', 'dksm-innies-mark'));
@@ -314,7 +340,7 @@
   // Innies − outies, for a mixed selection. One of each: "R9C6 − R8C2 = −1" and "R8C2 is 1 more than R9C6".
   function mixedLines(box, info) {
     const { innies, outies, diff } = info;
-    const row = el('div', 'dksm-innies-line dksm-innies-diff');
+    const row = el('div', 'dksm-innies-line dksm-innies-diff' + (info.clues ? ' dksm-innies-clue' : ''));
     const head = el('div', 'dksm-innies-head');
     const part = (kind, cells, word) => {
       const s = el('span', 'dksm-innies-part dksm-innies-' + kind);
@@ -366,20 +392,41 @@
     if (info.overlap) {
       box.appendChild(el('div', 'dksm-innies-region dksm-innies-warn', info.text));
     } else if (info.unknown) {
-      box.appendChild(el('div', 'dksm-innies-region', 'A cage here has no sum shown, so innies and outies can’t be added up.'));
+      box.appendChild(el('div', 'dksm-innies-region', noSum(info.cages)));
     } else {
       box.appendChild(el('div', 'dksm-innies-region', info.region.length > 3 ? info.region.length + ' units' : info.region.join(' + ')));
       if (info.mixed) mixedLines(box, info);
-      else if (info.innies.length) box.appendChild(line('in', info.innies, info.innieSum));
-      if (!info.mixed && info.outies.length) box.appendChild(line('out', info.outies, info.outieSum));
+      else if (info.innies.length) box.appendChild(line('in', info.innies, info.innieSum, info.innieClues));
+      if (!info.mixed && info.outies.length) box.appendChild(line('out', info.outies, info.outieSum, info.outieClues));
       if (!info.mixed && info.pairs && info.pairs.length) {
         for (const pr of info.pairs) {
-          mixedLines(box, { innies: [pr.innie], outies: [pr.outie], diff: pr.diff, loose: [] });
+          mixedLines(box, { innies: [pr.innie], outies: [pr.outie], diff: pr.diff, clues: pr.clues, loose: [] });
           box.lastChild.classList.add('dksm-innies-pair');
         }
       }
     }
+    // One warning in the window: Cage clues puts its own under "Combined sum".
+    const clues = Math.max(info.clues || 0, info.innies && info.innies.length && !info.mixed ? info.innieClues : 0,
+      info.outies && info.outies.length && !info.mixed ? info.outieClues : 0);
+    if (clues && !host.querySelector('.dksm-clue-warn')) {
+      box.appendChild(el('div', 'dksm-clue-warn', clues > 1
+        ? 'This uses cage clues you entered. If a clue isn\u2019t correct, these sums won\u2019t be either.'
+        : 'This uses a cage clue you entered. If the clue isn\u2019t correct, these sums won\u2019t be either.'));
+    }
     host.appendChild(box);
+    // A small window (a phone), or a long list: each sum beside its name instead of under it; what still doesn't
+    // fit scrolls, clear of the tabs other scripts put on the window's bottom edge.
+    if (box.scrollHeight > box.clientHeight + 1) box.classList.add('dksm-innies-tight');
+  }
+  // "The cage at R4C6 has no sum, ..."; with Cage clues counting, what would help.
+  function noSum(cells) {
+    const names = cells.slice(0, 3).map(label);
+    const more = cells.length - names.length;
+    const list = more ? names.join(', ') + ' and ' + more + ' more' : names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+    let helps = false;
+    try { const api = W.__dksmCageClues; helps = !!(api && api.sumFor && api.on()); } catch (e) { /* ignore */ }
+    return (cells.length > 1 ? 'The cages at ' + list + ' have' : 'The cage at ' + list + ' has') + ' no sum, so innies and outies can\u2019t be added up.'
+      + (helps ? ' A single-number cage clue counts as the sum.' : '');
   }
 
   // Put the innie and outie outlines on the grid's cells, or take them off.
@@ -411,6 +458,11 @@
     try { outline(); } catch (e) { /* ignore */ }
   }
 
+  // A cage clue changed: the sums may too. Only this script's lines are drawn again, not the site's window.
+  function cluesChanged() {
+    try { const p = W.DKS && W.DKS.puzzle; if (p && p._combinations) drawPanel(p._combinations); outline(); } catch (e) { /* ignore */ }
+  }
+
   // ---- hooking in ----
   function install() {
     const dks = W.DKS;
@@ -437,6 +489,7 @@
       });
       pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG] = true;
     }
+    document.addEventListener('dksm:cage-clues', cluesChanged);
     refresh();
     return true;
   }
@@ -453,6 +506,11 @@
       html.dark-mode .dksm-innie { outline-color: #6ea8ff !important; }
       html.dark-mode .dksm-outie { outline-color: #ffaa55 !important; }
       #${BOX_ID} { text-align: center; padding: 6px 4px; font-size: 14px; line-height: 1.3; }
+      #${BOX_ID} { box-sizing: border-box; max-height: calc(100% - 38px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8b95ad transparent; touch-action: pan-y; }
+      #${BOX_ID}.dksm-innies-tight { padding-top: 2px; }
+      #${BOX_ID}.dksm-innies-tight .dksm-innies-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 7px; margin: 2px 0; }
+      #${BOX_ID}.dksm-innies-tight .dksm-innies-sum { font-size: 18px; }
+      #${BOX_ID}.dksm-innies-tight .dksm-innies-left { flex: 0 0 100%; }
       #${BOX_ID} .dksm-innies-region { opacity: .75; font-size: 12px; margin-bottom: 4px; }
       #${BOX_ID} .dksm-innies-line { margin: 4px 0; }
       #${BOX_ID} .dksm-innies-head { display: inline-flex; align-items: center; gap: 6px; }
@@ -463,6 +521,8 @@
       html.dark-mode #${BOX_ID} .dksm-innies-in .dksm-innies-mark { border-color: #6ea8ff; }
       html.dark-mode #${BOX_ID} .dksm-innies-out .dksm-innies-mark { border-color: #ffaa55; }
       #${BOX_ID} .dksm-innies-sum { font-size: 22px; font-weight: 700; }
+      #${BOX_ID} .dksm-innies-clue .dksm-innies-sum { color: #ffb35c; }
+      #${BOX_ID} .dksm-clue-warn { color: #ffb35c; font-size: 12px; line-height: 1.3; margin-top: 4px; }
       #${BOX_ID} .dksm-innies-left { font-size: 12px; opacity: .8; }
       #${BOX_ID} .dksm-innies-pair { border-top: 1px solid rgba(128,128,128,.35); padding-top: 4px; }
       #${BOX_ID} .dksm-innies-pair .dksm-innies-sum { font-size: 17px; }

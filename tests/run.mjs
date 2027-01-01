@@ -225,7 +225,7 @@ const shim = (src) => {
 // Shortcuts scenario), and Magnify with the Long-press menu, not Shortcuts, for its Mag tab.
 const companions = (IS_HUB ? ['dks-mobile-info-bar', 'dks-signed-out-border', 'dks-button-visibility']
   : IS_CALC ? ['dks-combination-fill'] : IS_PLOCK ? ['dks-cell-notes'] : IS_KEYS ? ['dks-cell-notes', 'dks-long-press-menu'] : IS_LPM ? ['dks-shortcuts', 'dks-cell-notes'] : IS_CORNERS ? ['dks-entry-modes'] : IS_MAG ? ['dks-long-press-menu', 'dks-entry-modes', 'dks-corner-marks'] : IS_COLOURS ? ['dks-entry-modes'] : IS_ENTRY ? ['dks-cell-colours', 'dks-corner-marks']
-  : IS_CLUES ? ['dks-shortcuts', 'dks-long-press-menu', 'dks-cell-notes', 'dks-corner-marks', 'dks-magnify', 'dks-combination-fill'] : [])
+  : IS_CLUES ? ['dks-shortcuts', 'dks-long-press-menu', 'dks-cell-notes', 'dks-corner-marks', 'dks-magnify', 'dks-combination-fill', 'dks-innies-outies'] : [])
   .map((n) => fs.readFileSync(path.join(here, '..', 'scripts', n + '.user.js'), 'utf8'));
 const injected = [userscript, ...companions].map(shim).join(';\n');
 
@@ -3089,7 +3089,7 @@ async function runInniesScenario(page, t) {
     };
   });
   const agree = (e, s) => {
-    if (e.unknown) return !!s.text && /no sum shown/.test(s.text) && !s.inn.length && !s.out.length;
+    if (e.unknown) return !!s.text && /no sum, so innies and outies/.test(s.text) && !s.inn.length && !s.out.length;
     const sameCells = (a, b) => a.slice().sort().join() === b.slice().sort().join();
     const want = [];
     if (e.inn.length) want.push(e.inn.length === 1 ? `Innie ${e.inn[0]} = ${e.innSum}` : `Innies (${e.inn.length} cells) ${e.innSum}`);
@@ -4824,7 +4824,53 @@ async function runCluesScenario(page, t) {
   add('signs: clue removed; grey for no clue and for a cage with a sum; none when signs are off',
     n1 === '= / Clue removed' && gone === null && n2 === '= / No clue (grey)' && n3 === '= / Has a sum (grey)' && !n3box && n4 === '' && (await at(4, 3)) === '16', [n1, gone, n2, n3, n3box, n4].join(' | '));
 
-  // 13. Nothing else moved; Start Again clears the clues.
+  // 13. House sums: a single-number clue counts in Innies and outies and in "Combined sum"; a range doesn't.
+  // Row 4 is 21 (two cells, the third in R5C1), a 3-cell clue, a 2-cell clue and 3.
+  const pick = async (cells) => {
+    await page.evaluate((cells) => {
+      const p = DKS.puzzle, b = p.board, l = cells.map(([r, c]) => b._cells[r - 1][c - 1]);
+      b._removeHighlightFromHighlightedCells(); b._currentCursor = l[0]; b.highlightedCells = l; b._drawHighlightedCells();
+      p.updateControlsBasedOnHighlightedCells(); p.focus();
+    }, cells);
+    await wait(150);
+  };
+  const row4 = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((c) => [4, c]), two = [3, 4, 5, 6, 7].map((c) => [4, c]);
+  const sums = () => page.evaluate(() => {
+    const e = DKS.puzzle._combinations._element[0], box = document.getElementById('dksm-innies'), site = e.querySelector('.combinations-sum-container');
+    const orange = (x) => getComputedStyle(x).color === 'rgb(255, 179, 92)';
+    const r = (x) => x.textContent.replace(/\s+/g, ' ').trim();
+    return { innies: box ? r(box) : '', orange: box ? [...box.querySelectorAll('.dksm-innies-sum')].map(orange).join() : '', outlined: document.querySelectorAll('.dksm-innie, .dksm-outie').length,
+      site: site ? r(site) : '', siteOrange: !!site && orange(site.firstElementChild.children[1]), warns: e.querySelectorAll('.dksm-clue-warn').length };
+  });
+  await type(4, 7, '7-11'); await pick(row4);
+  const q1 = await sums();
+  add('innies and outies: a range does not count, and the cage is named', /^The cage at R4C6 has no sum/.test(q1.innies) && !q1.outlined && !q1.warns, JSON.stringify(q1));
+  await pick(two);
+  const q2 = await sums();
+  add('Combined sum: nothing with a range in it', q2.site === '', JSON.stringify(q2));
+  await type(4, 7, '9'); await pick(row4);
+  const q3 = await sums();
+  add('innies and outies: single-number clues count (17, and R5C1 = 4), in orange, with one warning', /Innies \(2 cells\)17/.test(q3.innies) && /Outie R5C1= 4/.test(q3.innies) && q3.orange === 'true,true' && q3.outlined === 3 && q3.warns === 1 && /cage clues you entered/.test(q3.innies), JSON.stringify(q3));
+  await pick(two);
+  const q4 = await sums();
+  add('Combined sum: 16 + 9 = 25 in orange, with the warning', /cages25This uses cage clues/.test(q4.site) && q4.siteOrange && q4.warns === 1, JSON.stringify(q4));
+  await pick([[4, 1], [4, 2], [5, 1], [4, 8], [4, 9]]);
+  const q5 = await sums();
+  add('a sum with no clue in it is the site\'s own, unmarked', /cages24$/.test(q5.site) && !q5.siteOrange && !q5.warns, JSON.stringify(q5));
+  await pick(two);
+  await set({ houseSums: false });
+  const q6 = await sums();
+  await pick(row4);
+  const q7 = await sums();
+  await set({ houseSums: true });
+  const q8 = await sums();
+  add('the house sums checkbox turns both off and on', q6.site === '' && /^The cages at R4C3 and R4C6 have no sum/.test(q7.innies) && /17/.test(q8.innies), [q6.site, q7.innies, q8.innies].join(' | '));
+  await page.evaluate(() => DKS.puzzle.undo()); await wait();
+  const q9 = await sums();
+  add('Undo of a clue updates the sums', /^The cage at R4C6 has no sum/.test(q9.innies), q9.innies);
+  add('the site\'s own cage sums are untouched', (await page.evaluate(() => [3, 6].map((c) => DKS.puzzle.board._cells[3][c - 1].cage.sum).join())) === '0,0' && (await page.evaluate(() => DKS.puzzle.board.getStateBase64())).length === site0.length);
+
+  // 14. Nothing else moved; Start Again clears the clues.
   add('the grid, the number pad and the adverts are where they were', (await outside()) === out0);
   await page.evaluate(() => DKS.puzzle.board.startAgain()); await wait();
   add('Start Again takes the clues off', (await at(4, 3)) === null && (await at(4, 6)) === null);
