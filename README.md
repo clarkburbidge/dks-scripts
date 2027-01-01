@@ -30,7 +30,7 @@ On Laptop/Desktop, everything works by keyboard too. Hold or tap / on a puzzle f
 | Combination-aware Fill | Fill (or F) enters only the digits still possible: the combinations you haven't faded, or the Calculator's | Both |
 | Hide play buttons | Hide the play buttons you don't use, and switch off their keys | Both |
 | Calculator keeps selection | Tapping into the Calculator no longer clears your selected cells, and its size box fills in | Both |
-| Shortcuts | Redo (Shift+Backspace, or Redo beside Undo on Touchscreen), whole-unit selection keys (R, I, B, G), double-tap, fade keys (Alt plus any digit 1 to 9), button keys, , and . into the Calculator and Combinations, W to show a digit, Space to pick more cells, Touchscreen tabs in Combinations (fade by the next digit, Show/Hide, Reset), and "Intro & Shortcuts" on Laptop/Desktop | Both |
+| Shortcuts | Redo (Shift+Backspace, or Redo beside Undo on Touchscreen), whole-unit selection keys (R, I, B, G), double-tap, fade keys (Alt plus any digit 1 to 9), button keys, , and . into the Calculator and Combinations, W to show a digit, Space to pick more cells, a green sign for each key and action, Touchscreen tabs in Combinations (fade by the next digit, Show/Hide, Reset), and "Intro & Shortcuts" on Laptop/Desktop | Both |
 | Long-press menu | Long-press a cell (Laptop/Desktop: right-click it, or press L) to select or clear a row, column, box, cage, band or stack, write a note (with Cell notes) or open Mag (with Magnify); a tap selects when you lift your finger | Both |
 | P-lock | Lock digit entry to values or to pencil marks: Alt+P, a long press on the ↑ promote button, or the "P ↗ P" tab beside ✎ | Both |
 | Snapshots | Save the grid before a guess and roll back in one tap; Undo reverses a rollback; Z opens the list | Both |
@@ -41,6 +41,7 @@ On Laptop/Desktop, everything works by keyboard too. Hold or tap / on a puzzle f
 | Corner marks | Corner pencil marks, as in Snyder notation, beside the site's own marks in the middle; up to 7 in a cell, in a set order. Put in through Entry modes | Both |
 | Entry modes | Switch what the number keys give: digits, colours (with Cell colours) or corner marks (with Corner marks). Touchscreen: hold a number key, or use the colour and corner pads. Laptop/Desktop: A numbers, S corner marks, D colours | Both |
 | Magnify | Mag: a close-up of one box and the cells around it, about 1.8 times bigger, with all functions enabled in the zoom. Touchscreen: long-press a cell, then Mag; tabs on the edges move the view. Laptop/Desktop: M, then Ctrl+arrows, Home, Page Up, End, Page Down or the mouse wheel | Both |
+| Site fixes | Small, temporary fixes for faults in the site itself: now, the Calculator's up and down buttons move by 1, not 0.1. Install link coming soon | Both |
 | Advanced calculator | The possible digits for any group of cells, even across cages (Shift+K), and write them back as notes | Both |
 
 *Where:* Touchscreen and Laptop/Desktop are the site's layouts; Both means every layout.
