@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.6.17 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.2 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.6 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.2.2 · Cell notes 0.6.2 · P-lock 0.1.7 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.2.2 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.1.2
+**Versions covered:** Settings 0.6.18 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.2 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.6 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.3.0 · Cell notes 0.6.2 · P-lock 0.1.7 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.2.2 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.2.0
 
 ## Before you start
 
@@ -181,6 +181,8 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | I3 | Added cage | Select row 9 plus the cells of a cage poking out of it | "R9C6 − R8C2 = −1" style line; left-out cells listed | [ ] | [ ] | [ ] |
 | I4 | Pairs | Select whole units with one innie and one outie | The pair is listed under the sums | [ ] | [ ] | [ ] |
 | I5 | Overlap | Select row 9 and column 3 | A note saying why it can't count | [ ] | [ ] | [ ] |
+| I6 | Cage clues count (new in 0.3.0) | With Cage clues, on Greater-Than puzzle 1832: write 16 in the cage at R4C3 and 9 in the one at R4C6, then select row 4 | Innies 17 and R5C1 = 4, in orange, with a warning that they use your clues. Take one clue off: the panel names that cage ("The cage at R4C6 has no sum") | [ ] | [ ] | [ ] |
+| I7 | Small window (new in 0.3.0) | On a phone, select several rows so the list is long | Each sum sits beside its name, and the list scrolls | | [ ] | [ ] |
 
 ## Cell notes
 
@@ -359,3 +361,5 @@ On a Greater-Than puzzle (some cages have no sum). Q8 needs the Long-press menu.
 | Q9 | Kept and Start Again | Write clues, reload the page; then Start Again | The clues and fades come back after the reload; Start Again takes them all off | [ ] | [ ] | [ ] |
 | Q10 | Settings | Turn off "Combinations for a range, a row for each total", then "Combinations for a single-number clue" | Combinations stays empty for ranges, then for numbers too; the clues still show | [ ] | [ ] | [ ] |
 | Q11 | Green sign (new in 0.1.2) | Save a clue, change it, clear it; then press = then C in a cage with no clue | A green sign each time; grey for the clear with no clue | [ ] | [ ] | [ ] |
+| Q12 | Combined sum with a clue (new in 0.2.0) | On puzzle 1832, with 16 in the cage at R4C3 and 9 in the one at R4C6, select just those two cages | Combinations' "Combined sum" shows 25, in orange, with a warning under it | [ ] | [ ] | [ ] |
+| Q13 | Ranges and the setting (new in 0.2.0) | Change the clue to a range and select again; then set it back to a number and turn off "Count a single-number clue in house sums (Combined sum, Innies and outies)" | No combined sum with the range; with the setting off, only the puzzle's own sums count | [ ] | [ ] | [ ] |
