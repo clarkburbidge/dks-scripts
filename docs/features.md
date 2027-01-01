@@ -184,7 +184,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 
 ## Site fixes · 0.1.0
 
-Temporary fixes for faults in the site itself; each does nothing once the site fixes its fault. Install link comes with its gist.
+Temporary fixes for faults in the site itself; each does nothing once the site fixes its fault.
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -260,7 +260,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 
 ## Cage clues · 0.1.0
 
-Greater-Than puzzles only. You type every clue yourself: nothing is worked out. Install link comes with its gist.
+Greater-Than puzzles only. You type every clue yourself: nothing is worked out.
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
