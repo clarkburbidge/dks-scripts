@@ -17,6 +17,7 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - [Corner marks](#corner-marks)
 - [Entry modes](#entry-modes)
 - [Magnify](#magnify)
+- [Site fixes](#site-fixes)
 - [Advanced calculator](#advanced-calculator)
 - [Peers and conflicts](#peers-and-conflicts)
 - [Shortcuts](#shortcuts)
@@ -30,6 +31,11 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 ---
 
 ## Settings
+
+### 0.6.12 (2027-01-01)
+
+- A row for the new **Site fixes** script, with its Info and Instructions (its install link comes with its gist).
+- Instructions for everything below: F inside the Calculator and Combinations, the green signs and their switch, the note peek, thicker digit rings, and Corner clear and Colour clear.
 
 ### 0.6.7 (2027-01-01)
 
@@ -199,6 +205,12 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Combination-aware Fill
 
+### 0.4.1 (2027-01-01)
+
+- **F inside the Calculator (Laptop/Desktop):** press F in its Sum or Size box or on its combinations, and it fills the selected cells from the Calculator; the green outline shows there too. A green ∑F sign shows how many cells it filled.
+- **F inside Combinations:** after Shortcuts' . key, F fills the selected cells from the combinations you haven't faded.
+- Both put the keyboard back on the grid.
+
 ### 0.3.3 (2026-12-22)
 
 - Licensed under the GNU General Public License, version 3 (GPL-3.0): a copyright and a license line at the top of the script, with no change to how it works.
@@ -215,6 +227,12 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - With nothing faded and no Calculator, Fill is the site's own. Undo works as usual.
 
 ## Cell notes
+
+### 0.6.1 (2027-01-01)
+
+- **Note peek:** on Laptop/Desktop, rest the mouse on a cell's letters for a moment and a see-through box shows that cell's notes just below them; it never gets in the way of a click (setting, on). On Touchscreen, select exactly a note's cells (or one cell with letters) and a see-through box shows the note; taps go straight through it (setting, on).
+- Letters stay in the same spot in every cell, and move right of a cage sum only when the sum would be under them.
+- A green sign when a note is saved or deleted.
 
 ### 0.5.0 (2026-12-28)
 
@@ -289,6 +307,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - Start Again wipes the puzzle's notes. Notes are kept in this browser.
 
 ## Snapshots
+
+### 0.2.1 (2027-01-01)
+
+- Alt+N and Alt+Backspace show a green sign over the grid: the snapshot's number when saved or rolled back, or a grey one when there's no snapshot.
 
 ### 0.2.0 (2026-12-28)
 
@@ -408,6 +430,10 @@ New script. Corner pencil marks, as in Snyder notation: small digits in the corn
 
 ## Entry modes
 
+### 0.2.1 (2027-01-01)
+
+- C in corner mode shows a "Corner clear" sign, and in colour mode "Colour clear".
+
 ### 0.2.0 (2026-12-28)
 
 - Esc never changes the entry mode.
@@ -468,6 +494,14 @@ New script (0.1.0, with its install link in 0.1.1). Mag: a close-up of the grid.
 - On a small screen held sideways the site asks you to turn it upright, so there's no grid to magnify there.
 - Setting: "Laptop/Desktop: M for Mag, keys and mouse wheel to move it" (on).
 
+## Site fixes
+
+### 0.1.0 (2027-01-01)
+
+New script: small, temporary fixes for faults in the site itself. Each fix acts only while the site still has that fault, so once the site fixes them all, you can delete the script.
+
+- The Calculator's up and down buttons (and arrow keys) move by 1, not 0.1. Setting, on.
+
 ## Advanced calculator
 
 ### 0.2.0 (2026-12-28)
@@ -512,6 +546,10 @@ New script. Touchscreen and Laptop/Desktop.
 
 ## Peers and conflicts
 
+### 0.2.2 (2027-01-01)
+
+- X shows a green sign over the grid (grey when there was nothing to remove).
+
 ### 0.2.1 (2026-12-28)
 
 - **X** removes the red note digits from the cell you're on, or from the selected cells (up to 9 at a time), and leaves the other notes alone, as one Undo step. If one note is left, it becomes the cell's value, as the site does, unless two selected cells that see each other would get the same digit. New setting, on: "X removes the red notes from the selected cells". There's no whole-grid version on purpose.
@@ -541,6 +579,12 @@ Two new switches, both off until you turn them on, on every layout. Both read on
 - It compares your entries with each other and the givens, never with the solution. Each part has its own setting, all on by default.
 
 ## Shortcuts
+
+### 0.6.4 (2027-01-01)
+
+- **Green signs:** each key or action shows what it did in a see-through green square over the middle of the grid, like the A, S and D signs, and fades after a second: Undo, Redo, F, C, P, Q, U, W, Space and R, I, B, G (and other scripts' signs too). When a key did nothing, its sign is grey and struck through. New setting, on: "A see-through green sign over the grid for each shortcut and action", which turns every script's signs off when switched off.
+- Tab from the Calculator's Size box goes to its first combination, as the down arrow does.
+- The rings that show every cell with a digit (double-tap or W) are thicker: 4px dashed where it's placed, 4px dotted where it's in notes.
 
 ### 0.6.0 (2026-12-28)
 

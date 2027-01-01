@@ -31,4 +31,5 @@ Tampermonkey userscripts that add features and fun to solving puzzles on dailyki
 - Never add hint features or anything that acts like a hint (e.g. "tab to next logical cell"). The owner hides the Hint button.
 - Notes and settings save locally in the browser (export/import to move devices).
 - Don't nag about adding repos; the owner adds the multicell calculator repo when that work starts.
+- Every added feature shows what its key or action did with the see-through green sign over the grid (copy `showSign` from another script; grey and struck through when nothing happened). The signs switch in Shortcuts turns them all off.
 - Prefer extending the site's own tools (Combinations panel, Calculator, Fill) over rebuilding them.

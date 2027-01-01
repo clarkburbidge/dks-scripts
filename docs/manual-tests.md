@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.6.7 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.3.3 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.0 · Long-press menu 0.3.0 · Snapshots 0.2.0 · Peers and conflicts 0.2.1 · Innies and outies 0.2.2 · Cell notes 0.5.0 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.2.0 · Magnify 0.2.0
+**Versions covered:** Settings 0.6.12 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.1 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.4 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.2.2 · Cell notes 0.6.1 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.2.1 · Magnify 0.2.0 · Site fixes 0.1.0
 
 ## Before you start
 
@@ -64,6 +64,8 @@ This list is updated with every new feature or change, at the same time as the f
 | F2 | Fill from the Calculator | Select cells, set the Calculator's size and total, Fill | Only the Calculator's possible digits go in | [ ] | [ ] | [ ] |
 | F3 | Calculator ignored | Set a Calculator total for other cells, then select a cage and Fill | The cage's combinations are used, not the old total | [ ] | [ ] | [ ] |
 | F4 | Green outline | Set the Calculator's size and total, press Enter or tap elsewhere (Laptop/Desktop: click the board too) | The Calculator gets a green outline | [ ] | [ ] | [ ] |
+| F5 | F inside the Calculator (new in 0.4.1) | Select cells, type the Calculator's total and size, and press F while still in the Size box; then again from one of its combinations | The Calculator turns green; F fills the selected cells from it; a ∑F sign shows the count; the keyboard is back on the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| F6 | F inside Combinations (new in 0.4.1) | Select a cage, fade a combination, press . then F | The cells fill from the unfaded combinations only; the keyboard is back on the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 
 ## Hide play buttons
 
@@ -113,6 +115,10 @@ This list is updated with every new feature or change, at the same time as the f
 | C31 | Arrow starts at R1C1 (new in 0.6.0) | Reload a puzzle, click outside the grid, press an arrow | The cursor starts at R1C1 | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C32 | Safe Enter (new in 0.6.0) | Alt+A, Tab to No, Enter | The question closes and the grid is unchanged | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C33 | Esc never changes the grid (new in 0.6.0) | With cells selected, press Esc several times | Each press steps back one thing; digits, marks and your selection stay | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C34 | Green signs (new in 0.6.4) | Press Backspace (Undo), Shift+Backspace, F, C, W, Space and R in turn; then press Shift+Backspace with nothing to redo | Each shows a see-through green sign over the grid for a second; the Redo with nothing to redo shows it grey and struck through | [ ] | [ ] | [ ] |
+| C35 | Signs off (new in 0.6.4) | Turn off "A see-through green sign over the grid for each shortcut and action"; press Undo, X and Alt+N | No signs from any script | [ ] | [ ] | [ ] |
+| C36 | Tab to the first combination (new in 0.6.4) | Type a Calculator total and size, then Tab from the Size box | The keyboard goes to the Calculator's first combination | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C37 | Thicker rings (new in 0.6.4) | Double-tap or W on a placed digit that is also in some notes | Thick dashed rings where it's placed, thick dotted where it's in notes | [ ] | [ ] | [ ] |
 
 ## Long-press menu (new in 0.1.0)
 
@@ -144,6 +150,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | N4 | Limit | Take 11 snapshots | Only 10 are kept | [ ] | [ ] | [ ] |
 | N5 | Z list (new in 0.2.0) | Take two snapshots; press Z; up and down; R; Z, D, then C; D then Y; T; Esc | The list opens with the keyboard in it; R rolls back; D asks first (C cancels, Y deletes); T takes one; Esc closes | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | N6 | Delete asks first (new in 0.2.0) | In the snapshot list, tap a delete | It asks: Yes, delete or Cancel | [ ] | [ ] | [ ] |
+| N7 | Snapshot signs (new in 0.2.1) | Press Alt+Backspace with no snapshots; then Alt+N twice and Alt+Backspace | A grey sign first; then green signs with the snapshot's number | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 
 ## Peers and conflicts
 
@@ -160,6 +167,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | P9 | X removes red notes (new in 0.2.1) | Note 3 5 in a cell, place 5 in its row; with the cursor on the cell press X; then Undo | The red 5 goes; 3 is left as the only note, so it goes in as the value; one Undo brings back both notes | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | P10 | X on a selection (new in 0.2.1) | Make red notes in several cells, select up to 9 of them, press X. Then select two cells that see each other, each left with only the same digit, press X | The red digits go from all of them; the two cells that would get the same digit stay notes | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | P11 | X off (new in 0.2.1) | Turn off "X removes the red notes from the selected cells"; press X on a red note | Nothing changes | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| P12 | X sign (new in 0.2.2) | Press X on a cell with red notes; then on a cell without | A green sign, then a grey one | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 
 ## Innies and outies
 
@@ -189,6 +197,11 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | E21 | Draft kept (new in 0.5.0) | Start a new note, type a few words, press Esc twice; then N on the same cells | The half-written note is still there | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | E22 | Delete asks first (new in 0.5.0) | Delete a note; then delete a puzzle's notes in Saved notes | Each asks: Yes, delete or Cancel | [ ] | [ ] | [ ] |
 | E23 | One Save at the top (new in 0.5.0) | Long-press a cell, Notes tab, type with the on-screen keyboard up | One Save, at the top under ✕ | – | [ ] | [ ] |
+| E24 | Peek by hover (new in 0.6.1) | Rest the mouse on a cell's note letters for a moment; then click the cell | A see-through box with that cell's notes shows below the letters; the click still selects the cell | [ ] | – | – |
+| E25 | Peek by selecting (new in 0.6.1) | Select exactly a note's cells; then tap a cell under the box; upright and sideways | A see-through box with the note shows; the tap goes through it to the grid | – | [ ] | [ ] |
+| E26 | Peek settings (new in 0.6.1) | Turn off "Laptop/Desktop: rest the mouse on a letter to see its notes" and "Touchscreen: select a note's cells to see it"; repeat E24 and E25 | No peek boxes | [ ] | [ ] | [ ] |
+| E27 | Letters keep their spot (new in 0.6.1) | Put a note on a cell with a cage sum and on one without, in the same row | The letter sits in the same spot in both, moved right only where the cage sum would be under it | [ ] | [ ] | [ ] |
+| E28 | Saved and deleted signs (new in 0.6.1) | Save a note, then delete it | A green sign for each | [ ] | [ ] | [ ] |
 | E2 | Note box and keyboard | Write a note | The box moves above the on-screen keyboard | – | [ ] | [ ] |
 | E3 | Tab shows the count (new in 0.4.5) | Select a cell with two notes, then a plain cell | ✎2, then ✎, on both layouts; the tabs are one 33px row | [ ] | [ ] | [ ] |
 | E4 | Opens the note you selected | Select a noted cell, tap the tab; then select a noted and a plain cell | Opens that note; a mix starts a new note | [ ] | [ ] | [ ] |
@@ -294,6 +307,7 @@ Install Cell colours and Corner marks too, unless a test says otherwise.
 | Y20 | Clear flag from FILL (new in 0.1.5) | On the number pad, select a cell with only corner marks and a colour; hold FILL; tap Corner, then Colour; then Undo twice | Digit and Pencil are greyed; Corner takes the corner marks off and the flag stays open; Colour takes the colour off and the flag closes (nothing left); each Undo brings one back | – | [ ] | [ ] |
 | Y21 | Take a digit off, keep corner marks (new in 0.1.5) | Put corner marks in a cell, then a digit over them; hold CLEAR; tap Digit; tap outside the flag | The digit goes and the corner marks show again; the tap outside closes the flag | – | [ ] | [ ] |
 | Y22 | Flags stay, with a ✕ (new in 0.2.0) | Hold a number key for its flag and wait a few seconds; then tap its ✕ | The flag stays until you tap ✕ or outside it | – | [ ] | [ ] |
+| Y23 | Clear signs (new in 0.2.1) | Laptop/Desktop: S, then C on a cell with corner marks; D, then C on a coloured cell | "Corner clear", then "Colour clear" signs over the grid | [ ] | – | – |
 
 ## Magnify (new in 0.1.1)
 
@@ -315,3 +329,10 @@ Install the Long-press menu too (the Touchscreen way in is its Mag tab).
 | G12 | Sideways | Hold the phone sideways; on the tablet, upright and sideways | Phone: the site's "turn upright" screen, no Mag; tablet: Mag works both ways | – | [ ] | [ ] |
 | G13 | Setting off | Turn off "Laptop/Desktop: M for Mag ..."; press M, Ctrl+arrows, the wheel | Nothing happens; the tabs and the long-press menu still work | [ ] | – | – |
 | G14 | Ctrl+Shift+arrows (new in 0.2.0) | In Mag, press Ctrl+Shift+right, then Ctrl+Shift+down | The view moves one column, then one row | [ ] | – | – |
+
+## Site fixes (new in 0.1.0)
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| Z1 | Calculator steps by 1 | Open the Calculator; press its up button (or the up arrow) in the total and the size boxes | Each goes up by 1 (8, 9, 10), not 8.1 | [ ] | [ ] | [ ] |
+| Z2 | Fix off | Turn off "Calculator up and down buttons move by 1, not 0.1"; press up again | The site's own step is back | [ ] | [ ] | [ ] |
