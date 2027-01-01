@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Shortcuts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.2
+// @version      0.6.3
 // @description  On Daily Killer Sudoku: Redo, select a row/column/box/cage, show every cell with a digit, fade combinations by key, and keys for Pause, Calculator and Start Again, listed with the site's own keyboard shortcuts. Touchscreen: Redo next to Undo, double-tap a digit.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -1166,7 +1166,7 @@
       #puzzleMenu li.dksm-redo-item span.dksm-redo-icon { display: inline-block; width: 1.25em; text-align: center; margin-right: 1em; }
       /* Magenta: stands out from the green peer tint (Peers and conflicts) and the blue and orange innie/outie
          outlines. Outlines, so the tints underneath stay. */
-      .dksm-digit-placed { outline: 6px dashed #d0189c !important; outline-offset: -7px; } /* twice the old 3px (Clark, Jan 1) */
+      .dksm-digit-placed { outline: 4px dashed #d0189c !important; outline-offset: -6px; } /* Clark, Jan 1: 4px, same as the dotted */
       .dksm-digit-note { outline: 4px dotted #d0189c !important; outline-offset: -6px; }
       html.dark-mode .dksm-digit-placed, html.dark-mode .dksm-digit-note { outline-color: #ff5fd2 !important; }
       /* Picking with Space: the cell the arrows are on. */
