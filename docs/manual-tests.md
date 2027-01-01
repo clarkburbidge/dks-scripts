@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.6.12 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.1 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.4 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.2.2 · Cell notes 0.6.1 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.8 · Entry modes 0.2.1 · Magnify 0.2.0 · Site fixes 0.1.0
+**Versions covered:** Settings 0.6.15 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.2 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.5 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.2.2 · Cell notes 0.6.2 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.2.1 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.1.1
 
 ## Before you start
 
@@ -66,6 +66,7 @@ This list is updated with every new feature or change, at the same time as the f
 | F4 | Green outline | Set the Calculator's size and total, press Enter or tap elsewhere (Laptop/Desktop: click the board too) | The Calculator gets a green outline | [ ] | [ ] | [ ] |
 | F5 | F inside the Calculator (new in 0.4.1) | Select cells, type the Calculator's total and size, and press F while still in the Size box; then again from one of its combinations | The Calculator turns green; F fills the selected cells from it; a ∑F sign shows the count; the keyboard is back on the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | F6 | F inside Combinations (new in 0.4.1) | Select a cage, fade a combination, press . then F | The cells fill from the unfaded combinations only; the keyboard is back on the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| F7 | Fill from a cage clue (new in 0.4.2) | With Cage clues, on a Greater-Than puzzle: give a cage with no sum a clue, fade a combination, then press Fill (or F) | The cells fill from the clue's unfaded combinations only | [ ] | [ ] | [ ] |
 
 ## Hide play buttons
 
@@ -119,6 +120,7 @@ This list is updated with every new feature or change, at the same time as the f
 | C35 | Signs off (new in 0.6.4) | Turn off "A see-through green sign over the grid for each shortcut and action"; press Undo, X and Alt+N | No signs from any script | [ ] | [ ] | [ ] |
 | C36 | Tab to the first combination (new in 0.6.4) | Type a Calculator total and size, then Tab from the Size box | The keyboard goes to the Calculator's first combination | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C37 | Thicker rings (new in 0.6.4) | Double-tap or W on a placed digit that is also in some notes | Thick dashed rings where it's placed, thick dotted where it's in notes | [ ] | [ ] | [ ] |
+| C38 | Arrows in Combinations (new in 0.6.5) | Select a cage, press ., then the arrows up, down, left and right | The keyboard moves between the combinations, the nearest row first | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 
 ## Long-press menu (new in 0.1.0)
 
@@ -211,6 +213,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | E8 | Saved notes | Open Saved notes | Every puzzle with notes; open, export, delete, archive work | [ ] | [ ] | [ ] |
 | E9 | Export and import notes | Export notes, delete one, import | It comes back | [ ] | [ ] | [ ] |
 | E10 | Start Again | Start Again on a puzzle with notes | Its notes are gone | [ ] | [ ] | [ ] |
+| E29 | Room for a clue (new in 0.6.2) | With Cage clues, on a Greater-Than puzzle: put a note on a cell that has a clue, then select a cell whose clue tag shows | The note letter moves right of the clue; the note box opens below the selection, not over the tag | [ ] | [ ] | [ ] |
 
 ## P-lock
 
@@ -278,6 +281,7 @@ Corner marks go in through Entry modes: on Laptop/Desktop S, on Touchscreen hold
 | X10 | Dark mode | Turn on dark mode | Marks easy to read | [ ] | [ ] | [ ] |
 | X11 | In Mag (new in 0.1.6) | Put corner marks in a cell, open Mag on its box | The marks keep their size, in their corners | [ ] | [ ] | [ ] |
 | X12 | Start Again (new in 0.1.8) | Put corner marks in a few cells; Start Again and confirm | Every corner mark is gone | [ ] | [ ] | [ ] |
+| X13 | Room for a clue (new in 0.1.9) | With Cage clues: put a corner mark in the top left of a cell holding a number clue | The mark sits right of the clue, not over it | [ ] | [ ] | [ ] |
 
 ## Entry modes (new in 0.1.0)
 
@@ -336,3 +340,20 @@ Install the Long-press menu too (the Touchscreen way in is its Mag tab).
 | --- | --- | --- | --- | --- | --- | --- |
 | Z1 | Calculator steps by 1 | Open the Calculator; press its up button (or the up arrow) in the total and the size boxes | Each goes up by 1 (8, 9, 10), not 8.1 | [ ] | [ ] | [ ] |
 | Z2 | Fix off | Turn off "Calculator up and down buttons move by 1, not 0.1"; press up again | The site's own step is back | [ ] | [ ] | [ ] |
+
+## Cage clues (new in 0.1.0)
+
+On a Greater-Than puzzle (some cages have no sum). Q8 needs the Long-press menu.
+
+| # | Test | Do this | You should see | Laptop/Desktop | Touchscreen phone | Touchscreen tablet |
+| --- | --- | --- | --- | --- | --- | --- |
+| Q1 | Write a number | Put the cursor in a cage with no sum, press =, type 16, Enter | 16 in orange where a cage sum would be; Combinations lists its combinations | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| Q2 | Write a range | As Q1 with 7-11 | The range shows; Combinations has a row for each total, 7 to 11, with its count | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| Q3 | Refused | Give a two-cell cage 30 | Not accepted; no clue | [ ] | [ ] | [ ] |
+| Q4 | Range turns into ? | Give a cage a range, then put a note letter or a top-left corner mark in that cell | The range shows as ?; resting the mouse on it, or selecting a cell of the cage, shows it in a tag that goes after 3 seconds | [ ] | [ ] | [ ] |
+| Q5 | Wide range | Give a cage a range with many totals (for a 3-cell cage, 7-20) | One total open at a time; a click or tap on a total opens it; the list scrolls by wheel, scroll bar or finger | [ ] | [ ] | [ ] |
+| Q6 | Keys in Combinations | With Shortcuts, press . on a range; arrows, Right, Left, Enter, Alt+5; then F with Combination-aware Fill | Arrows move; Right opens and Left folds a total; Enter fades; Alt+5 fades in every total; F fills from the unfaded combinations | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| Q7 | One Undo per clue | Write a clue, change it, then take it off with = then C; press Undo three times | Each Undo takes back one clue change | [ ] | [ ] | [ ] |
+| Q8 | Clue tab | Long-press a cell of a cage with no sum, then Clue; type a range with the – button, then Clear; in portrait and landscape | The tab's digits write the clue; Clear takes it off; it fits the screen both ways | [ ] (right-click) | [ ] | [ ] |
+| Q9 | Kept and Start Again | Write clues, reload the page; then Start Again | The clues and fades come back after the reload; Start Again takes them all off | [ ] | [ ] | [ ] |
+| Q10 | Settings | Turn off "Combinations for a range, a row for each total", then "Combinations for a single-number clue" | Combinations stays empty for ranges, then for numbers too; the clues still show | [ ] | [ ] | [ ] |
