@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.12
+// @version      0.6.13
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -236,6 +236,7 @@
     { id: 'corner-marks', name: 'Corner marks', url: GIST + '6311cd09c98c0e142b5cdda6132ae7a7/raw/dks-corner-marks.user.js' },
     { id: 'entry-modes', name: 'Entry modes', url: GIST + 'e63edd6c4cdc7752190ccd6416d1a7c3/raw/dks-entry-modes.user.js' },
     { id: 'magnify', name: 'Magnify', url: GIST + '56788b4dafc7454c6700ad1b228e46e0/raw/dks-magnify.user.js' },
+    { id: 'cage-clues', name: 'Cage clues', url: '' }, // gist to come
     { id: 'site-fixes', name: 'Site fixes', url: '' }, // gist to come
   ];
 
@@ -318,6 +319,22 @@
       ],
       subs: {
         autoSize: ['Fill in the size from the selected cells', 'Tapping the total box with cells selected puts their number in the size box, if it is empty or was filled in this way. A size you typed yourself is left alone.'],
+      },
+    },
+    'cage-clues': {
+      about: 'Greater-Than puzzles: write your own clue, a number or a range, in a cage that has no sum. It shows in orange where a cage sum would be, and Combinations lists its combinations. You type every clue yourself: nothing is worked out from your notes, the signs or the solution.',
+      howto: [
+        'Laptop/Desktop: put the cursor in a cage with no sum and press =. Type a number (16) or a range (7-11) and press Enter. To take a clue off, press =, then C (Clear).',
+        'Touchscreen, with the Long-press menu: long-press a cell of the cage, then Clue, and use its own digits. The \u2013 button makes a range, and Clear takes the clue off.',
+        'A clue the cage could never have, such as 30 in two cells, is not accepted.',
+        'A number always shows. A range that has no room shows as ?. Rest the mouse on the cage to read it, or select a cell of the cage; the small tag goes again after 3 seconds.',
+        'Combinations shows a range with a row for each total and how many combinations it has. When they don\'t all fit, one total is open at a time: click or tap a total to open it, and scroll with the mouse wheel, the scroll bar or a finger.',
+        'Keys in Combinations, with Shortcuts: . goes in; the arrows move; Right opens a total and Left folds it; Enter opens or folds a total, or fades a combination. Alt+1\u20139 fades in every total at once. With Combination-aware Fill, F fills from the combinations not faded.',
+        'Each clue is one step on Undo. Start Again takes every clue off the puzzle. Clues and their fades are kept for each puzzle in this browser.',
+      ],
+      subs: {
+        comboNumber: ['Combinations for a single-number clue', 'Combinations lists the combinations of a clue that is one number, as it does for a cage sum. Off: it stays empty for those cages.'],
+        comboRange: ['Combinations for a range, a row for each total', 'Combinations lists every total in the range, each with its own combinations to open and fold. Off: it stays empty for ranges.'],
       },
     },
     'site-fixes': {
@@ -1385,6 +1402,7 @@
     ['Long-press menu', '\u2630', 'long-press-menu', [['L', 'Menu for the cursor cell (or right-click a cell)', 'rightClick']]],
     ['Cell notes', '\u2709', 'cell-notes', [['N', 'Notes: the selection\'s note, or a new one']]],
     ['Combination-aware Fill', '\u2713', 'combination-fill', [['F', 'In the Calculator: fill the selected cells from it'], ['F', 'In Combinations: fill the selected cells from the combinations not faded']]],
+    ['Cage clues', '=', 'cage-clues', [['=', 'Write a clue in a cage with no sum (Greater-Than puzzles)'], ['Right / Left', 'In Combinations: open or fold a total']]],
     ['Peers and conflicts', '\u25ce', 'peers-conflicts', [['X', 'Remove the red notes; a last note becomes the value', 'zapKey']]],
     ['Snapshots', '\u2398', 'snapshots', [['Z', 'The list', 'keys'], ['Alt+N', 'Take a snapshot', 'keys'], ['Alt+Backspace', 'Roll back', 'keys']]],
     ['P-lock', '\u{1F512}\ufe0e', 'p-lock', [['Alt+P', 'Lock pencil marks or values']]],

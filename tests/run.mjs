@@ -55,6 +55,7 @@ const IS_COLOURS = SCRIPT === 'dks-cell-colours';
 const IS_CORNERS = SCRIPT === 'dks-corner-marks';
 const IS_ENTRY = SCRIPT === 'dks-entry-modes';
 const IS_MAG = SCRIPT === 'dks-magnify';
+const IS_CLUES = SCRIPT === 'dks-cage-clues';
 const IS_SITEFIX = SCRIPT === 'dks-site-fixes';
 // Which profiles the smoke test covers: the border script needs a signed-in page too.
 const SMOKE_PROFILES = IS_BORDER ? ['signed-out', 'free'] : ['signed-out'];
@@ -177,7 +178,9 @@ for (const profile of profiles) {
       if (opt('vp') && !opt('vp').split(',').includes(vp.name)) continue;
       const layouts = vp.mobile ? ['touch', 'touch-keyboard', 'desktop-on-mobile'] : ['desktop', 'touch', 'touch-keyboard'];
       for (const layout of layouts) {
-        tasks.push({ profile, engine, vp, layout, puzzle: 'killer', dark: false });
+        // Cage clues work only in a Greater-Than puzzle; one run on a killer shows they stay out of it.
+        tasks.push({ profile, engine, vp, layout, puzzle: IS_CLUES ? 'greater' : 'killer', dark: false });
+        if (IS_CLUES && SMOKE && engine === 'chromium' && vp.name === 'desktop' && layout === 'desktop') tasks.push({ profile, engine, vp, layout, puzzle: 'killer', dark: false });
         // Extra coverage on Chromium only, to keep run time sensible. The smoke test skips it.
         if (engine === 'chromium' && !SMOKE) {
           tasks.push({ profile, engine, vp, layout, puzzle: 'greater', dark: false });
@@ -221,7 +224,8 @@ const shim = (src) => {
 // Shortcuts and the Long-press menu are tested together (the menu moved out of Shortcuts; its checks are in the
 // Shortcuts scenario), and Magnify with the Long-press menu, not Shortcuts, for its Mag tab.
 const companions = (IS_HUB ? ['dks-mobile-info-bar', 'dks-signed-out-border', 'dks-button-visibility']
-  : IS_CALC ? ['dks-combination-fill'] : IS_PLOCK ? ['dks-cell-notes'] : IS_KEYS ? ['dks-cell-notes', 'dks-long-press-menu'] : IS_LPM ? ['dks-shortcuts', 'dks-cell-notes'] : IS_CORNERS ? ['dks-entry-modes'] : IS_MAG ? ['dks-long-press-menu', 'dks-entry-modes', 'dks-corner-marks'] : IS_COLOURS ? ['dks-entry-modes'] : IS_ENTRY ? ['dks-cell-colours', 'dks-corner-marks'] : [])
+  : IS_CALC ? ['dks-combination-fill'] : IS_PLOCK ? ['dks-cell-notes'] : IS_KEYS ? ['dks-cell-notes', 'dks-long-press-menu'] : IS_LPM ? ['dks-shortcuts', 'dks-cell-notes'] : IS_CORNERS ? ['dks-entry-modes'] : IS_MAG ? ['dks-long-press-menu', 'dks-entry-modes', 'dks-corner-marks'] : IS_COLOURS ? ['dks-entry-modes'] : IS_ENTRY ? ['dks-cell-colours', 'dks-corner-marks']
+  : IS_CLUES ? ['dks-shortcuts', 'dks-long-press-menu', 'dks-cell-notes', 'dks-corner-marks', 'dks-magnify', 'dks-combination-fill'] : [])
   .map((n) => fs.readFileSync(path.join(here, '..', 'scripts', n + '.user.js'), 'utf8'));
 const injected = [userscript, ...companions].map(shim).join(';\n');
 
@@ -4592,6 +4596,214 @@ async function runMagScenario(page, t) {
   return checks;
 }
 
+// Cage clues, in puzzle 1832: R4C6-R4C7 (2 cells) and R4C3-R4C5 (3 cells) have no sum, R2C1-R3C1 has one.
+async function runCluesScenario(page, t) {
+  const checks = [];
+  const add = (name, ok, detail = '') => checks.push({ name, ok: !!ok, detail: String(detail) });
+  const wait = (ms = 120) => page.waitForTimeout(ms);
+  const key = async (k) => { await page.keyboard.press(k); await wait(); };
+  const info = await page.evaluate(() => {
+    if (DKS.puzzle.isSleeping()) DKS.puzzle.onDocumentVisible();
+    return { touch: document.documentElement.classList.contains('touchscreen-layout'), gt: DKS.puzzle.board._type === DKS.Constants.GREATER_THAN_KILLER_SUDOKU };
+  });
+  const sel = async (r, c) => { await page.evaluate(([r, c]) => { const b = DKS.puzzle.board; DKS.puzzle.focus(); b._moveCursor(b._cells[r - 1][c - 1]); }, [r, c]); await wait(60); };
+  const at = (r, c) => page.evaluate(([r, c]) => { const o = __dksmCageClues.clueAt(DKS.puzzle.board._cells[r - 1][c - 1]); return o && o.text; }, [r, c]);
+  const box = () => page.evaluate(() => !!document.getElementById('dksm-clue-box'));
+  // The Combinations window as text: totals "9(4)", open ones with +, combinations, faded ones with -.
+  const list = () => page.evaluate(() => [...DKS.puzzle._combinations._element[0].querySelectorAll('.dksm-clue-total, .combination-container')]
+    .filter((x) => x.parentElement && !x.closest('[hidden]'))
+    .map((x) => (x.classList.contains('dksm-clue-total') ? x.children[1].textContent + '(' + x.children[2].textContent + ')' + (x.classList.contains('dksm-clue-open') ? '+' : '')
+      : x.textContent + (x.classList.contains('combination-disabled') ? '-' : ''))).join(' '));
+  const focused = () => page.evaluate(() => { const a = document.activeElement; return a.classList.contains('dksm-clue-total') ? 'total ' + a.dataset.total : a.classList.contains('combination-container') ? a.textContent : a.tagName; });
+  const outside = () => page.evaluate(() => {
+    const r = (e) => { if (!e) return null; const q = e.getBoundingClientRect(); return [q.left + scrollX, q.top + scrollY, q.width, q.height].map(Math.round).join(','); };
+    return [...document.querySelectorAll('[data-ads-enabled], [id*="BannerAd"], [id*="Advert"], .adsbygoogle, #numberPadButton5')].map(r).concat(r(DKS.puzzle.board._element[0])).join(' ');
+  });
+  const type = async (r, c, text) => { await sel(r, c); await key('='); await page.keyboard.type(text); await key('Enter'); };
+
+  if (!info.gt) {
+    await key('=');
+    add('a killer puzzle: = does nothing and no clue shows', !(await box()) && !(await page.evaluate(() => document.getElementById('dksm-clue-tag'))));
+    return checks;
+  }
+  const site0 = await page.evaluate(() => DKS.puzzle.board.getStateBase64());
+  const out0 = await outside();
+
+  // 1. = opens the box; a number.
+  await sel(4, 4);
+  await key('=');
+  const where = await page.evaluate(() => {
+    const e = document.getElementById('dksm-clue-box'), h = DKS.puzzle.board._element[0].parentElement.getBoundingClientRect(), r = e && e.getBoundingClientRect();
+    return e && { text: e.textContent, field: document.activeElement.classList.contains('dksm-clue-field'), inside: r.left >= h.left - 1 && r.right <= h.right + 1 && r.top >= h.top - 1 };
+  });
+  add('= opens the clue box with the keyboard in it', where && where.field && !/guess/i.test(where.text), JSON.stringify(where));
+  add('the box stays over the grid', where && where.inside, JSON.stringify(where));
+  await page.keyboard.type('30'); await key('Enter');
+  add('a total 3 cells can\'t have is refused, with the limits', (await box()) && /6\u201324/.test(await page.evaluate(() => document.querySelector('.dksm-clue-info').textContent)));
+  await key('Escape');
+  add('Esc closes the box and writes nothing', !(await box()) && (await at(4, 3)) === null);
+  await type(4, 4, '16');
+  add('a number shows in the cage\'s first cell', (await at(4, 3)) === '16' && !(await box()), await at(4, 3));
+  add('a number lists its combinations with no totals', (await list()) === '169 178 259 268 349 358 367 457', await list());
+  await key('ArrowLeft');
+  add('the keyboard is back on the grid', (await page.evaluate(() => DKS.puzzle.board._currentCursor.column)) === 2);
+  const drawn = (r, c) => page.evaluate(([r, c]) => {
+    const b = DKS.puzzle.board, C = DKS.Constants, k = b._canvas.width / C.PUZZLE_CANVAS_SIZE;
+    const d = b._ctx.getImageData(Math.round((C.PUZZLE_BORDER_SIZE + (c - 1) * b._cellSize + 4) * k), Math.round((C.PUZZLE_BORDER_SIZE + (r - 1) * b._cellSize + 4) * k), Math.round(55 * k), Math.round(22 * k)).data;
+    let orange = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 150 && d[i] > 140 && d[i + 2] < 110 && d[i] - d[i + 2] > 60) orange++;
+    return orange;
+  }, [r, c]);
+  add('the clue is drawn in orange on the grid, and nowhere else', (await drawn(4, 3)) > 15 && (await drawn(4, 6)) === 0 && (await drawn(2, 1)) === 0, `${await drawn(4, 3)} ${await drawn(4, 6)} ${await drawn(2, 1)}`);
+
+  // 2. A cage with a sum takes none.
+  await sel(2, 1); await key('=');
+  add('a cage with a sum takes no clue', !(await box()));
+  add('a sum\'s combinations are the site\'s own', (await list()) === '14 23', await list());
+
+  // 3. A range, typed high to low.
+  await type(4, 7, '11-7');
+  add('a range shows, smallest first', (await at(4, 6)) === '7\u201311', await at(4, 6));
+  const l0 = await list();
+  add('Combinations: a row for each total', /^7\(3\)\+ 16 25 34 8\(3\).*9\(4\).*10\(4\).*11\(4\)/.test(l0), l0);
+
+  // 4. Totals: click, Right and Left.
+  const fits = await page.evaluate(() => document.querySelector('.dksm-clue-list').dataset.fits === '1');
+  const press = (total) => page.evaluate((total) => document.querySelector(`.dksm-clue-total[data-total="${total}"]`).click(), total);
+  if (!fits) {
+    await press(9);
+    add('opening a total folds the other', (await list()) === '7(3) 8(3) 9(4)+ 18 27 36 45 10(4) 11(4)', await list());
+    await page.evaluate(() => { DKS.puzzle._isInFocus = false; document.querySelector('.dksm-clue-total[data-total="10"]').focus(); });
+    await key('ArrowRight');
+    add('Right opens a total', (await list()) === '7(3) 8(3) 9(4) 10(4)+ 19 28 37 46 11(4)', await list());
+    await key('ArrowLeft');
+    add('Left folds it', (await list()) === '7(3) 8(3) 9(4) 10(4) 11(4)' && (await focused()) === 'total 10', await list());
+    await press(7);
+  }
+  // 5. From the grid by key: . then the arrows stop on totals and combinations; Enter fades; F fills.
+  await sel(4, 7);
+  await key('.');
+  const f0 = await focused();
+  await key('ArrowDown'); const f1 = await focused();
+  await key('Enter'); await wait(150);
+  const f2 = await list();
+  add('. goes to the first total, Down to its first combination, Enter fades it', f0 === 'total 7' && f1 === '16' && /^7\(2 of 3\)\+ 16- 25 34/.test(f2), `${f0} / ${f1} / ${f2}`);
+  await key('Escape');
+  await key('Alt+6');
+  const l6 = await list();
+  add('Alt+6 fades in every total, folded ones too', /8\(2 of 3\)/.test(l6) && /9\(3 of 4\)/.test(l6) && /10\(3 of 4\)/.test(l6), l6);
+  const combos = await page.evaluate(() => { const c = __dksmCageClues.combosFor(DKS.puzzle.board._cells[3][5].cage); return [c.length, c.filter((x) => x.isEnabled).length].join('/'); });
+  add('the other scripts get every combination, with its fades', combos === '18/13', combos);
+  const saved = await page.evaluate(() => JSON.stringify(Object.values(window.__dksmStore).find((s) => Object.keys(s).some((k) => k.startsWith('dksm.clues.puzzle.')))));
+  add('the clue and its fades are saved', /"lo":7,"hi":11,"faded":\[[^\]]*"8:26"/.test(saved || ''), saved);
+
+  // 6. The site's own saved game is as it was.
+  add('the site\'s saved game is unchanged', (await page.evaluate(() => DKS.puzzle.board.getStateBase64())) === site0);
+
+  // 7. Reset, Undo, Redo.
+  await page.evaluate(() => DKS.puzzle.resetCombinations()); await wait();
+  add('Reset brings every combination back', !/ of /.test(await list()), await list());
+  await type(4, 7, '9');
+  const c1 = await at(4, 6);
+  await page.evaluate(() => DKS.puzzle.undo()); await wait();
+  const c2 = await at(4, 6);
+  await key('Shift+Backspace');
+  const c3 = await at(4, 6);
+  add('a change is one Undo step, and Redo puts it back', c1 === '9' && c2 === '7\u201311' && c3 === '9', `${c1} ${c2} ${c3}`);
+  await page.evaluate(() => DKS.puzzle.undo()); await wait();
+
+  // 8. No room: a ? for a range, never for a number; the tag.
+  const corner = async (r, c) => { await sel(r, c); for (const n of [1, 2, 4, 8]) await page.evaluate((n) => __dksmCornerMarks.toggle(n), n); await wait(200); };
+  await corner(4, 3);
+  add('a number stays a number beside corner marks', (await at(4, 3)) === '16', await at(4, 3));
+  await corner(4, 6);
+  add('a range with no room becomes ?', (await at(4, 6)) === '?', await at(4, 6));
+  await sel(9, 9); await sel(4, 7);
+  const tag = () => page.evaluate(() => {
+    const e = document.getElementById('dksm-clue-tag'); if (!e) return null;
+    const r = e.getBoundingClientRect(), h = DKS.puzzle.board._element[0].parentElement.getBoundingClientRect();
+    return e.textContent + (r.left >= h.left && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom ? '' : ' outside');
+  });
+  const g1 = await tag();
+  await wait(3200);
+  const g2 = await tag();
+  add('selecting a cell of the cage shows the range for 3 seconds, over the grid', g1 === '7\u201311' && g2 === null, `${g1} ${g2}`);
+  if (!info.touch && !t.vp.mobile) {
+    const p = await page.evaluate(() => { const r = DKS.puzzle.board._cells[3][5].element[0].getBoundingClientRect(); return [r.left + 12, r.top + 12]; });
+    await page.mouse.move(p[0], p[1]); await wait();
+    const h1 = await tag();
+    await page.mouse.move(p[0], p[1] - 70); await wait();
+    add('the mouse on the ? shows the range, and it goes with the mouse', h1 === '7\u201311' && (await tag()) === null, h1);
+  }
+
+  // 9. A long list scrolls inside the window, clear of the tabs, and the page stays.
+  await type(4, 4, '15-21');
+  const sc = await page.evaluate(() => {
+    const e = document.querySelector('.dksm-clue-list'); if (!e || !e.clientHeight) return null;
+    const y = scrollY; e.scrollTop = 9999;
+    const last = [...e.querySelectorAll('.dksm-clue-total')].pop().getBoundingClientRect(), r = e.getBoundingClientRect();
+    const tabs = [...document.querySelectorAll('#puzzleCombinations .controls-inner > *')].filter((x) => x !== e && x.getClientRects().length && getComputedStyle(x).position === 'absolute').map((x) => x.getBoundingClientRect().top);
+    return { scrolls: e.scrollHeight > e.clientHeight, end: last.bottom <= r.bottom + 1, clear: tabs.every((t) => t >= r.bottom - 1), page: scrollY === y };
+  });
+  if (sc) add('a long list scrolls to its end, clear of the tabs', sc.scrolls && sc.end && sc.clear && sc.page, JSON.stringify(sc));
+  else add('Combinations is folded away in this layout; scrolling not tested', true);
+
+  // 10. The long-press menu's Clue tab (touch layouts).
+  if (info.touch && t.vp.mobile) {
+    const hold = async (r, c) => {
+      await page.evaluate(([r, c]) => {
+        const el = DKS.puzzle.board._cells[r - 1][c - 1].element[0], q = el.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
+        const target = document.elementFromPoint(x, y) || el;
+        const ev = (type) => { const e = new Event(type, { bubbles: true, cancelable: true }); const touch = { identifier: 1, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY, target }; e.touches = type === 'touchend' ? [] : [touch]; e.changedTouches = [touch]; e.targetTouches = e.touches; target.dispatchEvent(e); };
+        ev('touchstart'); setTimeout(() => ev('touchend'), 800);
+      }, [r, c]);
+      await wait(1100);
+    };
+    await hold(2, 1);
+    const none = await page.evaluate(() => { const p = document.getElementById('dksm-unit-popup'); return [!!p, !!(p && p.querySelector('[data-tab="clue"]'))].join(); });
+    add('no Clue tab on a cage with a sum', none === 'true,false', none);
+    await key('Escape');
+    await hold(4, 7);
+    const ui = await page.evaluate(() => {
+      const p = document.getElementById('dksm-unit-popup'), b = p && p.querySelector('[data-tab="clue"]');
+      if (!b) return null;
+      b.click();
+      const tabs = [...p.querySelectorAll('.dksm-unit-tabs button')].map((x) => x.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+      return { overlap: tabs.some((r, i) => i && r.left < tabs[i - 1].right - 1), fit: p.getBoundingClientRect().right <= innerWidth && [...p.querySelectorAll('.dksm-unit-tab')].every((x) => x.scrollWidth <= x.clientWidth + 1) };
+    });
+    add('the Clue tab is in the long-press menu, and all the tabs fit', ui && !ui.overlap && ui.fit, JSON.stringify(ui));
+    if (ui) {
+      for (const k of ['8', '\u2013', '1', '0']) { await page.locator('.dksm-clue-entry button', { hasText: new RegExp('^' + k + '$') }).click(); }
+      await page.locator('.dksm-clue-entry .dksm-pop-main').click(); await wait(250);
+      const s = await page.evaluate(() => JSON.stringify(Object.values(window.__dksmStore)));
+      add('its digits write the clue, and Save closes the menu', /"lo":8,"hi":10/.test(s) && !(await page.evaluate(() => document.getElementById('dksm-unit-popup'))));
+    }
+  }
+
+  // 11. Settings: each checkbox, then off and on.
+  const set = async (values) => { await page.evaluate((v) => document.dispatchEvent(new CustomEvent('dksm:set', { detail: JSON.stringify({ id: 'cage-clues', values: v }) })), values); await wait(); };
+  await sel(4, 7);
+  await set({ comboRange: false });
+  const s1 = await list();
+  await set({ comboRange: true, comboNumber: false });
+  const s2 = await list();
+  await type(4, 4, '16');
+  const s3 = await list();
+  await set({ comboNumber: true });
+  const s4 = await list();
+  add('each Combinations checkbox works on its own', s1 === '' && /^\d+\(/.test(s2) && s3 === '' && s4.startsWith('169'), [s1, s2, s3, s4].join(' | '));
+  await set({ enabled: false });
+  const o1 = [await at(4, 3), await list(), await drawn(4, 3)].join('|');
+  await set({ enabled: true });
+  add('off takes everything away, on brings it back', o1 === '||0' && (await at(4, 3)) === '16', o1);
+
+  // 12. Nothing else moved; Start Again clears the clues.
+  add('the grid, the number pad and the adverts are where they were', (await outside()) === out0);
+  await page.evaluate(() => DKS.puzzle.board.startAgain()); await wait();
+  add('Start Again takes the clues off', (await at(4, 3)) === null && (await at(4, 6)) === null);
+  return checks;
+}
+
 async function runTask(browser, t) {
   const id = [t.profile, t.engine, t.vp.name, t.layout, t.puzzle, t.dark ? 'dark' : 'light'].join('__');
   const ctxOpts = { viewport: { width: t.vp.w, height: t.vp.h }, hasTouch: t.vp.mobile };
@@ -4641,17 +4853,23 @@ async function runTask(browser, t) {
       const e = document.querySelector('.puzzle-portrait-prompt');
       return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;
     });
-    if ((IS_BUTTONS || IS_FILL || IS_CALC || IS_KEYS || IS_LPM || IS_SNAP || IS_PEERS || IS_INNIES || IS_NOTES || IS_ADVCALC || IS_PLOCK || IS_COLOURS || IS_CORNERS || IS_ENTRY || IS_MAG) && rotateScreen) {
+    if ((IS_BUTTONS || IS_FILL || IS_CALC || IS_KEYS || IS_LPM || IS_SNAP || IS_PEERS || IS_INNIES || IS_NOTES || IS_ADVCALC || IS_PLOCK || IS_COLOURS || IS_CORNERS || IS_ENTRY || IS_MAG || IS_CLUES) && rotateScreen) {
       after = await page.evaluate(measure);
       result.checks = [{ name: 'site shows "rotate to portrait"; grid checks not run', ok: true, info: true },
         { name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' }];
-    } else if ((IS_BUTTONS || IS_FILL || IS_CALC || IS_KEYS || IS_LPM || IS_SNAP || IS_PEERS || IS_INNIES || IS_NOTES || IS_ADVCALC || IS_PLOCK || IS_COLOURS || IS_CORNERS || IS_ENTRY || IS_MAG) && touchesAccount) {
+    } else if ((IS_BUTTONS || IS_FILL || IS_CALC || IS_KEYS || IS_LPM || IS_SNAP || IS_PEERS || IS_INNIES || IS_NOTES || IS_ADVCALC || IS_PLOCK || IS_COLOURS || IS_CORNERS || IS_ENTRY || IS_MAG || IS_CLUES) && touchesAccount) {
       after = await page.evaluate(measure);
       result.checks = [{ name: 'interactive checks skipped: live and signed in (would change the saved game)', ok: true, info: true },
         { name: 'profile signed-in state as expected', ok: after.signedIn, detail: after.signedIn ? 'signed in' : 'signed out' }];
     } else if (IS_MAG) {
       await page.waitForFunction(() => DKS.Board.prototype._getCellFromPosition.__dksmMag && window.__dksmCornerMarks && window.__dksmCornerMarks.ready(), null, { timeout: 10000 });
       result.checks = await runMagScenario(page, t);
+      after = await page.evaluate(measure);
+      result.checks.push({ name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' });
+    } else if (IS_CLUES) {
+      await page.waitForFunction(() => window.__dksmCageClues && window.__dksmCornerMarks && window.__dksmCornerMarks.ready(), null, { timeout: 10000 });
+      await page.waitForTimeout(400);
+      result.checks = await runCluesScenario(page, t);
       after = await page.evaluate(measure);
       result.checks.push({ name: 'profile signed-in state as expected', ok: after.signedIn === (t.profile !== 'signed-out'), detail: after.signedIn ? 'signed in' : 'signed out' });
     } else if (IS_CORNERS || IS_ENTRY) {
