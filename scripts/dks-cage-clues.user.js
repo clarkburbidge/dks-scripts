@@ -264,8 +264,8 @@
   const shownText = (cage, clue) => (clue.lo !== clue.hi && crowded(cage) ? '?' : textOf(clue));
   const ruler = document.createElement('canvas').getContext('2d');
   // { text, px, width } of a clue as drawn, in the site's canvas units.
-  function measure(cage, clue) {
-    const text = shownText(cage, clue);
+  function measure(cage, clue, given) {
+    const text = given || shownText(cage, clue);
     const H = W.DKS.Constants.PUZZLE_CAGE_SUM_HEIGHT;
     const px = text.indexOf(DASH) > 0 ? Math.round(H * 0.8) : Math.floor(H);
     ruler.font = '600 ' + px + 'px sans-serif';
@@ -317,6 +317,12 @@
     b._drawRelationships(b._ctx);
     document.dispatchEvent(new CustomEvent('dksm:cage-clues'));
     updateTag();
+  }
+  // The clue as it stands on the grid now. Not worked out afresh: another script may ask while it has a cell's
+  // letters or marks off to draw them again, and a ? would look like a range with room.
+  function drawnText(cage, clue) {
+    const t = drawn.split('|')[indexOf(cage)];
+    return t === '?' || t === textOf(clue) ? t : '';
   }
   // Note letters and corner marks come and go in the cells: when that changes what a clue looks like, draw again.
   function watchCells() {
@@ -1029,7 +1035,7 @@
           const cage = cell && cell.cage;
           const clue = cage && homeCell(cage) === cell ? clueOf(cage) : null;
           if (!clue) return null;
-          const m = measure(cage, clue);
+          const m = measure(cage, clue, drawnText(cage, clue));
           const o = new W.Object();
           o.text = m.text;
           o.reach = Math.min(1, (W.DKS.Constants.PUZZLE_CAGE_MARGIN + m.width) / board()._cellSize);
