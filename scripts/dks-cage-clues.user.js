@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cage clues
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.1
+// @version      0.1.2
 // @description  On Daily Killer Sudoku's Greater-Than puzzles: write your own clue, a number or a range, in a cage that has no sum, and see its combinations. = on Laptop/Desktop, the Clue tab of the long-press menu on Touchscreen.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -29,7 +29,7 @@
 // - Storage: Tampermonkey values only: 'dksm.clues' (its on/off settings) and one value per puzzle with clues,
 //   'dksm.clues.puzzle.<puzzle number>', holding each clue and which of its combinations you faded.
 // - The page: the clue drawn on the site's grid canvas, a small box to type it in, a Clue tab in the Long-press
-//   menu, a small tag showing a clue that had no room, and the clue's combinations in the Combinations window.
+//   menu, a short green sign over the grid, a small tag showing a clue that had no room, and the clue's combinations in the Combinations window.
 //   Text only, never HTML. It also uses the hidden #dksm-bus element that the DKS Scripts settings panel shares.
 // - Keys: = opens the box for the cursor's cage. In Combinations, Right and Left open and fold a total.
 // - The site's code: it adds a step to the site's drawing of the cages, to its Combinations window and to Start
@@ -569,6 +569,54 @@
     fold(box);
   }
 
+  // ---- green sign (shared by the scripts: the same see-through sign as the A/S/D and Alt+digit ones) ----
+  // showSign(big, small, none): a big symbol, and a short line under it, in a green square over the middle of
+  // the grid at half strength; it fades after a second. none: grey and struck through (the key did nothing).
+  // Shortcuts' signs switch turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  function showSign(big, small, none) {
+    try {
+      if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
+      const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
+      const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
+      if (!r || !r.width) return false;
+      const mode = document.getElementById('dksm-cc-sign');
+      if (mode) mode.hidden = true; // one sign at a time
+      let f = document.getElementById('dksm-act-sign');
+      if (!f) {
+        f = document.createElement('div');
+        f.id = 'dksm-act-sign';
+        f.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(f);
+      }
+      const size = Math.round(r.width / 2);
+      const ink = none ? '#9aa3b2' : '#3fcf5a';
+      f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
+        + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + Math.max(3, Math.round(size / 45)) + 'px ' + (none ? '#8a93a3' : '#2fa046') + ';'
+        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + ink + ';'
+        + 'font-family:system-ui,sans-serif;font-weight:800;line-height:1;opacity:.5;transition:none;text-align:center';
+      f.textContent = '';
+      const g = document.createElement('div');
+      g.textContent = big;
+      g.style.fontSize = Math.round(size * (big.length > 2 ? 0.3 : big.length > 1 ? 0.36 : 0.5)) + 'px';
+      if (none) g.style.cssText += ';text-decoration:line-through;text-decoration-thickness:' + Math.max(3, Math.round(size / 45)) + 'px';
+      f.appendChild(g);
+      if (small) {
+        const s = document.createElement('div');
+        s.textContent = small;
+        s.style.cssText = 'font-size:' + Math.round(size * 0.12) + 'px;margin-top:' + Math.round(size * 0.06) + 'px;font-weight:700;white-space:nowrap';
+        f.appendChild(s);
+      }
+      void f.offsetWidth;
+      f.style.transition = 'opacity 1s ease-in 1s';
+      f.style.opacity = '0';
+      const until = Date.now() + 2050;
+      f.setAttribute('data-until', String(until));
+      setTimeout(() => { const x = document.getElementById('dksm-act-sign'); if (x && +x.getAttribute('data-until') <= Date.now()) x.remove(); }, 2100);
+      return true;
+    } catch (e) { return false; }
+  }
+
   // ---- writing a clue ----
   // The same field in the box (=) and in the Long-press menu's Clue tab. It is not a text box, so a phone's own
   // keyboard stays down: the tab has its own digits, and keys typed on a real keyboard go in too.
@@ -614,10 +662,17 @@
     const saveIt = () => {
       const clue = parse(text.replace(/\u2013$/, ''), cage);
       if (clue && clue.error) { show(clue.error); return; }
+      if (!clue) { clearIt(); return; }
       setClue(cage, clue);
       done();
+      const now = clueOf(cage);
+      if (now) showSign('=', 'Clue ' + textOf(now));
     };
-    const clearIt = () => { setClue(cage, null); done(); };
+    const clearIt = () => {
+      const gone = setClue(cage, null);
+      done();
+      if (gone) showSign('=', 'Clue removed'); else showSign('=', 'No clue', true);
+    };
     const button = (label, act, cls, letter) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -708,7 +763,10 @@
       if (W.DKS.modal && W.DKS.modal.isVisible && W.DKS.modal.isVisible()) return;
       const b = board();
       const cage = selectedCage() || (b && b._currentCursor && b._currentCursor.cage);
-      if (!takesClue(cage)) return;
+      if (!takesClue(cage)) {
+        if (cage && cage.sum && isGreaterThan()) showSign('=', 'Has a sum', true);
+        return;
+      }
       e.preventDefault();
       e.stopImmediatePropagation();
       openBox(cage);
