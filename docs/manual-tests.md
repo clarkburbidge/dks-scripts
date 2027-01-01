@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.6.15 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.2 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.5 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.2.2 · Cell notes 0.6.2 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.2.1 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.1.1
+**Versions covered:** Settings 0.6.17 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.2 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.6 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.2.2 · Cell notes 0.6.2 · P-lock 0.1.7 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.2.2 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.1.2
 
 ## Before you start
 
@@ -117,7 +117,8 @@ This list is updated with every new feature or change, at the same time as the f
 | C32 | Safe Enter (new in 0.6.0) | Alt+A, Tab to No, Enter | The question closes and the grid is unchanged | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C33 | Esc never changes the grid (new in 0.6.0) | With cells selected, press Esc several times | Each press steps back one thing; digits, marks and your selection stay | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C34 | Green signs (new in 0.6.4) | Press Backspace (Undo), Shift+Backspace, F, C, W, Space and R in turn; then press Shift+Backspace with nothing to redo | Each shows a see-through green sign over the grid for a second; the Redo with nothing to redo shows it grey and struck through | [ ] | [ ] | [ ] |
-| C35 | Signs off (new in 0.6.4) | Turn off "A see-through green sign over the grid for each shortcut and action"; press Undo, X and Alt+N | No signs from any script | [ ] | [ ] | [ ] |
+| C35 | Signs off (new in 0.6.6) | Turn off "Green signs: one switch for every script’s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock)"; press Undo, X, Alt+N, A then S, Alt+5, Alt+P, and write a cage clue (with Cage clues) | No signs from any script | [ ] | [ ] | [ ] |
+| C39 | Held tab sign stays (new in 0.6.6) | With signs off, on Touchscreen hold the − tab in Combinations | Its sign still shows while the tab is held on | | [ ] | [ ] |
 | C36 | Tab to the first combination (new in 0.6.4) | Type a Calculator total and size, then Tab from the Size box | The keyboard goes to the Calculator's first combination | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C37 | Thicker rings (new in 0.6.4) | Double-tap or W on a placed digit that is also in some notes | Thick dashed rings where it's placed, thick dotted where it's in notes | [ ] | [ ] | [ ] |
 | C38 | Arrows in Combinations (new in 0.6.5) | Select a cage, press ., then the arrows up, down, left and right | The keyboard moves between the combinations, the nearest row first | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
@@ -357,3 +358,4 @@ On a Greater-Than puzzle (some cages have no sum). Q8 needs the Long-press menu.
 | Q8 | Clue tab | Long-press a cell of a cage with no sum, then Clue; type a range with the – button, then Clear; in portrait and landscape | The tab's digits write the clue; Clear takes it off; it fits the screen both ways | [ ] (right-click) | [ ] | [ ] |
 | Q9 | Kept and Start Again | Write clues, reload the page; then Start Again | The clues and fades come back after the reload; Start Again takes them all off | [ ] | [ ] | [ ] |
 | Q10 | Settings | Turn off "Combinations for a range, a row for each total", then "Combinations for a single-number clue" | Combinations stays empty for ranges, then for numbers too; the clues still show | [ ] | [ ] | [ ] |
+| Q11 | Green sign (new in 0.1.2) | Save a clue, change it, clear it; then press = then C in a cage with no clue | A green sign each time; grey for the clear with no clue | [ ] | [ ] | [ ] |
