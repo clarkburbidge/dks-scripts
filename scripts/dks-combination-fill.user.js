@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Combination-aware Fill
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.4.1
+// @version      0.4.2
 // @description  On Daily Killer Sudoku, Fill (button or F) only enters digits from the combinations you haven't faded in the Combinations panel, or from the Calculator when you set it for the selected cells (narrowed to each cell's cage). The Calculator is outlined green while Fill will use it.
 // @author       KillerFun
 // @copyright    2026, Clark Burbidge (KillerFun)
@@ -140,8 +140,17 @@
   function digitsFor(dks, cell, allPossible) {
     const board = dks.puzzle && dks.puzzle.board;
     const selected = board && Array.isArray(board.highlightedCells) ? board.highlightedCells : [cell];
-    const list = comboArray(cell.cage && cell.cage.combinations);
-    const cageFaded = !!(list && list.length && anyFaded(list));
+    let list = comboArray(cell.cage && cell.cage.combinations);
+    // A cage with no sum but a clue (Cage clues script): its combinations, every total in the clue's range.
+    let clued = false;
+    if ((!list || !list.length) && cell.cage) {
+      try {
+        const h = W.__dksmCageClues;
+        const c = h && typeof h.combosFor === 'function' ? h.combosFor(cell.cage) : null;
+        if (Array.isArray(c) && c.length) { list = c; clued = true; }
+      } catch (e) { /* no clues */ }
+    }
+    const cageFaded = !!(list && list.length && (clued || anyFaded(list)));
     const calc = calculatorCombos(dks, selected);
     if (calc) {
       const own = cageFaded ? digitsLeft(list) : (Array.isArray(allPossible) && allPossible.length ? allPossible : null);
