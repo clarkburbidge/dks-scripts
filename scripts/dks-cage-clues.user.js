@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cage clues
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.2
+// @version      0.2.0
 // @description  On Daily Killer Sudoku's Greater-Than puzzles: write your own clue, a number or a range, in a cage that has no sum, and see its combinations. = on Laptop/Desktop, the Clue tab of the long-press menu on Touchscreen.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -22,7 +22,8 @@
 // In a Greater-Than puzzle some cages have no sum. This script lets you write your own clue there: a number (16)
 // or a range (7-11), shown in orange where the site puts a cage sum. The Combinations window, which the site leaves
 // empty for these cages, lists the clue's combinations. You type every clue yourself: nothing is worked out from
-// your notes, the greater-than signs or the solution.
+// your notes, the greater-than signs or the solution. A single-number clue also counts as its cage's sum in the
+// "Combined sum" of the cages you select and in the Innies and outies script, in orange with a warning.
 //
 // WHAT IT TOUCHES (a summary for anyone checking the code before installing)
 // - Network: none. It never sends or fetches anything.
@@ -35,7 +36,7 @@
 // - The site's code: it adds a step to the site's drawing of the cages, to its Combinations window and to Start
 //   Again, and puts its changes on the site's Undo list. The site's own cage data is never changed (a sum put there
 //   would spoil the site's saved games), and neither are your digits and notes.
-// - For the other DKS Scripts it offers W.__dksmCageClues: on(), clueAt(cell) and combosFor(cage), and fires the
+// - For the other DKS Scripts it offers W.__dksmCageClues: on(), clueAt(cell), sumFor(cage) and combosFor(cage), and fires the
 //   event 'dksm:cage-clues' when a clue or a fade changes.
 //
 // HOW A CLUE IS SHOWN
@@ -57,7 +58,7 @@
 
   const SETTINGS_KEY = 'dksm.clues';
   const DATA_PREFIX = 'dksm.clues.puzzle.';
-  const DEFAULTS = { enabled: true, comboNumber: true, comboRange: true };
+  const DEFAULTS = { enabled: true, comboNumber: true, comboRange: true, houseSums: true };
   const PATCH_FLAG = '__dksmCageClues';
   const STYLE_ID = 'dksm-clue-style';
   const BOX_ID = 'dksm-clue-box';
@@ -418,6 +419,65 @@
       shown = null;
       w.clear();
     } else shown = null;
+    combinedSum(w);
+  }
+
+  // ---- a single-number clue in the house sums ----
+  // It counts as the cage's sum in the site's "Combined sum" line, and in Innies and outies (through sumFor below).
+  // The site's own cage.sum is never written.
+  const sumOfClue = (cage) => {
+    const c = settings.houseSums !== false && clueOf(cage);
+    return c && c.lo === c.hi ? c.lo : 0;
+  };
+  const sumWarning = (n) => (n > 1 ? 'This uses cage clues you entered. If a clue isn\u2019t correct, ' : 'This uses a cage clue you entered. If the clue isn\u2019t correct, ');
+  let combined = null; // the "Combined sum" shown now, when a clue is in it: { sum, cells, clues }
+  let siteUpdate = null; // the site's own update of the window
+  // The site's rule with clues counted: every cage wholly selected gives its sum, and any other selected cell its
+  // digit; with no whole cage, or a cell left empty, there is no sum. Null when no clue is in it.
+  function sumWithClues() {
+    const cells = Array.from(board().highlightedCells || []);
+    const cages = Array.from(new Set(cells.map((c) => c.cage)));
+    if (cages.length < 2) return null;
+    const whole = new Set();
+    let sum = 0, used = 0, loose = false;
+    for (const cage of cages) {
+      if (!cage || cells.filter((c) => c.cage === cage).length !== cage.cells.length) continue;
+      const own = cage.sum || sumOfClue(cage);
+      if (!own) continue;
+      if (!cage.sum) used++;
+      whole.add(cage);
+      sum += own;
+    }
+    if (!used) return null;
+    for (const c of cells) {
+      if (whole.has(c.cage)) continue;
+      if (!c.value) return null;
+      sum += c.value;
+      loose = true;
+    }
+    return { sum, cells: loose, clues: used };
+  }
+  function combinedSum(w) {
+    const now = sumWithClues();
+    if (now) {
+      combined = now;
+      w.displaySum(now.sum, now.cells);
+    } else if (combined) {
+      combined = null;
+      if (siteUpdate) siteUpdate.call(puzzle());
+    }
+  }
+  // The site drew the sum: in the clue's orange, with the warning under it (once in the window).
+  function markCombined(w) {
+    const root = w._element && w._element[0];
+    const box = root && root.querySelector(':scope > .combinations-sum-container');
+    if (!box || !combined || w._sum !== combined.sum) return;
+    box.classList.add('dksm-clue-sum');
+    if (root.querySelector('.dksm-clue-warn')) return;
+    const warn = document.createElement('div');
+    warn.className = 'dksm-clue-warn';
+    warn.textContent = sumWarning(combined.clues) + 'this sum won\u2019t be either.';
+    (box.firstElementChild || box).appendChild(warn);
   }
   // The site drew the window: a range's rows go under their totals.
   function arrange() {
@@ -515,7 +575,9 @@
     const lp = W.DKS.CombinationsList && W.DKS.CombinationsList.prototype;
     if (pp && typeof pp._updateCombinationsListBasedOnHighlightedCells === 'function') {
       const update = pp._updateCombinationsListBasedOnHighlightedCells;
+      siteUpdate = update;
       pp._updateCombinationsListBasedOnHighlightedCells = forPage(function () {
+        if (this === puzzle()) combined = null; // the site works its sum out afresh
         const result = update.apply(this, arguments);
         try { if (this === puzzle()) { showCombos(); onSelection(); } } catch (e) { /* never break the site */ }
         return result;
@@ -525,7 +587,7 @@
       const render = lp._render;
       lp._render = forPage(function () {
         const result = render.apply(this, arguments);
-        try { if (this === p._combinations) { arrange(); if (shown) save(); } } catch (e) { /* never break the site */ }
+        try { if (this === p._combinations) { arrange(); markCombined(this); if (shown) save(); } } catch (e) { /* never break the site */ }
         return result;
       });
     }
@@ -974,6 +1036,8 @@
           return o;
         } catch (e) { return null; }
       },
+      // The cage's clue when it is a single number and counts in the house sums, else 0.
+      sumFor: (cage) => { try { return sumOfClue(cage); } catch (e) { return 0; } },
       // Every combination of the cage's clue (the site's own objects; isEnabled false = faded), or null.
       combosFor: (cage) => {
         try {
@@ -1082,6 +1146,8 @@
       .dksm-clue-list { position: relative; height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8b95ad #262d3c; touch-action: pan-y; }
       .dksm-clue-total { display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 27px; margin: 0 0 2px; padding: 0 9px; border-radius: 5px; background: #3a445c; cursor: pointer; user-select: none; -webkit-user-select: none; }
       html.touchscreen-layout .dksm-clue-total { height: 31px; }
+      .dksm-clue-sum > div:first-child > div:nth-child(2) { color: #ffb35c !important; }
+      .dksm-clue-sum .dksm-clue-warn { font-size: 12px; line-height: 1.3; color: #ffb35c; padding: 2px 8px 34px; }
       .dksm-clue-total i { flex: 0 0 10px; font: 700 10px/1 system-ui, sans-serif; color: #c9d0e0; }
       .dksm-clue-total b { font: 700 15px/1 system-ui, sans-serif !important; color: #ffb35c !important; text-shadow: none !important; }
       .dksm-clue-total span { margin-left: auto; font: 500 12.5px/1 system-ui, sans-serif; color: #c9d0e0; }
@@ -1115,6 +1181,7 @@
     { key: 'enabled', label: 'On' },
     { key: 'comboNumber', label: 'Combinations for a single-number clue' },
     { key: 'comboRange', label: 'Combinations for a range, a row for each total' },
+    { key: 'houseSums', label: 'Count a single-number clue in house sums (Combined sum, Innies and outies)' },
   ];
   function hubBus() {
     let bus = document.getElementById('dksm-bus');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.16
+// @version      0.6.18
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -331,11 +331,13 @@
         'Combinations shows a range with a row for each total and how many combinations it has. When they don\'t all fit, one total is open at a time: click or tap a total to open it, and scroll with the mouse wheel, the scroll bar or a finger.',
         'Keys in Combinations, with Shortcuts: . goes in; the arrows move; Right opens a total and Left folds it; Enter opens or folds a total, or fades a combination. Alt+1\u20139 fades in every total at once. With Combination-aware Fill, F fills from the combinations not faded.',
         'Saving, changing or clearing a clue shows a green sign over the grid. A grey one means nothing changed: the cage has a sum, or had no clue. The signs switch in Shortcuts turns them off.',
+        'A single-number clue counts as its cage\'s sum: select two or more whole cages for their "Combined sum", or whole rows, columns or boxes with Innies and outies. A sum that uses a clue is orange, with a warning: if your clue isn\'t correct, the sum won\'t be either. A range doesn\'t count.',
         'Each clue is one step on Undo. Start Again takes every clue off the puzzle. Clues and their fades are kept for each puzzle in this browser.',
       ],
       subs: {
         comboNumber: ['Combinations for a single-number clue', 'Combinations lists the combinations of a clue that is one number, as it does for a cage sum. Off: it stays empty for those cages.'],
         comboRange: ['Combinations for a range, a row for each total', 'Combinations lists every total in the range, each with its own combinations to open and fold. Off: it stays empty for ranges.'],
+        houseSums: ['Count a single-number clue in house sums (Combined sum, Innies and outies)', 'A clue that is one number counts as its cage\'s sum when Combinations adds up whole cages, and in Innies and outies. Off: only the puzzle\'s own sums count.'],
       },
     },
     'site-fixes': {
@@ -446,6 +448,7 @@
         'The totals appear in the Combinations panel under the site\'s "Combined sum". Digits already placed are counted, so it shows what is left for the empty cells.',
         'With whole units only, each one-innie, one-outie pair is listed under the sums, such as "R9C6 − R8C2 = −1".',
         'Innies and outies together: also select the cells of a cage that pokes out, such as row 9 plus R8C2. The added cells are outies, cells of cages that still poke out are innies, and the panel shows innies minus outies, such as "R9C6 − R8C2 = −1" (R8C2 is 1 more than R9C6). If one cell is left after the placed digits, it gives that cell\'s value. An added cell whose cage isn\'t wholly selected is left out, and the panel says so.',
+        'A cage with no sum (Greater-Than puzzles) stops the count, and the panel names it. With Cage clues, write a single-number clue there and it counts as the sum: results that use one are orange, with a warning that they are only as right as your clue.',
         'If the units overlap, such as row 9 and column 3, the panel says which cell they share and counts nothing.',
       ],
       subs: {
