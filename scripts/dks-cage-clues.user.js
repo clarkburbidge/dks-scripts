@@ -343,6 +343,7 @@
     if (r.right <= host.left || r.left >= host.right || r.bottom <= host.top || r.top >= host.bottom) return; // out of Mag's view
     const tag = document.createElement('div');
     tag.id = TAG_ID;
+    tag.className = 'dksm-clue-tag'; // Cell notes keeps its peek clear of it
     tag.textContent = textOf(clue);
     document.body.appendChild(tag);
     const t = tag.getBoundingClientRect();
