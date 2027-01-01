@@ -221,7 +221,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | E10 | Start Again | Start Again on a puzzle with notes | Its notes are gone | [ ] | [ ] | [ ] |
 | E29 | Room for a clue (new in 0.6.2) | With Cage clues, on a Greater-Than puzzle: put a note on a cell that has a clue, then select a cell whose clue tag shows | The note letter moves right of the clue; the note box opens below the selection, not over the tag | [ ] | [ ] | [ ] |
 | E30 | Letters and corner marks (new in 0.6.4) | Put a note on a few cells; add corner marks to one of them (top right, then middle), then take them off | The letter stays in the middle of the top edge until a mark would be under it, then moves just far enough; it never overlaps a mark, and goes back when the marks go | [ ] | [ ] | [ ] |
-| E31 | Letter beside a ? (new in 0.6.4) | With Cage clues: give R1C1's cage a range that shows as ?, and put a note on R1C1 | The letter stays in the middle beside the ?, not pushed right | [ ] | [ ] | [ ] |
+| E31 | Letter beside a ? (new in 0.6.4) | With Cage clues, on a Greater-Than puzzle: in a corner cell, put a note and a range clue that shows as ?, then add four corner marks | The letter stays in the middle beside the ?; nothing overlaps | [ ] | [ ] | [ ] |
 
 ## P-lock
 
