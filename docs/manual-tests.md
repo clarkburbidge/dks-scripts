@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.7.0 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.3 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.7.1 · Long-press menu 0.3.0 · Snapshots 0.2.2 · Peers and conflicts 0.2.3 · Innies and outies 0.3.0 · Cell notes 0.6.3 · P-lock 0.1.8 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.3.0 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.2.0
+**Versions covered:** Settings 0.7.1 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.3 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.7.1 · Long-press menu 0.3.0 · Snapshots 0.2.2 · Peers and conflicts 0.2.3 · Innies and outies 0.3.0 · Cell notes 0.6.4 · P-lock 0.1.8 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.3.0 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.2.1
 
 ## Before you start
 
@@ -220,6 +220,8 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | E9 | Export and import notes | Export notes, delete one, import | It comes back | [ ] | [ ] | [ ] |
 | E10 | Start Again | Start Again on a puzzle with notes | Its notes are gone | [ ] | [ ] | [ ] |
 | E29 | Room for a clue (new in 0.6.2) | With Cage clues, on a Greater-Than puzzle: put a note on a cell that has a clue, then select a cell whose clue tag shows | The note letter moves right of the clue; the note box opens below the selection, not over the tag | [ ] | [ ] | [ ] |
+| E30 | Letters and corner marks (new in 0.6.4) | Put a note on a few cells; add corner marks to one of them (top right, then middle), then take them off | The letter stays in the middle of the top edge until a mark would be under it, then moves just far enough; it never overlaps a mark, and goes back when the marks go | [ ] | [ ] | [ ] |
+| E31 | Letter beside a ? (new in 0.6.4) | With Cage clues: give R1C1's cage a range that shows as ?, and put a note on R1C1 | The letter stays in the middle beside the ?, not pushed right | [ ] | [ ] | [ ] |
 
 ## P-lock
 

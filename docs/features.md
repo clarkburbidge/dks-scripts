@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.7.0
+## Settings (the DKS Scripts panel) · 0.7.1
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -148,7 +148,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Overlap warning | Both | Overlapping units, e.g. row 9 + column 3: says why it can't count | | main | ✓ |
 | Cage clues count | Both | With Cage clues: a single-number clue counts as its cage's sum; results using one are orange, with a warning; a cage with no sum or clue still stops the count and is named | | main | ✓ |
 
-## Cell notes · 0.6.3
+## Cell notes · 0.6.4
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -172,6 +172,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Drafts kept | Both | A half-written new note is kept for the next N on the same cells | | main | ✓ |
 | Delete asks first | Both | Deleting a note, or a puzzle's notes in Saved notes, asks: Yes, delete or Cancel | | main | ✓ |
 | Room for a cage clue | Both | Note letters move over for a Cage clues clue, as for a cage sum; the note box opens below the selection when a clue's tag shows above it | | main | ✓ |
+| Letters keep clear of marks | Both | Letters stay in the middle of the top edge and move only when a cage sum, clue or corner mark is under them, just far enough; if still crowded they stack, then show fewer, then shrink | Show note letters on the grid (on) | main | ✓ |
 
 ## P-lock · 0.1.8
 
@@ -260,7 +261,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 | Escape order | Both | One step at a time, Mag last: an open menu or pop-up, then leaving Combinations, the Calculator or the Puzzle Menu, then Space picking or a digit's rings, then Mag. Esc never changes the entry mode | | main | ✓ |
 | Small screen sideways | Touchscreen | The site shows its "turn upright" screen, so no Mag there | | main | ✓ |
 
-## Cage clues · 0.2.0
+## Cage clues · 0.2.1
 
 Greater-Than puzzles only. You type every clue yourself: nothing is worked out.
 

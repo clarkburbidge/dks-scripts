@@ -33,6 +33,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.7.1
+
+- Cell notes' letter setting says when letters move: only for a cage sum, a cage clue or a corner mark under them.
+
 ### 0.7.0
 
 - **Green signs row:** the one switch for every script's green signs is now a "Green signs" row just under Settings, on every page of the site, with its own Instructions. It moved here from Shortcuts: an "off" there carries over, and signs no longer go off when Shortcuts is switched off. The switch goes with Export and Import.
@@ -257,6 +261,11 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - With nothing faded and no Calculator, Fill is the site's own. Undo works as usual.
 
 ## Cell notes
+
+### 0.6.4
+
+- Note letters stay in their spot, the middle of the top edge, and move only when a cage sum, a cage clue or a corner mark would be under them, and then just far enough. If they still don't fit, they stack, then show fewer, then shrink. They never overlap corner marks, and find their spot again when corner marks come or go.
+- Beside a ? clue, a letter no longer moves right in the first noted cell of the grid.
 
 ### 0.6.3
 
@@ -554,6 +563,10 @@ New script (0.1.0, with its install link in 0.1.1). Mag: a close-up of the grid.
 - Setting: "Laptop/Desktop: M for Mag, keys and mouse wheel to move it" (on).
 
 ## Cage clues
+
+### 0.2.1
+
+- Its sign has the new green sign look.
 
 ### 0.2.0 (2027-01-01)
 
