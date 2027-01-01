@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Snapshots
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.0
+// @version      0.2.1
 // @description  On Daily Killer Sudoku, save the grid before a guess and roll back to it in one tap. Rolling back is one step on the Undo list. Saved per puzzle in this browser.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -29,7 +29,7 @@
 //   'dksm.snapshots' (the snapshots: up to 10 per puzzle, for the 30 puzzles used most recently).
 //   A snapshot holds the grid in the site's own saved-game form, the time it was taken, and how many
 //   digits and notes it had. Nothing about you or your account.
-// - The page: a Snapshots button or menu item, its panel, a short message over the grid, and one style.
+// - The page: a Snapshots button or menu item, its panel, a short green sign (or message) over the grid, and one style.
 //   It also uses the hidden #dksm-bus element that the DKS Scripts settings panel shares.
 // - Keys: it listens for Z, Alt+N and Alt+Backspace (and not while you type in a box), and, while its
 //   list is open, for the list's own keys (arrows, T, R, D, Y, C, Esc); every other key goes to the site.
@@ -299,7 +299,7 @@
     status = 'Saved snapshot ' + n + '.';
     renderPanel();
     updateButtons();
-    flash('Snapshot ' + n + ' saved');
+    if (!showSign('\u25eb' + n, 'saved')) flash('Snapshot ' + n + ' saved');
     return true;
   }
 
@@ -351,7 +351,7 @@
       ? 'Rolled back to snapshot ' + snap.id + ' (' + changedCells.length + ' cells). Undo reverses it.'
       : 'The grid already matches snapshot ' + snap.id + '.';
     renderPanel();
-    flash('Rolled back to snapshot ' + snap.id);
+    if (!showSign('\u21ba' + snap.id, changedCells.length || changedCombos.length ? 'rolled back' : 'already matches')) flash('Rolled back to snapshot ' + snap.id);
     return true;
   }
 
@@ -366,6 +366,54 @@
     status = 'Deleted snapshot ' + snapId + '.';
     renderPanel();
     updateButtons();
+  }
+
+  // ---- green sign (shared by the scripts: the same see-through sign as the A/S/D and Alt+digit ones) ----
+  // showSign(big, small, none): a big symbol, and a short line under it, in a green square over the middle of
+  // the grid at half strength; it fades after a second. none: grey and struck through (the key did nothing).
+  // Shortcuts' signs switch turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  function showSign(big, small, none) {
+    try {
+      if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
+      const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
+      const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
+      if (!r || !r.width) return false;
+      const mode = document.getElementById('dksm-cc-sign');
+      if (mode) mode.hidden = true; // one sign at a time
+      let f = document.getElementById('dksm-act-sign');
+      if (!f) {
+        f = document.createElement('div');
+        f.id = 'dksm-act-sign';
+        f.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(f);
+      }
+      const size = Math.round(r.width / 2);
+      const ink = none ? '#9aa3b2' : '#3fcf5a';
+      f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
+        + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + Math.max(3, Math.round(size / 45)) + 'px ' + (none ? '#8a93a3' : '#2fa046') + ';'
+        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + ink + ';'
+        + 'font-family:system-ui,sans-serif;font-weight:800;line-height:1;opacity:.5;transition:none;text-align:center';
+      f.textContent = '';
+      const g = document.createElement('div');
+      g.textContent = big;
+      g.style.fontSize = Math.round(size * (big.length > 2 ? 0.3 : big.length > 1 ? 0.36 : 0.5)) + 'px';
+      if (none) g.style.cssText += ';text-decoration:line-through;text-decoration-thickness:' + Math.max(3, Math.round(size / 45)) + 'px';
+      f.appendChild(g);
+      if (small) {
+        const s = document.createElement('div');
+        s.textContent = small;
+        s.style.cssText = 'font-size:' + Math.round(size * 0.12) + 'px;margin-top:' + Math.round(size * 0.06) + 'px;font-weight:700;white-space:nowrap';
+        f.appendChild(s);
+      }
+      void f.offsetWidth;
+      f.style.transition = 'opacity 1s ease-in 1s';
+      f.style.opacity = '0';
+      const until = Date.now() + 2050;
+      f.setAttribute('data-until', String(until));
+      setTimeout(() => { const x = document.getElementById('dksm-act-sign'); if (x && +x.getAttribute('data-until') <= Date.now()) x.remove(); }, 2100);
+      return true;
+    } catch (e) { return false; }
   }
 
   // ---- a short message over the grid ----
@@ -555,7 +603,7 @@
       if (inPop(e) && !(t && t.closest && t.closest('#' + PANEL_ID))) return;
       const code = e.keyCode || e.which;
       if (code === 78) takeSnapshot(); // Alt+N
-      else if (code === 8) { const s = snapshots()[0]; if (s) rollBack(s.id); } // Alt+Backspace
+      else if (code === 8) { const s = snapshots()[0]; if (s) rollBack(s.id); else showSign('\u21ba', 'no snapshot', true); } // Alt+Backspace
       else return;
       swallowUp = code;
       e.preventDefault();

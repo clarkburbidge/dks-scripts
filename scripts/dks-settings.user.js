@@ -287,7 +287,8 @@
         'Cages: fade combinations in the Combinations panel by tapping them, select cells, then Fill. Each cell gets the digits left in its own cage.',
         'Calculator: select the cells, set the Calculator\'s size and total, then Fill. Each cell gets the Calculator\'s digits that its own cage allows; fading Calculator combinations narrows them further.',
         'The Calculator only counts when its size matches the number of selected cells, it is showing (Touchscreen: its tab is open), and its total was set (or a combination faded) for these cells. A total left from other cells is ignored.',
-        'The Calculator turns green when F will use it. On Laptop/Desktop you can press F right there, in its Sum or Size box or on its combinations: it fills the selected cells and the keyboard goes back to the grid. On Touchscreen, leave its boxes first (press Enter or tap elsewhere), then Fill.',
+        'The Calculator turns green when F will use it. On Laptop/Desktop you can press F right there, in its Sum or Size box or on its combinations: it fills the selected cells and the keyboard goes back to the grid. On Touchscreen, leave its boxes first (press Enter or tap elsewhere), then Fill. A green \u2211F sign shows how many cells it filled.',
+        'With Shortcuts\' . key the keyboard goes into Combinations: press F there to fill the selected cells from the combinations you have not faded, and the keyboard goes back to the grid.',
         'With nothing faded and no Calculator, Fill is the site\'s own. Undo works as usual.',
       ],
       subs: {
@@ -362,6 +363,7 @@
         selectUnits: ['Select R row, I column, B box, G cage', 'R selects the current cell\'s row, I its column, B its box, G its cage (C stays the site\'s Clear). On Touchscreen, the Long-press menu script selects and clears with a long press on a cell.'],
         addUnits: ['Add to the selection: Shift+R/I/B/G', 'Shift+R, I, B or G adds the row, column, box or cage at the cursor to the cells already selected. On from the start.'],
         showDigit: ['Double-tap a digit, or W at the cursor, to show every cell with it', 'Double-click or double-tap a placed digit, or press W on it: cells with it placed get a thick dashed magenta ring, cells with it in their notes a dotted one as thick. The rings go at the next tap or key (W again, or Esc).'],
+        signs: ['A see-through green sign over the grid for each shortcut and action (every script\u2019s)', 'Each key or action shows what it did in a see-through green square over the middle of the grid, like the A, S and D signs, and fades after a second: Undo, Shift+Backspace Redo, F, C, P, Q, U, W, Space, R/I/B/G, X, F in the Calculator, Alt+N, Alt+Backspace, a saved note, and C in corner or colour mode (Corner clear, Colour clear). When a key did nothing, the sign is grey and struck through, with why. Switch this off to turn every script\'s signs off.'],
         pickKeys: ['Space keeps the selection: arrows move an outline, Space adds or takes out a cell', 'Press Space and your selection stays, with a green outline on the cursor\'s cell. The arrows move the outline; Space adds that cell to the selection, or takes it out. The next digit or command uses all the selected cells. Esc or a click ends it.'],
         fadeKeys: ['Alt+1 to 9 fades combinations with that digit; Shift+Alt+digit those without', 'Alt plus any digit 1 to 9 fades every combination containing that digit; Shift+Alt plus the digit fades every one without it. It works on the Calculator when you are using it, otherwise on the Combinations panel. Touchscreen: the Calculator counts while its tab is open. Laptop/Desktop: once you type in it or click it, until you select other cells, and while Fill outlines it green. Each fade flashes a green "−9" or "!9" sign for a second, over the number pad when one is on screen, otherwise over the grid; taps go through it. Undo reverses it.'],
         buttonKeys: ['T pause timer, K or , Calculator, Alt+A Start Again, Alt+M Puzzle Menu, Alt+, Preferences', 'T pauses or starts the timer, K or , (comma) goes into the Calculator, Alt+A starts again (the site still asks first), Alt+M goes into the Puzzle Menu (the up and down arrows move, Enter presses, Esc goes back) and Alt+, (comma) opens the site\'s Preferences.'],
@@ -394,6 +396,7 @@
         'A snapshot keeps every digit, note, underline, question mark and faded combination. The timer is not touched.',
         'Up to 10 snapshots per puzzle, for the 30 puzzles used most recently, in this browser only.',
         'Delete asks first: Yes, delete or Cancel.',
+        'Alt+N and Alt+Backspace show a green sign over the grid: the snapshot\'s number when saved or rolled back, or a grey one when there is no snapshot.',
         'Z opens the list with the keyboard inside: the up and down arrows pick a snapshot, R rolls back to it, D deletes it (Y yes, C cancel), T takes a new one. Esc, Z, ✕ or a click outside closes it.',
       ],
       subs: {
@@ -414,7 +417,7 @@
         noteClash: ['Red notes that a placed digit rules out', 'A note digit that a placed digit in the same row, column, box or cage rules out turns red.'],
         cageSets: ['Red notes that a naked set in a cage rules out', 'Off to start. When cells of one cage are noted with only as many digits as cells (two cells noted 2 5, or three noted 1 2, 2 3, 1 3), those digits turn red in the rest of the cage, and in the rest of any row, column or box holding all those cells. A whole cage noted down to one combination counts too, such as a 2-cell 17 noted 8 9. It reads only your notes, as you wrote them, so it trusts them.'],
         houseSets: ['Red notes that a naked set across cages rules out', 'Off to start. The same for cells in one row, column or box but in different cages: two cells noted only 2 5 turn the 2s and 5s red in the rest of that row, column or box. Pairs, triples and quads.'],
-        zapKey: ['X removes the red notes from the selected cells', 'On Laptop/Desktop (or with a keyboard): press X to take the red note digits out of the cell you are on, or out of the selected cells, and leave the other notes alone. If one note is left, it becomes the cell\'s value (a cell with just one note gets it too), unless two selected cells that see each other would get the same digit. Near the end of a puzzle, move with the arrows and press X in each cell. It works on up to 9 cells at a time, so it never clears the whole grid in one press. Undo puts them back.'],
+        zapKey: ['X removes the red notes from the selected cells', 'On Laptop/Desktop (or with a keyboard): press X to take the red note digits out of the cell you are on, or out of the selected cells, and leave the other notes alone. If one note is left, it becomes the cell\'s value (a cell with just one note gets it too), unless two selected cells that see each other would get the same digit. Near the end of a puzzle, move with the arrows and press X in each cell. It works on up to 9 cells at a time, so it never clears the whole grid in one press. Undo puts them back. A green sign shows how many red notes went, or the value a cell got.'],
       },
     },
     'innies-outies': {
@@ -479,7 +482,7 @@
         'With Cell colours, small colour dots on the number keys show which colour each key gives. The number keys enter their digit when you lift your finger.',
         'On the number pad, CLEAR takes everything off the selected cells: digit, pencil marks, colours and corner marks. A cell with no digit or pencil marks shows FILL instead, and a quick tap still fills.',
         'Hold FILL or CLEAR for the clear flag, over the number pad: Digit, Pencil, Corner and Colour (and All on the colour and corner pads). Each takes just that off the selected cells, as one Undo step; one with nothing to clear is greyed. The flag stays open for another, until you tap outside it or its ✕, tap All or press a key. So you can take a digit off and keep its corner marks, or take corner marks off and keep the digit.',
-        'Laptop/Desktop: A, S and D pick what the number keys 1 to 9 give: A numbers, S corner marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode a digit adds that colour or corner mark to the selected cells (or takes it off if they all have it), C takes them off, A goes back to numbers, and Backspace is still Undo. Esc never changes the mode.',
+        'Laptop/Desktop: A, S and D pick what the number keys 1 to 9 give: A numbers, S corner marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode a digit adds that colour or corner mark to the selected cells (or takes it off if they all have it), C takes them off, A goes back to numbers, and Backspace is still Undo. Esc never changes the mode. In corner mode C clears only the corner marks, in colour mode only the colours, and the mode\'s sign says Corner clear or Colour clear.',
         'Laptop/Desktop: the tab beside ✎ and P-lock in the Combinations window shows 123, the corner icon or the colour wheel (green border); click it for the next mode. In colour mode a colour bar under the grid shows each number\'s colour; click one to colour the selected cells. The site\'s keyboard list shows "A - Number mode", "S - Corner mark mode" and "D - Colour mode".',
       ],
       subs: {
@@ -1362,7 +1365,7 @@
     ['Entry modes', '\u270e', 'entry-modes', [['A', 'Numbers', 'keyboard'], ['S', 'Corner marks', 'keyboard'], ['D', 'Colours', 'keyboard']]],
     ['Long-press menu', '\u2630', 'long-press-menu', [['L', 'Menu for the cursor cell (or right-click a cell)', 'rightClick']]],
     ['Cell notes', '\u2709', 'cell-notes', [['N', 'Notes: the selection\'s note, or a new one']]],
-    ['Combination-aware Fill', '\u2713', 'combination-fill', [['F', 'In the Calculator: fill the selected cells from it']]],
+    ['Combination-aware Fill', '\u2713', 'combination-fill', [['F', 'In the Calculator: fill the selected cells from it'], ['F', 'In Combinations: fill the selected cells from the combinations not faded']]],
     ['Peers and conflicts', '\u25ce', 'peers-conflicts', [['X', 'Remove the red notes; a last note becomes the value', 'zapKey']]],
     ['Snapshots', '\u2398', 'snapshots', [['Z', 'The list', 'keys'], ['Alt+N', 'Take a snapshot', 'keys'], ['Alt+Backspace', 'Roll back', 'keys']]],
     ['P-lock', '\u{1F512}\ufe0e', 'p-lock', [['Alt+P', 'Lock pencil marks or values']]],

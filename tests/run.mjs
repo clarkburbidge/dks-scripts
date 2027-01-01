@@ -556,6 +556,21 @@ async function runFillScenario(page, t) {
     add('F inside the Calculator fills from it (Size box, and a focused combination, outlined green); the grid gets the keyboard back',
       allMatch(fromBox, cage.all) && allMatch(fromCombo, cage.all) && green && back,
       `want ${fmtDigits(cage.all)}, from box ${show(fromBox)}, from combination ${show(fromCombo)}, green ${green}, back ${back}`);
+    // 9. 0.4.1: F with the keyboard on a combination in Combinations fills from the ones not faded, and shows a sign.
+    await openTab('puzzleCombinations');
+    await select(cage.cells);
+    const want = await page.evaluate((rc) => { const g = DKS.puzzle.board._cells[rc[0]][rc[1]].cage; if (g.combinations.combinations.length > 1) g.combinations.combinations[0].isEnabled = false;
+      DKS.puzzle.updateControlsBasedOnHighlightedCells();
+      return [...new Set(g.combinations.combinations.filter((c) => c.isEnabled).flatMap((c) => c.values))].sort((x, y) => x - y); }, cage.cells[0]);
+    await page.evaluate(() => { const c = document.querySelector('#puzzleCombinations .combination-container'); if (c) { c.setAttribute('tabindex', '-1'); c.focus(); } if ('_isInFocus' in DKS.puzzle) DKS.puzzle._isInFocus = false; });
+    await page.keyboard.press('f');
+    await page.waitForTimeout(150);
+    const inCombos = await read(cage.cells);
+    const sg = await page.evaluate(() => { const a = document.getElementById('dksm-act-sign'); return a ? a.innerText.replace(/\n/g, ' / ') : ''; });
+    const back2 = await page.evaluate(() => DKS.puzzle._isInFocus !== false && !document.activeElement.closest('#puzzleCombinations'));
+    await page.evaluate((rc) => { DKS.puzzle.undo(); DKS.puzzle.board._cells[rc[0]][rc[1]].cage.combinations.enableAll(); }, cage.cells[0]);
+    add('F inside Combinations fills from the combinations not faded, shows the F sign, and the grid gets the keyboard back',
+      allMatch(inCombos, want) && /^F/.test(sg) && back2, `want ${fmtDigits(want)}, got ${show(inCombos)}, sign "${sg}", back ${back2}`);
   }
   return checks;
 }

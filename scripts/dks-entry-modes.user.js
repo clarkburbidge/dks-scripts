@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Entry modes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.0
+// @version      0.2.1
 // @description  On Daily Killer Sudoku: switch what the number keys give, for Cell colours and Corner marks. Touchscreen: hold a number key for a flag, or switch the number pad to a colour or corner pad. Laptop/Desktop: A numbers, S corner marks, D colours, with a tab in Combinations.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -376,7 +376,7 @@
   // Over the grid for a second, then fading over a second, as P-lock's flash: the colour ring or "123".
   let signTimer = 0;
   // Show the colour ring or "123" over the grid for a second when the number keys switch.
-  function flashSign() {
+  function flashSign(label) {
     const cv = canvasEl();
     if (!cv) return;
     const r = cv.getBoundingClientRect();
@@ -395,6 +395,14 @@
       : cornerMode ? '<span class="dksm-cc-cn" style="right:12%;top:8%">1</span><span class="dksm-cc-cn" style="right:12%;bottom:8%">2</span>'
         + '<span class="dksm-cc-cn" style="left:12%;bottom:8%">3</span><span class="dksm-cc-cn" style="left:12%;top:8%">4</span>'
       : '<span class="dksm-cc-123">123</span>';
+    if (label) { // what a key just did in this mode (C: Corner clear, Colour clear)
+      const l = document.createElement('span');
+      l.className = 'dksm-cc-label';
+      l.textContent = label;
+      f.appendChild(l);
+    }
+    const act = document.getElementById('dksm-act-sign');
+    if (act) act.remove(); // one sign at a time
     f.hidden = false;
     void f.offsetWidth;
     f.style.transition = 'opacity 1s ease-in 1s';
@@ -440,9 +448,9 @@
       const mk = !e.shiftKey && MODE_KEYS.find((m) => m.code === e.code && modes().indexOf(m.mode) >= 0);
       if (mk) act = () => { if (!e.repeat) pickMode(mk.mode); };
       else if (colourMode && colours() && /^[1-9]$/.test(k)) act = () => colourSelection(+k);
-      else if (colourMode && colours() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => colourSelection(0);
+      else if (colourMode && colours() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => { colourSelection(0); flashSign('Colour clear'); };
       else if (cornerMode && corners() && /^[1-9]$/.test(k)) act = () => cornerSelection(+k);
-      else if (cornerMode && corners() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => cornerSelection(0);
+      else if (cornerMode && corners() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => { cornerSelection(0); flashSign('Corner clear'); };
       if (!act) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -642,7 +650,7 @@
       e.preventDefault();
       e.stopImmediatePropagation();
       if (h.long || e.type === 'touchcancel') return;
-      if (h.d === CLEAR_KEY) { if (cornerMode) cornerSelection(0); else if (colourMode) colourSelection(0); else enterDigit(CLEAR_KEY); return; }
+      if (h.d === CLEAR_KEY) { if (cornerMode) { cornerSelection(0); flashSign('Corner clear'); } else if (colourMode) { colourSelection(0); flashSign('Colour clear'); } else enterDigit(CLEAR_KEY); return; }
       if (h.d === FILL_KEY) { enterDigit(FILL_KEY); return; }
       if (colourMode) colourSelection(h.d);
       else if (cornerMode) cornerSelection(h.d);
@@ -726,6 +734,8 @@
         box-shadow: inset 0 0 0 6px #2fa046; display: flex; align-items: center; justify-content: center; }
       #${SIGN_ID}[hidden] { display: none; }
       #${SIGN_ID} .dksm-cc-123 { color: #3fcf5a; font-weight: 800; font-family: system-ui, sans-serif; letter-spacing: 2px; line-height: 1; }
+      #${SIGN_ID}[data-mode="corner"] .dksm-cc-label { bottom: auto; top: 50%; transform: translateY(-50%); }
+      #${SIGN_ID} .dksm-cc-label { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; color: #3fcf5a; font-weight: 800; font-family: system-ui, sans-serif; font-size: 40%; line-height: 1; }
       #${SIGN_ID} .dksm-cc-cn { position: absolute; color: #3fcf5a; font-weight: 800; font-family: system-ui, sans-serif; font-size: 66%; line-height: 1; }
       #${SIGN_ID} .dksm-cc-ring { width: 58%; height: 58%; border-radius: 50%;
         background: conic-gradient(var(--dksm-c1), var(--dksm-c2), var(--dksm-c3), var(--dksm-c4), var(--dksm-c5), var(--dksm-c6), var(--dksm-c7), var(--dksm-c8), var(--dksm-c9), var(--dksm-c1));

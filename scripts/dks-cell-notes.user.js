@@ -31,7 +31,7 @@
 //   'dksm.notes.p.<puzzle number>', holding that puzzle's notes. It keeps up to 200 puzzles by default
 //   and asks before removing the oldest (a setting).
 // - Files: Export saves a .json file of your notes to your device; Import reads only a file you choose.
-// - The page: the letters on the grid, the Notes panel and tab, the Notes button, a short message, a
+// - The page: the letters on the grid, the Notes panel and tab, the Notes button, a short green sign or message, a
 //   see-through peek at a cell's notes (the mouse resting on its letters, or its cells selected on
 //   Touchscreen; it never takes a tap), and one style. To show the peek it follows the mouse over the grid;
 //   nothing is recorded. Note text is always shown as plain text, never read as HTML. It also uses the hidden #dksm-bus
@@ -788,6 +788,53 @@
   }
 
   // ---- a short message ----
+  // ---- green sign (shared by the scripts: the same see-through sign as the A/S/D and Alt+digit ones) ----
+  // showSign(big, small, none): a big symbol, and a short line under it, in a green square over the middle of
+  // the grid at half strength; it fades after a second. none: grey and struck through (the key did nothing).
+  // Shortcuts' signs switch turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  function showSign(big, small, none) {
+    try {
+      if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
+      const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
+      const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
+      if (!r || !r.width) return false;
+      const mode = document.getElementById('dksm-cc-sign');
+      if (mode) mode.hidden = true; // one sign at a time
+      let f = document.getElementById('dksm-act-sign');
+      if (!f) {
+        f = document.createElement('div');
+        f.id = 'dksm-act-sign';
+        f.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(f);
+      }
+      const size = Math.round(r.width / 2);
+      const ink = none ? '#9aa3b2' : '#3fcf5a';
+      f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
+        + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + Math.max(3, Math.round(size / 45)) + 'px ' + (none ? '#8a93a3' : '#2fa046') + ';'
+        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + ink + ';'
+        + 'font-family:system-ui,sans-serif;font-weight:800;line-height:1;opacity:.5;transition:none;text-align:center';
+      f.textContent = '';
+      const g = document.createElement('div');
+      g.textContent = big;
+      g.style.fontSize = Math.round(size * (big.length > 2 ? 0.3 : big.length > 1 ? 0.36 : 0.5)) + 'px';
+      if (none) g.style.cssText += ';text-decoration:line-through;text-decoration-thickness:' + Math.max(3, Math.round(size / 45)) + 'px';
+      f.appendChild(g);
+      if (small) {
+        const s = document.createElement('div');
+        s.textContent = small;
+        s.style.cssText = 'font-size:' + Math.round(size * 0.12) + 'px;margin-top:' + Math.round(size * 0.06) + 'px;font-weight:700;white-space:nowrap';
+        f.appendChild(s);
+      }
+      void f.offsetWidth;
+      f.style.transition = 'opacity 1s ease-in 1s';
+      f.style.opacity = '0';
+      const until = Date.now() + 2050;
+      f.setAttribute('data-until', String(until));
+      setTimeout(() => { const x = document.getElementById('dksm-act-sign'); if (x && +x.getAttribute('data-until') <= Date.now()) x.remove(); }, 2100);
+      return true;
+    } catch (e) { return false; }
+  }
   function flash(text) {
     const old = document.getElementById('dksm-notes-flash');
     if (old) old.remove();
@@ -1440,11 +1487,11 @@
         persist();
         decorateAll();
         render();
-        flash(`Note ${letter(note.id)} saved`);
+        if (!showSign(letter(note.id), 'note saved')) flash(`Note ${letter(note.id)} saved`);
       } else {
         editing = { id: null, cells: pairs, text, keepCalc: false };
         saveEdit(text, false);
-        flash('Note saved');
+        if (!showSign('\u270e', 'note saved')) flash('Note saved');
       }
       closePop();
     }, !cells.length || (!note && !playing), 's', head);
@@ -1452,7 +1499,7 @@
     // Delete asks first: the button turns into "Yes, delete", with Cancel beside it.
     act('Delete', 'dksm-gn-pop-del dksm-pop-red', (b) => {
       b.hidden = true;
-      const yes = act('Yes, delete', 'dksm-gn-pop-del-yes dksm-pop-final', () => { deleteNote(note.id); flash(`Note ${letter(note.id)} deleted`); closePop(); }, false, 'y');
+      const yes = act('Yes, delete', 'dksm-gn-pop-del-yes dksm-pop-final', () => { deleteNote(note.id); if (!showSign(letter(note.id), 'note deleted')) flash(`Note ${letter(note.id)} deleted`); closePop(); }, false, 'y');
       const no = act('Cancel', 'dksm-gn-pop-del-no', () => { yes.remove(); no.remove(); b.hidden = false; b.focus(); }, false, 'c');
       yes.focus();
     }, !note, 'd');

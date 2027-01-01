@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Shortcuts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.3
+// @version      0.6.4
 // @description  On Daily Killer Sudoku: Redo, select a row/column/box/cage, show every cell with a digit, fade combinations by key, and keys for Pause, Calculator and Start Again, listed with the site's own keyboard shortcuts. Touchscreen: Redo next to Undo, double-tap a digit.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -27,7 +27,8 @@
 // WHAT IT TOUCHES (a summary for anyone checking the code before installing)
 // - Network: none. It never sends or fetches anything.
 // - Storage: one Tampermonkey value, 'dksm.shortcuts', holding its on/off settings. Nothing else.
-// - The page: the Redo buttons, the tabs, a short sign over the number pad or grid,
+// - The page: the Redo buttons, the tabs, a short sign over the number pad or grid (and a green sign over the grid
+//   for each shortcut, the site's own keys included; its signs switch turns every script's sign off),
 //   highlight classes on the grid's cells, one style, and a fold on the site's key list. The only HTML it
 //   writes is its own fixed markup and icons. It also uses the hidden #dksm-bus element that the DKS
 //   Scripts settings panel shares.
@@ -86,7 +87,7 @@
   // one switch per part; Add units starts off), a marker so site routines are never wrapped twice, ids, and
   // how long a press counts as long and two taps count as a double tap (ms).
   const SETTINGS_KEY = 'dksm.shortcuts';
-  const DEFAULTS = { enabled: true, redo: true, selectUnits: true, addUnits: true, showDigit: true, fadeKeys: true, buttonKeys: true, panelKeys: true, pickKeys: true, foldIntro: true, fadeTabs: true, hideTab: true, resetTab: true };
+  const DEFAULTS = { enabled: true, redo: true, selectUnits: true, addUnits: true, showDigit: true, fadeKeys: true, buttonKeys: true, panelKeys: true, pickKeys: true, signs: true, foldIntro: true, fadeTabs: true, hideTab: true, resetTab: true };
   const PATCH_FLAG = '__dksmShortcuts';
   const STYLE_ID = 'dksm-shortcuts-style';
   const POPUP_ID = 'dksm-unit-popup'; // the Long-press menu script's popup (keys are left alone while typing a note in it)
@@ -461,7 +462,21 @@
       else if (!c.value && c.pencilMarks && c.pencilMarks.indexOf(d) !== -1) el.classList.add('dksm-digit-note');
     }
     document.documentElement.dataset.dksmDigit = String(d);
+    const placed = document.querySelectorAll('.dksm-digit-placed').length, noted = document.querySelectorAll('.dksm-digit-note').length;
+    showSign('W' + d, noted ? placed + ' + ' + noted + ' notes' : placed + ' placed');
     return true;
+  }
+  // The sign for R/I/B/G (and Shift with them): which unit, by its number.
+  function unitSign(kind, cell, added) {
+    if (!cell) return;
+    const b = board();
+    const n = (b && b.size) || 9;
+    const bw = n === 6 ? 3 : Math.round(Math.sqrt(n)) || 3, bh = n === 6 ? 2 : bw;
+    const num = kind === 'row' ? cell.row + 1 : kind === 'column' ? cell.column + 1
+      : kind === 'box' ? Math.floor(cell.row / bh) * Math.floor(n / bw) + Math.floor(cell.column / bw) + 1 : '';
+    const big = (added ? '+' : '') + { row: 'R', column: 'C', box: 'B', cage: 'G' }[kind] + num;
+    const count = b && b.highlightedCells ? b.highlightedCells.length : 0;
+    showSign(big, added ? count + ' cells' : (kind === 'cage' ? 'cage' : kind));
   }
   // Take the double-tap rings away.
   function clearShownDigit() {
@@ -531,6 +546,94 @@
     return true;
   }
 
+  // ---- green sign (shared by the scripts: the same see-through sign as the A/S/D and Alt+digit ones) ----
+  // showSign(big, small, none): a big symbol, and a short line under it, in a green square over the middle of
+  // the grid at half strength; it fades after a second. none: grey and struck through (the key did nothing).
+  // Shortcuts' signs switch turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  function showSign(big, small, none) {
+    try {
+      if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
+      const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
+      const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
+      if (!r || !r.width) return false;
+      const mode = document.getElementById('dksm-cc-sign');
+      if (mode) mode.hidden = true; // one sign at a time
+      let f = document.getElementById('dksm-act-sign');
+      if (!f) {
+        f = document.createElement('div');
+        f.id = 'dksm-act-sign';
+        f.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(f);
+      }
+      const size = Math.round(r.width / 2);
+      const ink = none ? '#9aa3b2' : '#3fcf5a';
+      f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
+        + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + Math.max(3, Math.round(size / 45)) + 'px ' + (none ? '#8a93a3' : '#2fa046') + ';'
+        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + ink + ';'
+        + 'font-family:system-ui,sans-serif;font-weight:800;line-height:1;opacity:.5;transition:none;text-align:center';
+      f.textContent = '';
+      const g = document.createElement('div');
+      g.textContent = big;
+      g.style.fontSize = Math.round(size * (big.length > 2 ? 0.3 : big.length > 1 ? 0.36 : 0.5)) + 'px';
+      if (none) g.style.cssText += ';text-decoration:line-through;text-decoration-thickness:' + Math.max(3, Math.round(size / 45)) + 'px';
+      f.appendChild(g);
+      if (small) {
+        const s = document.createElement('div');
+        s.textContent = small;
+        s.style.cssText = 'font-size:' + Math.round(size * 0.12) + 'px;margin-top:' + Math.round(size * 0.06) + 'px;font-weight:700;white-space:nowrap';
+        f.appendChild(s);
+      }
+      void f.offsetWidth;
+      f.style.transition = 'opacity 1s ease-in 1s';
+      f.style.opacity = '0';
+      const until = Date.now() + 2050;
+      f.setAttribute('data-until', String(until));
+      setTimeout(() => { const x = document.getElementById('dksm-act-sign'); if (x && +x.getAttribute('data-until') <= Date.now()) x.remove(); }, 2100);
+      return true;
+    } catch (e) { return false; }
+  }
+  // The signs switch, for every script: <html data-dksm-signs="off"> when off (or Shortcuts is off).
+  function applySigns() {
+    try {
+      if (settings.enabled === false || settings.signs === false) document.documentElement.setAttribute('data-dksm-signs', 'off');
+      else document.documentElement.removeAttribute('data-dksm-signs');
+    } catch (e) { /* ignore */ }
+  }
+  // The site's own keys get a sign too: Backspace (Undo), F (Fill), C (Clear), P (Promote), Q and U. The grid and
+  // the Undo list are compared from the key going down to it coming up, so the sign says what really happened;
+  // nothing changed shows it grey and struck through (Q and U, which can be held, only show when they did something).
+  const SITE_SIGNS = { 8: ['\u21b6', 'Undo', 'nothing'], 70: ['F', 'Fill', 'nothing'], 67: ['C', 'Clear', 'nothing'],
+    80: ['P', 'Promote', 'nothing'], 81: ['?', 'question mark', ''], 85: ['U', 'underline', ''] };
+  let siteKey = null;
+  function siteState() {
+    const p = puzzle(), b = board();
+    if (!p || !b || !b._cells) return '';
+    let out = (p._undoList ? p._undoList.length : 0) + '|';
+    for (const row of b._cells) for (const c of row) out += c.value + ':' + (c.pencilMarks || []).join('') + (c._underlinePencilMarks ? 'u' : '') + (c._addQuestionMarkToPencilMarks ? 'q' : '') + ',';
+    return out;
+  }
+  function siteKeyDown(e) {
+    siteKey = null;
+    const code = e.keyCode || e.which;
+    if (!SITE_SIGNS[code] || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) return;
+    const p = puzzle();
+    if (!p || p._isInFocus === false || isTyping(e.target) || newestPop()) return;
+    if (W.DKS.modal && W.DKS.modal.isVisible && W.DKS.modal.isVisible()) return;
+    if (code === 67 && document.documentElement.hasAttribute('data-dksm-cc-mode')) return; // Corner or colour mode: Entry modes' own C sign
+    siteKey = { code, before: siteState() };
+  }
+  function siteKeyUp(e) {
+    const k = siteKey;
+    if (!k || (e.keyCode || e.which) !== k.code) return;
+    siteKey = null;
+    setTimeout(() => {
+      const [big, label, none] = SITE_SIGNS[k.code];
+      if (siteState() !== k.before) showSign(big, label);
+      else if (none) showSign(big, none, true);
+    }, 0);
+  }
+
   // ======================= Keys =======================
   const consumed = new Set(); // keys whose keydown this script used; their keyup is kept from the site too
   let shownBefore = false; // rings were showing when this key went down (W then clears them, rather than showing again)
@@ -555,7 +658,8 @@
       if ((ctrl && !e.altKey && !e.shiftKey && code === 89) // Ctrl+Y (works, not listed)
         || (ctrl && !e.altKey && e.shiftKey && code === 90) // Ctrl+Shift+Z
         || (!ctrl && !e.altKey && e.shiftKey && code === 8)) { // Shift+Backspace
-        redo();
+        if (redo()) showSign('\u21b7', 'Redo');
+        else showSign('\u21b7', 'nothing', true);
         return true;
       }
     }
@@ -569,12 +673,12 @@
     }
     if (on('selectUnits') && plain && !e.shiftKey) {
       const kind = { 82: 'row', 73: 'column', 66: 'box', 71: 'cage' }[code];
-      if (kind) { selectUnit(kind); return true; }
+      if (kind) { if (selectUnit(kind)) unitSign(kind, currentCell(), false); return true; }
     }
     if (on('addUnits') && plain && e.shiftKey) {
       const kind = { 82: 'row', 73: 'column', 66: 'box', 71: 'cage' }[code];
       const b = board();
-      if (kind && b) { addUnit(kind, currentCell(), (b.highlightedCells || []).slice()); return true; }
+      if (kind && b) { if (addUnit(kind, currentCell(), (b.highlightedCells || []).slice()) !== false) unitSign(kind, currentCell(), true); return true; }
     }
     if (on('buttonKeys')) {
       if (plain && !e.shiftKey && code === 84) { p.toggleTimer(); return true; } // T
@@ -741,7 +845,7 @@
     const code = e.keyCode || e.which;
     const mods = e.ctrlKey || e.altKey || e.metaKey || e.shiftKey;
     if (code === 32 && !mods) {
-      if (!pick) { pick = currentCell() || b._cells[0][0]; drawPick(); return true; }
+      if (!pick) { pick = currentCell() || b._cells[0][0]; drawPick(); showSign('+', 'picking'); return true; }
       const sel = (b.highlightedCells || []).slice();
       const i = sel.indexOf(pick);
       if (i >= 0) sel.splice(i, 1); else sel.push(pick);
@@ -751,6 +855,7 @@
       b._drawHighlightedCells();
       try { if (typeof p.updateControlsBasedOnHighlightedCells === 'function') p.updateControlsBasedOnHighlightedCells(); } catch (err) { /* ignore */ }
       drawPick();
+      showSign(i >= 0 ? '\u2212' : '+', sel.length === 1 ? '1 cell' : sel.length + ' cells');
       return true;
     }
     if (!pick) return false;
@@ -783,6 +888,7 @@
         const modalEl = document.getElementById('modal');
         if (a && a.tagName === 'BUTTON' && modalEl && modalEl.contains(a)) { e.preventDefault(); e.stopImmediatePropagation(); a.click(); return; }
       }
+      try { siteKeyDown(e); } catch (err) { /* ignore */ }
       shownBefore = !!document.documentElement.dataset.dksmDigit;
       if (shownBefore && !(e.key === 'Escape' && newestPop())) clearShownDigit();
       lastTap = { cell: null, time: 0 };
@@ -812,6 +918,7 @@
     }, true);
     window.addEventListener('keyup', (e) => {
       const code = e.keyCode || e.which;
+      if (siteKey) { if (consumed.has(code)) siteKey = null; else try { siteKeyUp(e); } catch (err) { /* ignore */ } }
       if (consumed.has(code) && code !== 16) { // Shift's own key-up always reaches the site, or it thinks Shift is still down
         consumed.delete(code);
         e.preventDefault();
@@ -1327,6 +1434,7 @@
     { key: 'fadeTabs', label: 'Touchscreen: − and ! tabs in Combinations and the Calculator: the next digit fades combinations with it (−) or without it (!); hold to keep on' },
     { key: 'hideTab', label: 'Touchscreen: Show/Hide tab in Combinations' },
     { key: 'resetTab', label: 'Touchscreen: Reset tab in Combinations and the Calculator' },
+    { key: 'signs', label: 'A see-through green sign over the grid for each shortcut and action (every script\u2019s)' },
     { key: 'foldIntro', label: 'Laptop/Desktop: fold the instructions above the puzzle into "Intro & Shortcuts", closed until clicked' },
   ];
   // The shared hidden element, made if no other script has made it yet.
@@ -1356,6 +1464,7 @@
     for (const { key } of HUB_SCHEMA) if (typeof msg.values[key] === 'boolean') next[key] = msg.values[key];
     settings = next;
     saveSettings(settings);
+    applySigns();
     if (ON_PUZZLE) { updateRedoButtons(); try { updateShortcutList(); updateIntroFold(); placeComboTabs(); } catch (err) { /* ignore */ } }
     hubAnnounce();
   }
@@ -1372,6 +1481,7 @@
   } catch (err) { /* ignore */ }
   hubAnnounce();
   if (!ON_PUZZLE) return; // the rest is the puzzle feature itself
+  applySigns();
 
   // ---- start ----
   // Wait (up to ~10s) for the site's puzzle and board; if they never appear, do nothing.

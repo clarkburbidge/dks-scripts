@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Peers and conflicts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.1
+// @version      0.2.2
 // @description  On Daily Killer Sudoku: tint the selected cell's row, column, box and cage, and show rule breaks in your own entries in red (repeated digits, cages that add up wrong, notes that clash with a placed digit).
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -26,7 +26,7 @@
 // WHAT IT TOUCHES (a summary for anyone checking the code before installing)
 // - Network: none. It never sends or fetches anything.
 // - Storage: one Tampermonkey value, 'dksm.peers', holding its on/off settings.
-// - The page: one style, and classes on the grid's cells for the tints and red digits. Red note digits
+// - The page: a short green sign over the grid for X, one style, and classes on the grid's cells for the tints and red digits. Red note digits
 //   are drawn by wrapping them in a small span after the site draws the cell; nothing is read as HTML.
 //   It also uses the hidden #dksm-bus element that the DKS Scripts settings panel shares.
 // - The site's code: it adds a step after two site routines (updating the controls, drawing a cell), so
@@ -351,6 +351,9 @@
     for (const [a, ka] of promote) for (const [b, kb] of promote) if (a !== b && ka[0] === kb[0] && sees(a, b, n)) { blocked.add(a); blocked.add(b); }
     for (const c of blocked) if (plan.get(c).length === c.pencilMarks.length) plan.delete(c); // nothing else to do there
     if (!plan.size) return 0;
+    let removed = 0;
+    const placedAt = [];
+    for (const [c, keep] of plan) removed += c.pencilMarks.length - keep.length;
     const list = new W.Array();
     for (const c of plan.keys()) list.push(c);
     p.addCellsToUndoList(list); // one Undo step: the site records each cell as it is now
@@ -361,6 +364,7 @@
         c.value = c.pencilMarks.pop();
         c._underlinePencilMarks = false;
         placed = true;
+        placedAt.push(c);
       } else if (!keep.length) {
         c._underlinePencilMarks = false;
         c._addQuestionMarkToPencilMarks = false;
@@ -372,6 +376,10 @@
     if (placed && typeof board.checkIfSolved === 'function') { try { board.checkIfSolved(true); } catch (e) { /* ignore */ } }
     if (typeof p.updateControlsBasedOnHighlightedCells === 'function') p.updateControlsBasedOnHighlightedCells();
     else refresh();
+    // The sign: what went, or the value a cell got.
+    const one = placedAt.length === 1 ? placedAt[0] : null;
+    showSign('X', one ? 'R' + (one.row + 1) + 'C' + (one.column + 1) + ' = ' + one.value
+      : placedAt.length ? (removed ? '\u2212' + removed + ' red, ' : '') + placedAt.length + ' values' : '\u2212' + removed + ' red');
     return plan.size;
   }
   function installZapKey() {
@@ -383,8 +391,60 @@
       if (!p || (p._isInFocus === false)) return; // only while the grid has the keyboard
       e.preventDefault();
       e.stopImmediatePropagation();
-      try { zapRed(); } catch (err) { /* never break the site */ }
+      try {
+        const n = zapRed();
+        if (n === -1) showSign('X', '9 cells max', true);
+        else if (n === 0) showSign('X', 'no red', true);
+      } catch (err) { /* never break the site */ }
     }, true);
+  }
+
+  // ---- green sign (shared by the scripts: the same see-through sign as the A/S/D and Alt+digit ones) ----
+  // showSign(big, small, none): a big symbol, and a short line under it, in a green square over the middle of
+  // the grid at half strength; it fades after a second. none: grey and struck through (the key did nothing).
+  // Shortcuts' signs switch turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  function showSign(big, small, none) {
+    try {
+      if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
+      const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
+      const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
+      if (!r || !r.width) return false;
+      const mode = document.getElementById('dksm-cc-sign');
+      if (mode) mode.hidden = true; // one sign at a time
+      let f = document.getElementById('dksm-act-sign');
+      if (!f) {
+        f = document.createElement('div');
+        f.id = 'dksm-act-sign';
+        f.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(f);
+      }
+      const size = Math.round(r.width / 2);
+      const ink = none ? '#9aa3b2' : '#3fcf5a';
+      f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
+        + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + Math.max(3, Math.round(size / 45)) + 'px ' + (none ? '#8a93a3' : '#2fa046') + ';'
+        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + ink + ';'
+        + 'font-family:system-ui,sans-serif;font-weight:800;line-height:1;opacity:.5;transition:none;text-align:center';
+      f.textContent = '';
+      const g = document.createElement('div');
+      g.textContent = big;
+      g.style.fontSize = Math.round(size * (big.length > 2 ? 0.3 : big.length > 1 ? 0.36 : 0.5)) + 'px';
+      if (none) g.style.cssText += ';text-decoration:line-through;text-decoration-thickness:' + Math.max(3, Math.round(size / 45)) + 'px';
+      f.appendChild(g);
+      if (small) {
+        const s = document.createElement('div');
+        s.textContent = small;
+        s.style.cssText = 'font-size:' + Math.round(size * 0.12) + 'px;margin-top:' + Math.round(size * 0.06) + 'px;font-weight:700;white-space:nowrap';
+        f.appendChild(s);
+      }
+      void f.offsetWidth;
+      f.style.transition = 'opacity 1s ease-in 1s';
+      f.style.opacity = '0';
+      const until = Date.now() + 2050;
+      f.setAttribute('data-until', String(until));
+      setTimeout(() => { const x = document.getElementById('dksm-act-sign'); if (x && +x.getAttribute('data-until') <= Date.now()) x.remove(); }, 2100);
+      return true;
+    } catch (e) { return false; }
   }
 
   // ---- style ----
