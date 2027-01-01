@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.6.17
+## Settings (the DKS Scripts panel) · 0.6.18
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -136,7 +136,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | X removes red notes | Laptop/Desktop, or Touchscreen with a keyboard | X takes the red note digits out of the cursor cell or the selected cells (up to 9), one Undo step; a last note left becomes the value, unless two selected cells that see each other would get the same digit. No whole-grid version on purpose | X removes the red notes from the selected cells (on) | main | ✓ |
 | X sign | Both | Green sign after X; grey when nothing was removed | signs (Shortcuts) | main | ✓ |
 
-## Innies and outies · 0.2.2
+## Innies and outies · 0.3.0
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -145,6 +145,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Innies minus outies with an added cage | Both | Select whole units plus the cells of a cage that pokes out (e.g. row 9 + R8C2): shows "R9C6 − R8C2 = −1"; one cell left gives its value; cells of a cage not wholly selected are listed as left out | | main | ✓ |
 | One-innie, one-outie pairs | Both | Select whole units only: each pair is listed under the sums | | main | ✓ |
 | Overlap warning | Both | Overlapping units, e.g. row 9 + column 3: says why it can't count | | main | ✓ |
+| Cage clues count | Both | With Cage clues: a single-number clue counts as its cage's sum; results using one are orange, with a warning; a cage with no sum or clue still stops the count and is named | | main | ✓ |
 
 ## Cell notes · 0.6.2
 
@@ -258,7 +259,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 | Escape order | Both | One step at a time, Mag last: an open menu or pop-up, then leaving Combinations, the Calculator or the Puzzle Menu, then Space picking or a digit's rings, then Mag. Esc never changes the entry mode | | main | ✓ |
 | Small screen sideways | Touchscreen | The site shows its "turn upright" screen, so no Mag there | | main | ✓ |
 
-## Cage clues · 0.1.2
+## Cage clues · 0.2.0
 
 Greater-Than puzzles only. You type every clue yourself: nothing is worked out.
 
@@ -270,6 +271,7 @@ Greater-Than puzzles only. You type every clue yourself: nothing is worked out.
 | Combinations for a number | Both | Listed as for a cage sum; fade them as usual | Combinations for a single-number clue (on) | main | ✓ |
 | Combinations for a range | Both | A row for each total, with its count; one open at a time when they don't all fit; scrolls | Combinations for a range, a row for each total (on) | main | ✓ |
 | Keys in Combinations | Laptop/Desktop, or Touchscreen with a keyboard | With Shortcuts: . in, arrows move, Right opens and Left folds a total, Enter opens, folds or fades, Alt+1–9 fades in every total. With Combination-aware Fill: F fills | | main | ✓ |
+| Clues in house sums | Both | A single-number clue counts as its cage's sum in Combinations' "Combined sum" (two or more whole cages selected) and in Innies and outies; a sum using one is orange, with a warning. Ranges don't count | Count a single-number clue in house sums (Combined sum, Innies and outies) (on) | main | ✓ |
 | Green sign | Both | A clue saved, changed or cleared shows a green sign; grey when nothing changed (the cage has a sum, or had no clue). Off with the signs switch in Shortcuts | | main | ✓ |
 | Undo and saving | Both | Each clue is one Undo step; clues and fades kept per puzzle in this browser | | main | ✓ |
 

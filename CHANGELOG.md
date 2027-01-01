@@ -33,6 +33,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.6.18 (2027-01-01)
+
+- Cage clues' and Innies and outies' Instructions say how a single-number clue counts in house sums, and Cage clues has the new setting.
+
 ### 0.6.16 and 0.6.17 (2027-01-01)
 
 - Cage clues' green sign in its Instructions, and the one signs switch in Shortcuts' Info, now named "Green signs: one switch for every script’s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock)".
@@ -357,6 +361,11 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Innies and outies
 
+### 0.3.0 (2027-01-01)
+
+- With Cage clues, a single-number clue counts as its cage's sum, so rows, columns and boxes of Greater-Than puzzles can add up. Innies, outies and pairs that use a clue are orange, with a warning that they are only as right as your clue. A cage with no sum and no such clue still stops the count, and the panel now names it, such as "The cage at R4C6 has no sum".
+- Where the window is small, each sum sits beside its name, and a long list scrolls.
+
 ### 0.2.2 (2026-12-22)
 
 - Licensed under the GNU General Public License, version 3 (GPL-3.0): a copyright and a license line at the top of the script, with no change to how it works.
@@ -524,6 +533,10 @@ New script (0.1.0, with its install link in 0.1.1). Mag: a close-up of the grid.
 - Setting: "Laptop/Desktop: M for Mag, keys and mouse wheel to move it" (on).
 
 ## Cage clues
+
+### 0.2.0 (2027-01-01)
+
+- **Clues in house sums:** a single-number clue counts as its cage's sum in Combinations' "Combined sum" when you select two or more whole cages, and in Innies and outies. A sum that uses a clue is orange, with a warning: if your clue isn't correct, the sum won't be either. A range doesn't count, and the site's own cage sums are never changed. New setting, on: "Count a single-number clue in house sums (Combined sum, Innies and outies)".
 
 ### 0.1.2 (2027-01-01)
 
