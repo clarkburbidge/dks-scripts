@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.6.18
+## Settings (the DKS Scripts panel) · 0.7.0
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -31,6 +31,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Key list on / | Laptop/Desktop, or Touchscreen with a keyboard | Hold / (with or without Shift) on a puzzle: every key, the site's and each script's that is on; let go to close. Tap / to keep it open (Esc, / again, ✕ or a click closes). In a pop-up its own keys come first; I opens the site's instructions. Fits the window: 3 columns, then smaller text, scroll last | | main | ✓ |
 | Panel by keyboard | Laptop/Desktop, or Touchscreen with a keyboard | Alt+/ opens and closes it on every page; up/down move through the scripts, Space switches one, right/left or Enter open and close its row and change tabs; underlined letters press buttons; Esc closes | | main | ✓ |
 | Every pop-up by keyboard, one look | Both | Every DKS Scripts pop-up: the keyboard goes inside; arrows and Tab move; Enter or Space presses; underlined letter presses its button; Esc closes one step at a time; nothing reaches the grid; on close the keyboard goes back to the grid with the selection kept. ✕ top right, fixed title, green main button, red deletes that ask first | | main | ✓ |
+| Green signs | Both | A "Green signs" row under Settings, on every page: one switch for every script's see-through sign over the grid (a symbol and one line saying what happened; grey and struck through when nothing changed; one at a time). Signs for Undo, Redo, F, C, P, Q, U, W, Space, R/I/B/G, X, ∑F, Alt plus a digit, Alt+N, Alt+Backspace, notes, cage clues, A/S/D modes, Corner clear, Colour clear and P-lock. Kept in this browser; goes with Export and Import. A Touchscreen − or ! tab's pad border stays when off | Green signs (on) | main | ✓ |
 
 ## Mobile info bar · 0.4.6
 
@@ -47,7 +48,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Red-orange border while signed out | Both | Automatic on every page; checks again when you come back to the tab | | main | ✓ |
 | Green border while signed in (puzzles you open go into My Puzzles) | Both | Automatic on every page | Green border while signed in (on) | main | ✓ |
 
-## Combination-aware Fill · 0.4.2
+## Combination-aware Fill · 0.4.3
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -75,7 +76,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Tapping the Calculator keeps your selected cells | Both | Tap its Sum or Size box | | main | ✓ |
 | Size fills in from the selection | Both | Tap the Sum box with cells selected; a size you typed is left alone | Fill in the size from the selected cells (on) | main | ✓ |
 
-## Shortcuts · 0.6.6
+## Shortcuts · 0.7.1
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -83,17 +84,17 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Select a row, column, box or cage | Laptop/Desktop, or Touchscreen with a keyboard | R, I, B, G (Touchscreen: the Long-press menu) | Select R row, I column, B box, G cage (on) | main | ✓ |
 | Add to the selection | Laptop/Desktop, or Touchscreen with a keyboard | Shift+R, I, B or G (Touchscreen: the Long-press menu) | Add to the selection: Shift+R/I/B/G (on) | main | ✓ |
 | Show every cell with a digit | Both | Double-click or double-tap a placed digit, or W at the cursor: thick (4px) dashed magenta ring where placed, dotted where in notes; gone at the next tap or key | Double-tap a digit (on) | main | ✓ |
-| Fade combinations by key | Laptop/Desktop, or Touchscreen with a keyboard | Alt plus any digit 1 to 9 fades every combination with it; Shift+Alt plus the digit, every one without. Acts on the Calculator when you're using it, otherwise the Combinations panel. Each fade flashes a green "−9" / "!9" sign for a second (over the number pad if on screen, else over the grid). Undo reverses it | Fade keys (on) | main | ✓ |
+| Cross-hatch view | Both | With a digit shown (double-click, double-tap or W): a light pink tint and a dotted line through every row and column with it, out to the grid's edges; a little more tint on each box with it. Plain cells are where it can still go | With a digit shown: tint its rows, columns and boxes, with a dotted line through its rows and columns (on) | main | ✓ |
+| Fade combinations by key | Laptop/Desktop, or Touchscreen with a keyboard | Alt plus any digit 1 to 9 fades every combination with it; Shift+Alt plus the digit, every one without. Acts on the Calculator when you're using it, otherwise the Combinations panel. Each fade shows a green sign over the grid ("Faded with 9" / "Faded without 9"). Undo reverses it | Fade keys (on) | main | ✓ |
 | Button keys | Laptop/Desktop, or Touchscreen with a keyboard | T pause or start the timer, K open the Calculator, Alt+A Start Again (the site still asks) | Button keys (on) | main | ✓ |
 | Into the Calculator and Combinations | Laptop/Desktop, or Touchscreen with a keyboard | , (comma) or K into the Calculator, . (full stop) into Combinations: arrows move, Enter or Space fades or unfades, H show/hide, R reset, Esc back; down from Sum or Size, or Tab from Size, goes to the Calculator's first combination | . into Combinations ... (on) | main | ✓ |
-| Green signs | Both | A see-through green square over the grid for a second after Undo, Redo, F, C, P, Q, U, W, Space, R/I/B/G (and X, ∑F, Alt+N, Alt+Backspace, a saved note, a cage clue, Corner clear, Colour clear from other scripts); grey and struck through when a key did nothing. One switch turns every script's signs off, A/S/D mode signs, Alt+digit fade signs, the P-lock sign and Cage clues' sign included; a held Touchscreen − or ! tab's sign stays | Green signs: one switch for every script’s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock) (on) | main | ✓ |
 | Pick more cells with Space | Laptop/Desktop, or Touchscreen with a keyboard | Space keeps the selection: arrows move a green outline, Space adds or takes out that cell; Esc or a click ends it | Space keeps the selection ... (on) | main | ✓ |
 | Puzzle Menu and Preferences keys | Laptop/Desktop, or Touchscreen with a keyboard | Alt+M into the Puzzle Menu (up/down, Enter, Esc), Alt+, (comma) the site's Preferences | Button keys (on) | main | ✓ |
 | Arrows start the grid; Esc steps back | Laptop/Desktop, or Touchscreen with a keyboard | An arrow starts on the grid (R1C1 with no cursor). Esc takes one step back and never changes a digit, mark or selection | | main | ✓ |
 | Safe Enter on the site's questions | Laptop/Desktop, or Touchscreen with a keyboard | Enter presses the button the keyboard is on, so Tab to No then Enter keeps your grid | | main | ✓ |
 | Intro & Shortcuts | Laptop/Desktop | The site's instructions and keyboard list fold under one heading above the puzzle, closed until clicked | Fold the instructions into "Intro & Shortcuts" (on) | main | ✓ |
 | Keys listed with the site's own | Laptop/Desktop | In the keyboard list, three columns, for the keys that are switched on | follows each key's setting | main | ✓ |
-| − and ! tabs: fade by the next digit | Touchscreen | Tabs on the bottom edge of the Combinations window and of the Calculator window (sharing its width, up to 64px each); each fades that window's combinations. Tap − (or !): the next number-pad digit fades every combination with it (without it) instead of going in; tap again to stop; hold to keep on (lock). A green sign shows over the number pad while on, and each fade flashes "−9" / "!9" | Touchscreen: − and ! tabs in Combinations and the Calculator ... (on) | main | ✓ |
+| − and ! tabs: fade by the next digit | Touchscreen | Tabs on the bottom edge of the Combinations window and of the Calculator window (sharing its width, up to 64px each); each fades that window's combinations. Tap − (or !): the next number-pad digit fades every combination with it (without it) instead of going in; tap again to stop; hold to keep on (lock). While on, the pad's 1 to 9 get a green border and read −1 to −9 (or !1 to !9); each fade shows its sign over the grid | Touchscreen: − and ! tabs in Combinations and the Calculator ... (on) | main | ✓ |
 | Show/Hide tab | Touchscreen | Eye tab in Combinations: show or hide the combinations, like the Laptop/Desktop Hide button | Touchscreen: Show/Hide tab in Combinations (on) | main | ✓ |
 | Reset tab | Touchscreen | Arrows tab in Combinations or in the Calculator: every combination of that window back, one Undo step each, as the site's Reset | Touchscreen: Reset tab in Combinations and the Calculator (on) | main | ✓ |
 | Arrows in Combinations | Laptop/Desktop, or Touchscreen with a keyboard | After ., the arrows move between combinations; Up and Down go to the nearest row first, and move among a cage clue's totals (Cage clues) | | main | ✓ |
@@ -113,7 +114,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Right-click or L | Laptop/Desktop | Right-click a cell (Ctrl+click on a Mac, two-finger tap on a trackpad), or L at the cursor cell: the same menu; selection kept; hover shows what a button adds or clears | Laptop/Desktop: right-click a cell, or press L, for this menu (on) | main | ✓ |
 | Menu by keyboard | Laptop/Desktop, or Touchscreen with a keyboard | 1 to 4 change tab; arrows and Enter; R, C (or I), B, G, N, T pick units; Clear: E selection, D grid, then V, P, S, O, A; Notes tab starts in the note; Esc or L closes | | main | ✓ |
 
-## Snapshots · 0.2.1
+## Snapshots · 0.2.2
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -121,9 +122,9 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Snapshot keys | Laptop/Desktop, or Touchscreen with a keyboard | Z the list (up/down pick, R roll back, D delete, T take; Esc or Z closes), Alt+N take, Alt+Backspace roll back to the newest | Keys (on) | main | ✓ |
 | Limits | Both | 10 per puzzle, 30 most recent puzzles, this browser only | | main | ✓ |
 | Delete asks first | Both | Deleting a snapshot asks: Yes, delete or Cancel | | main | ✓ |
-| Snapshot signs | Both | Alt+N and Alt+Backspace show the snapshot's number in a green sign; grey when there's no snapshot | signs (Shortcuts) | main | ✓ |
+| Snapshot signs | Both | Alt+N and Alt+Backspace show "Saved" with the snapshot's number, or "Rolled back"; grey with "Nothing new", "Already matches" or "No snapshot" | Green signs (Settings) | main | ✓ |
 
-## Peers and conflicts · 0.2.2
+## Peers and conflicts · 0.2.3
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -134,7 +135,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Red notes from a naked set in a cage | Both | Automatic: 2 to 4 cells of one cage noted with only that many digits between them (or a whole cage down to one combination); those digits go red in the rest of the cage and of any row, column or box holding the whole set. Notes only, cells with 4 or fewer notes | Red notes that a naked set in a cage rules out (off) | main | ✓ |
 | Red notes from a naked set across cages | Both | Automatic: the same kind of set in a row, column or box with its cells in different cages; its digits go red in the rest of that unit | Red notes that a naked set across cages rules out (off) | main | ✓ |
 | X removes red notes | Laptop/Desktop, or Touchscreen with a keyboard | X takes the red note digits out of the cursor cell or the selected cells (up to 9), one Undo step; a last note left becomes the value, unless two selected cells that see each other would get the same digit. No whole-grid version on purpose | X removes the red notes from the selected cells (on) | main | ✓ |
-| X sign | Both | Green sign after X; grey when nothing was removed | signs (Shortcuts) | main | ✓ |
+| X sign | Both | Green sign after X; grey when nothing was removed | Green signs (Settings) | main | ✓ |
 
 ## Innies and outies · 0.3.0
 
@@ -147,7 +148,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Overlap warning | Both | Overlapping units, e.g. row 9 + column 3: says why it can't count | | main | ✓ |
 | Cage clues count | Both | With Cage clues: a single-number clue counts as its cage's sum; results using one are orange, with a warning; a cage with no sum or clue still stops the count and is named | | main | ✓ |
 
-## Cell notes · 0.6.2
+## Cell notes · 0.6.3
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -161,7 +162,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Letter marks on the grid | Both | Automatic: coloured letter in the middle of the top edge of each cell (up to 3, then 2 and +; same spot in every cell, moved right of a cage sum only when the sum would be under them), never reused in a puzzle; colours in turn teal, brown, blue, amber, purple, olive, each most different from the one before | Show note letters on the grid (on) | main | ✓ |
 | Note peek (hover) | Laptop/Desktop | Rest the mouse on a cell's letters: a see-through box with that cell's notes just below; never blocks a click | Laptop/Desktop: rest the mouse on a letter to see its notes (on) | main | ✓ |
 | Note peek (select) | Touchscreen | Select exactly a note's cells (or one cell with letters): a see-through box with the note; taps go through it | Touchscreen: select a note's cells to see it (on) | main | ✓ |
-| Saved and deleted signs | Both | Green sign when a note is saved or deleted | signs (Shortcuts) | main | ✓ |
+| Saved and deleted signs | Both | A pencil and "Note saved" for a new note, its letter for a changed one; its letter and "Note deleted" when deleted | Green signs (Settings) | main | ✓ |
 | Notes list | Both | Open a note to tint its cells | | main | ✓ |
 | Keep the Calculator with a note | Both | Save its size, total and fades in a note, and put them back later | | main | ✓ |
 | Saved notes | Both | From the list: every puzzle with notes; open, export, delete, archive solved ones, set the puzzle limit (200) | | main | ✓ |
@@ -172,14 +173,14 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Delete asks first | Both | Deleting a note, or a puzzle's notes in Saved notes, asks: Yes, delete or Cancel | | main | ✓ |
 | Room for a cage clue | Both | Note letters move over for a Cage clues clue, as for a cage sum; the note box opens below the selection when a clue's tag shows above it | | main | ✓ |
 
-## P-lock · 0.1.7
+## P-lock · 0.1.8
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
 | Cycle Normal, Value lock, Pencil lock | Both | Alt+P (with a keyboard). Touchscreen: long-press the ↑ promote button (short tap still promotes). Laptop/Desktop: click the "P ↗ P" tab beside ✎ on the Combinations window | Touchscreen: long press on ↑ changes the mode (on) | main | ✓ |
 | Value lock | Both | Every digit is a value: marks cleared, same value again removes it, all selected cells get it | | main | ✓ |
 | Pencil lock | Both | Every digit is a pencil mark; an empty cell gets a mark; the last mark never turns into a value | | main | ✓ |
-| Mode shown | Both | Big P green in Value lock, small p in Pencil lock; ↑ gets a green border when the long press is on; each change flashes the button over the grid (a green rounded square, half its size, 50%, for a second, then fading over a second; taps go through) | | main | ✓ |
+| Mode shown | Both | Big P green in Value lock, small p in Pencil lock; ↑ gets a green border when the long press is on; each change shows a green sign over the grid with "Value lock", "Pencil lock" or "Normal" (taps go through) | | main | ✓ |
 | Starts at Normal | Both | Every page load | | main | ✓ |
 | Listed with the site's keys | Laptop/Desktop | "Alt+P - Toggle entry lock" in the site's keyboard list ("Other keyboard shortcuts:"), with or without Shortcuts | | main | ✓ |
 
@@ -232,7 +233,7 @@ Corner marks go in through Entry modes (below).
 | Undo and saving | Both | Each change is one Undo step; kept per puzzle in this browser | | main | ✓ |
 | Room for a cage clue | Both | The top-left mark moves over for a Cage clues clue, as for a cage sum | | main | ✓ |
 
-## Entry modes · 0.2.2
+## Entry modes · 0.3.0
 
 Offers each mode only when its script (Cell colours, Corner marks) is installed and on. On its own it does nothing.
 
@@ -244,7 +245,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 | Mode keys | Laptop/Desktop | A numbers, S corner marks, D colours (by key position); A goes back to numbers, and Esc never changes the mode. In a mode a digit adds or takes off its mark, C clears them (sign: Corner clear or Colour clear), Backspace still Undo | Laptop/Desktop: A numbers, S corner marks, D colours ... (on) | main | ✓ |
 | Mode tab | Laptop/Desktop | Tab beside ✎ and P-lock in Combinations: 123, corner icon or colour wheel; a click moves to the next mode | same | main | ✓ |
 | Colour bar | Laptop/Desktop | Colour mode only: a bar under the grid with each number's colour; click to colour the selected cells | same | main | ✓ |
-| Mode sign | Both | Colour ring, 1 2 3 4 or 123 over the grid for a second, then fades, at each switch | | main | ✓ |
+| Mode sign | Both | At each switch, a green sign over the grid: the colour ring and Colours, 1 2 3 4 and Corner marks, or 123 and Numbers; Corner clear and Colour clear grey when nothing was there | | main | ✓ |
 | Listed with the site's keys | Laptop/Desktop | "A - Number mode", "S - Corner mark mode", "D - Colour mode" in the keyboard list | same | main | ✓ |
 
 ## Magnify · 0.2.0
@@ -272,12 +273,12 @@ Greater-Than puzzles only. You type every clue yourself: nothing is worked out.
 | Combinations for a range | Both | A row for each total, with its count; one open at a time when they don't all fit; scrolls | Combinations for a range, a row for each total (on) | main | ✓ |
 | Keys in Combinations | Laptop/Desktop, or Touchscreen with a keyboard | With Shortcuts: . in, arrows move, Right opens and Left folds a total, Enter opens, folds or fades, Alt+1–9 fades in every total. With Combination-aware Fill: F fills | | main | ✓ |
 | Clues in house sums | Both | A single-number clue counts as its cage's sum in Combinations' "Combined sum" (two or more whole cages selected) and in Innies and outies; a sum using one is orange, with a warning. Ranges don't count | Count a single-number clue in house sums (Combined sum, Innies and outies) (on) | main | ✓ |
-| Green sign | Both | A clue saved, changed or cleared shows a green sign; grey when nothing changed (the cage has a sum, or had no clue). Off with the signs switch in Shortcuts | | main | ✓ |
+| Green sign | Both | A clue saved, changed or cleared shows a green sign; grey when nothing changed (the cage has a sum, or had no clue). Off with the Green signs switch in Settings | | main | ✓ |
 | Undo and saving | Both | Each clue is one Undo step; clues and fades kept per puzzle in this browser | | main | ✓ |
 
 ## Ideas on the roadmap
 
-Not built yet, so not in the docs: more grid flashes like P-lock's, for Snapshots, Redo or Undo with nothing left, fade keys, hidden button keys, timer and Start Again keys, Fill, Cell notes and on/off toggles. Clark is considering them; see [roadmap.md](roadmap.md).
+Not built yet, so not in the docs: signs for hidden button keys, the timer and Start Again keys, and on/off toggles. See [roadmap.md](roadmap.md).
 
 ## Not for players
 

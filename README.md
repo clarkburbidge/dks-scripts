@@ -24,13 +24,13 @@ On Laptop/Desktop, everything works by keyboard too. Hold or tap / on a puzzle f
 
 | Script | What it does | Where |
 | --- | --- | --- |
-| Settings | The DKS Scripts panel: switch each script on or off, change its settings, install and update the others, export and import (Alt+/ opens it). Hold or tap / for a list of every key | Both |
+| Settings | The DKS Scripts panel: switch each script on or off, change its settings, install and update the others, export and import (Alt+/ opens it). Hold or tap / for a list of every key. One Green signs switch for every script's see-through signs over the grid | Both |
 | Mobile info bar | A slim bar above the grid with the puzzle number, difficulty, date, average time and your play stats | Touchscreen |
 | Signed-out warning border | A red-orange border while you're signed out, so you know progress is only saved in this browser; green while signed in | Both |
 | Combination-aware Fill | Fill (or F) enters only the digits still possible: the combinations you haven't faded, or the Calculator's | Both |
 | Hide play buttons | Hide the play buttons you don't use, and switch off their keys | Both |
 | Calculator keeps selection | Tapping into the Calculator no longer clears your selected cells, and its size box fills in | Both |
-| Shortcuts | Redo (Shift+Backspace, or Redo beside Undo on Touchscreen), whole-unit selection keys (R, I, B, G), double-tap, fade keys (Alt plus any digit 1 to 9), button keys, , and . into the Calculator and Combinations, W to show a digit, Space to pick more cells, a green sign for each key and action, Touchscreen tabs in Combinations (fade by the next digit, Show/Hide, Reset), and "Intro & Shortcuts" on Laptop/Desktop | Both |
+| Shortcuts | Redo (Shift+Backspace, or Redo beside Undo on Touchscreen), whole-unit selection keys (R, I, B, G), double-tap to show and cross-hatch a digit, fade keys (Alt plus any digit 1 to 9), button keys, , and . into the Calculator and Combinations, W to show a digit, Space to pick more cells, Touchscreen tabs in Combinations (fade by the next digit, Show/Hide, Reset), and "Intro & Shortcuts" on Laptop/Desktop | Both |
 | Long-press menu | Long-press a cell (Laptop/Desktop: right-click it, or press L) to select or clear a row, column, box, cage, band or stack, write a note (with Cell notes) or open Mag (with Magnify); a tap selects when you lift your finger | Both |
 | P-lock | Lock digit entry to values or to pencil marks: Alt+P, a long press on the ↑ promote button, or the "P ↗ P" tab beside ✎ | Both |
 | Snapshots | Save the grid before a guess and roll back in one tap; Undo reverses a rollback; Z opens the list | Both |
