@@ -913,6 +913,38 @@ async function runHubScenario(page, t) {
     return out;
   });
   add('only the list scrolls; disclaimer above the Patreon ask', fixedBars.scrolled && fixedBars.titleSame && fixedBars.doneSame && fixedBars.panelScroll <= 1 && /unofficial and not associated with Daily Killer Sudoku/.test(fixedBars.disclaimer) && /^dksm-pop-title,dksm-pop-x dksm-close,dksm-disclaimer,dksm-support/.test(fixedBars.order), JSON.stringify(fixedBars));
+  // A redraw (a script announcing, an update check coming back) keeps the list where it was, even at the very end,
+  // and waits while the list is held (dragging its scroll bar), so the bar never jumps back up (Clark, Dec 31).
+  const keepScroll = await page.evaluate(async () => {
+    const p = document.querySelector('#dksm-settings-panel');
+    const bus = document.getElementById('dksm-bus');
+    const name = [...bus.attributes].map((a) => a.name).find((n) => n.startsWith('data-a-'));
+    const reannounce = () => bus.setAttribute(name, bus.getAttribute(name));
+    const wait = () => new Promise((r) => setTimeout(r, 100));
+    p.style.maxHeight = '300px'; // make sure there is something to scroll
+    let list = p.querySelector('.dksm-list');
+    list.scrollTop = 1e6;
+    const end = list.scrollTop;
+    reannounce(); await wait();
+    list = p.querySelector('.dksm-list');
+    const out = { end, afterRedraw: list.scrollTop, max: list.scrollHeight - list.clientHeight };
+    list.scrollTop = 40;
+    const held = list;
+    held.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    reannounce(); await wait();
+    out.keptWhileHeld = p.querySelector('.dksm-list') === held;
+    window.dispatchEvent(new MouseEvent('mouseup'));
+    await wait();
+    list = p.querySelector('.dksm-list');
+    out.redrawnAfter = list !== held;
+    out.topAfter = list.scrollTop;
+    p.style.maxHeight = '';
+    list.scrollTop = 0;
+    return out;
+  });
+  add('a redraw keeps the list scrolled where it was, even at the end, and waits while the scroll bar is held',
+    keepScroll.end > 0 && Math.abs(keepScroll.afterRedraw - keepScroll.end) <= 1 && keepScroll.keptWhileHeld && keepScroll.redrawnAfter && Math.abs(keepScroll.topAfter - 40) <= 1,
+    JSON.stringify(keepScroll));
   const notes = await page.evaluate(() => [...document.querySelectorAll('#dksm-settings-panel .dksm-support')].map((p) => [...p.querySelectorAll('a')].map((a) => a.href + (a.target === '_blank' ? '' : ' (same tab)'))));
   add('support note at the top only, with Patreon and YouTube links', notes.length === 1 && notes.every((l) => l.join() === 'https://www.dailykillersudoku.com/patron,https://www.youtube.com/@KillerFundoku'), JSON.stringify(notes));
 

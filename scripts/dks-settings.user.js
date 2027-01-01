@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.11
+// @version      0.6.12
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -256,7 +256,7 @@
         'Export saves every installed script\'s settings to a file; Import loads such a file, here or in another browser. Notes and snapshots are exported from their own scripts.',
         'The two buttons above the list show or hide the scripts not installed and the Update links; each choice is remembered. A red dot on a button, and a red name or Update link, mark something new since you last looked: Acknowledge new scripts or Acknowledge updates clears them.',
         'On a page where a script isn\'t running (off the puzzle, shown from your last puzzle), its Info tab asks "Not running on this page. Uninstalled it?": Remove from list takes it off the panel.',
-        'The top of the panel (its title, ✕ and the buttons above the list) and the bottom (Export, Import) stay in place; only the list of scripts scrolls.',
+        'The top of the panel (its title, ✕ and the buttons above the list) and the bottom (Export, Import) stay in place; only the list of scripts scrolls, and it stays where you leave it, right down to the end.',
         'Settings are kept in this browser only.',
         'Use at your own risk: DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from these links, and read the code first if you can (Tampermonkey shows it before you install, and in its Dashboard). The scripts take or send no personal data. Everything stays in your browser unless you export your settings; Settings only reads each script\'s version from its install link.',
       ],
@@ -1166,10 +1166,26 @@
     return wrap;
   }
 
+  // While a finger or mouse button is held on the list (dragging its scroll bar, or a touch scroll), a redraw would
+  // drop the drag, so it waits until the hold ends (or 10 s at most).
+  let listHeldAt = 0;
+  let redrawWaiting = false;
+  function holdList() { listHeldAt = Date.now(); }
+  function releaseList() {
+    if (!listHeldAt) return;
+    listHeldAt = 0;
+    if (redrawWaiting) { redrawWaiting = false; renderPanel(); }
+  }
+  ['mouseup', 'pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach((t) => window.addEventListener(t, releaseList, true));
+  window.addEventListener('blur', (e) => { if (e.target === window) releaseList(); }); // the window itself, not a button in it
+
   // Draw the panel again from what the scripts announced.
   function renderPanel() {
     const panel = document.getElementById(PANEL_ID);
     if (!panel) return;
+    if (listHeldAt && Date.now() - listHeldAt < 10000) { redrawWaiting = true; return; }
+    listHeldAt = 0;
+    redrawWaiting = false;
     const oldList = panel.querySelector('.dksm-list');
     const scrolled = oldList ? oldList.scrollTop : 0;
     const fk = focusKeyOf(panel);
@@ -1196,7 +1212,7 @@
     panel.appendChild(list);
     renderSelf(list);
     for (const entry of entries) renderScript(list, entry);
-    list.scrollTop = scrolled;
+    ['mousedown', 'pointerdown', 'touchstart'].forEach((t) => list.addEventListener(t, holdList, { passive: true }));
     const bottom = el('div', 'dksm-bottom');
     panel.appendChild(bottom);
 
@@ -1227,6 +1243,9 @@
       st.appendChild(ok);
     }
     bottom.appendChild(st);
+    // Back to where the list was, once the bottom bar is in: set before it, the list is still taller, and a list
+    // scrolled to the end would be pulled up by the bar's height.
+    list.scrollTop = scrolled;
     if (fk) { const again = panel.querySelector('[data-fk="' + fk + '"]'); if (again) { try { again.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
   }
 
