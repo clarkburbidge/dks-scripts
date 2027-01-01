@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Shortcuts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.4
+// @version      0.6.5
 // @description  On Daily Killer Sudoku: Redo, select a row/column/box/cage, show every cell with a digit, fade combinations by key, and keys for Pause, Calculator and Start Again, listed with the site's own keyboard shortcuts. Touchscreen: Redo next to Undo, double-tap a digit.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -154,8 +154,10 @@
   const focusables = (el) => [...el.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
     .filter((x) => !x.disabled && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
   // The button nearest in an arrow's direction from the focused one.
-  function arrowMove(el, from, dir) {
-    const list = focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
+  // stops: the places to move among (a panel's combinations and buttons), else the pop-up's buttons. With stops,
+  // Up and Down go to the nearest row first (a full-width row, then the half-width ones under it).
+  function arrowMove(el, from, dir, stops) {
+    const list = stops || focusables(el).filter((x) => x.tagName === 'BUTTON' || x.getAttribute('role') === 'button' || x.tagName === 'A');
     if (!list.length) return;
     if (!from || list.indexOf(from) < 0) { list[0].focus(); return; }
     const a = from.getBoundingClientRect();
@@ -168,7 +170,7 @@
       const main = dir === 'ArrowRight' ? dx : dir === 'ArrowLeft' ? -dx : dir === 'ArrowDown' ? dy : -dy;
       const side = dir === 'ArrowRight' || dir === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
       if (main < 4) continue;
-      const s = main + side * 2.5;
+      const s = stops && (dir === 'ArrowDown' || dir === 'ArrowUp') ? Math.round(main / 6) * 100000 + side : main + side * 2.5;
       if (s < score) { score = s; best = b; }
     }
     if (best) best.focus();
@@ -706,7 +708,7 @@
   function panelStops(which) {
     const root = document.querySelector(PANELS[which]);
     if (!root) return [];
-    const list = [...root.querySelectorAll('.combination-container'), which === 'combos' ? root.querySelector('#combinationsHideButton') : null, root.querySelector('.reset-button')]
+    const list = [...root.querySelectorAll(which === 'combos' ? '.combination-container, .dksm-clue-total' : '.combination-container'), which === 'combos' ? root.querySelector('#combinationsHideButton') : null, root.querySelector('.reset-button')]
       .filter(vis);
     for (const x of list) if (!x.hasAttribute('tabindex')) x.setAttribute('tabindex', '-1');
     return list;
@@ -797,7 +799,7 @@
       }
       const root = document.querySelector(PANELS[which]);
       const before = document.activeElement;
-      arrowMove(root, a, k);
+      arrowMove(root, a, k, stops);
       if (document.activeElement !== before) handOver(document.activeElement);
       return true;
     }
