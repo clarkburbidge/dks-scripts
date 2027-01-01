@@ -4630,6 +4630,7 @@ async function runCluesScenario(page, t) {
     return [...document.querySelectorAll('[data-ads-enabled], [id*="BannerAd"], [id*="Advert"], .adsbygoogle, #numberPadButton5')].map(r).concat(r(DKS.puzzle.board._element[0])).join(' ');
   });
   const type = async (r, c, text) => { await sel(r, c); await key('='); await page.keyboard.type(text); await key('Enter'); };
+  const sign = () => page.evaluate(() => { const a = document.getElementById('dksm-act-sign'); return a ? [...a.children].map((x) => x.textContent).join(' / ') + (/line-through/.test(a.firstChild.style.cssText) ? ' (grey)' : '') : ''; });
 
   if (!info.gt) {
     await key('=');
@@ -4653,6 +4654,7 @@ async function runCluesScenario(page, t) {
   await key('Escape');
   add('Esc closes the box and writes nothing', !(await box()) && (await at(4, 3)) === null);
   await type(4, 4, '16');
+  add('saving a clue shows the green sign', (await sign()) === '= / Clue 16', await sign());
   add('a number shows in the cage\'s first cell', (await at(4, 3)) === '16' && !(await box()), await at(4, 3));
   add('a number lists its combinations with no totals', (await list()) === '169 178 259 268 349 358 367 457', await list());
   await key('ArrowLeft');
@@ -4786,6 +4788,7 @@ async function runCluesScenario(page, t) {
       for (const k of ['8', '\u2013', '1', '0']) { await page.locator('.dksm-clue-entry button', { hasText: new RegExp('^' + k + '$') }).click(); }
       await page.locator('.dksm-clue-entry .dksm-pop-main').click(); await wait(250);
       const s = await page.evaluate(() => JSON.stringify(Object.values(window.__dksmStore)));
+      add('the Clue tab shows the green sign too', (await sign()) === '= / Clue 8\u201310', await sign());
       add('its digits write the clue, and Save closes the menu', /"lo":8,"hi":10/.test(s) && !(await page.evaluate(() => document.getElementById('dksm-unit-popup'))));
     }
   }
@@ -4807,7 +4810,21 @@ async function runCluesScenario(page, t) {
   await set({ enabled: true });
   add('off takes everything away, on brings it back', o1 === '||0' && (await at(4, 3)) === '16', o1);
 
-  // 12. Nothing else moved; Start Again clears the clues.
+  // 12. Signs: a clue removed, nothing to remove, a cage with a sum, and Shortcuts' signs switch.
+  await sel(4, 4); await key('='); await key('c');
+  const n1 = await sign(), gone = await at(4, 3);
+  await key('='); await key('c');
+  const n2 = await sign();
+  await sel(2, 1); await key('=');
+  const n3 = await sign(), n3box = await box();
+  await page.evaluate(() => { document.getElementById('dksm-act-sign').remove(); document.documentElement.setAttribute('data-dksm-signs', 'off'); });
+  await type(4, 4, '16');
+  const n4 = await sign();
+  await page.evaluate(() => document.documentElement.removeAttribute('data-dksm-signs'));
+  add('signs: clue removed; grey for no clue and for a cage with a sum; none when signs are off',
+    n1 === '= / Clue removed' && gone === null && n2 === '= / No clue (grey)' && n3 === '= / Has a sum (grey)' && !n3box && n4 === '' && (await at(4, 3)) === '16', [n1, gone, n2, n3, n3box, n4].join(' | '));
+
+  // 13. Nothing else moved; Start Again clears the clues.
   add('the grid, the number pad and the adverts are where they were', (await outside()) === out0);
   await page.evaluate(() => DKS.puzzle.board.startAgain()); await wait();
   add('Start Again takes the clues off', (await at(4, 3)) === null && (await at(4, 6)) === null);
