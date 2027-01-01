@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.6.14
+## Settings (the DKS Scripts panel) · 0.6.15
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Starts at Normal | Both | Every page load | | main | ✓ |
 | Listed with the site's keys | Laptop/Desktop | "Alt+P - Toggle entry lock" in the site's keyboard list ("Other keyboard shortcuts:"), with or without Shortcuts | | main | ✓ |
 
-## Site fixes · 0.1.0
+## Site fixes · 0.1.1
 
 Temporary fixes for faults in the site itself; each does nothing once the site fixes its fault.
 
@@ -258,7 +258,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 | Escape order | Both | One step at a time, Mag last: an open menu or pop-up, then leaving Combinations, the Calculator or the Puzzle Menu, then Space picking or a digit's rings, then Mag. Esc never changes the entry mode | | main | ✓ |
 | Small screen sideways | Touchscreen | The site shows its "turn upright" screen, so no Mag there | | main | ✓ |
 
-## Cage clues · 0.1.0
+## Cage clues · 0.1.1
 
 Greater-Than puzzles only. You type every clue yourself: nothing is worked out.
 

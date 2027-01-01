@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.6.14 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.2 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.5 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.2.2 · Cell notes 0.6.2 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.2.1 · Magnify 0.2.0 · Site fixes 0.1.0 · Cage clues 0.1.0
+**Versions covered:** Settings 0.6.15 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.2 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.5 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.2.2 · Cell notes 0.6.2 · P-lock 0.1.6 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.2.1 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.1.1
 
 ## Before you start
 

@@ -33,7 +33,11 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
-### 0.6.14
+### 0.6.15 (2027-01-01)
+
+- Update and install links for Cage clues and Site fixes.
+
+### 0.6.13 and 0.6.14 (2027-01-01)
 
 - Cage clues in the panel, with its Info and Instructions, and its = and Right/Left keys in the key list (/).
 
@@ -210,7 +214,7 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Combination-aware Fill
 
-### 0.4.2
+### 0.4.2 (2027-01-01)
 
 - With Cage clues, Fill and F work in a cage with a clue: they fill from the clue's combinations not faded.
 
@@ -237,7 +241,7 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Cell notes
 
-### 0.6.2
+### 0.6.2 (2027-01-01)
 
 - Note letters move over for a cage clue (Cage clues), as they do for a cage sum, and the note box opens below the selection when a clue's tag shows above it.
 
@@ -418,7 +422,7 @@ New script. Touchscreen and Laptop/Desktop.
 
 ## Corner marks
 
-### 0.1.9
+### 0.1.9 (2027-01-01)
 
 - The top-left corner mark moves over for a cage clue (Cage clues), as it does for a cage sum.
 
@@ -513,7 +517,11 @@ New script (0.1.0, with its install link in 0.1.1). Mag: a close-up of the grid.
 
 ## Cage clues
 
-### 0.1.0
+### 0.1.1 (2027-01-01)
+
+- Update link, so Tampermonkey finds new versions.
+
+### 0.1.0 (2027-01-01)
 
 New script for Greater-Than puzzles: write your own clue, a number or a range, in a cage that has no sum. You type every clue yourself: nothing is worked out from your notes, the signs or the solution. Works on Laptop/Desktop and Touchscreen.
 
@@ -524,6 +532,10 @@ New script for Greater-Than puzzles: write your own clue, a number or a range, i
 - Each clue is one step on Undo. Start Again takes every clue off the puzzle. Clues and their fades are kept for each puzzle in this browser.
 
 ## Site fixes
+
+### 0.1.1 (2027-01-01)
+
+- Update link, so Tampermonkey finds new versions.
 
 ### 0.1.0 (2027-01-01)
 
@@ -609,7 +621,7 @@ Two new switches, both off until you turn them on, on every layout. Both read on
 
 ## Shortcuts
 
-### 0.6.5
+### 0.6.5 (2027-01-01)
 
 - In Combinations (after .), the arrows move between combinations again. Up and Down go to the nearest row first, and they move among a clue's totals too (Cage clues).
 
