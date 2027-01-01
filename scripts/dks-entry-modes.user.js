@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Entry modes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.1
+// @version      0.2.2
 // @description  On Daily Killer Sudoku: switch what the number keys give, for Cell colours and Corner marks. Touchscreen: hold a number key for a flag, or switch the number pad to a colour or corner pad. Laptop/Desktop: A numbers, S corner marks, D colours, with a tab in Combinations.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -377,6 +377,7 @@
   let signTimer = 0;
   // Show the colour ring or "123" over the grid for a second when the number keys switch.
   function flashSign(label) {
+    if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return; // Shortcuts' signs switch
     const cv = canvasEl();
     if (!cv) return;
     const r = cv.getBoundingClientRect();

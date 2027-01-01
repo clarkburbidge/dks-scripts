@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Shortcuts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.5
+// @version      0.6.6
 // @description  On Daily Killer Sudoku: Redo, select a row/column/box/cage, show every cell with a digit, fade combinations by key, and keys for Pause, Calculator and Start Again, listed with the site's own keyboard shortcuts. Touchscreen: Redo next to Undo, double-tap a digit.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -1209,6 +1209,7 @@
   // P-lock's flash. Taps go straight through it.
   function flashSign(without, d) {
     if (armed) return; // the held sign stays
+    if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return; // the signs switch (the sign of an armed − or ! tab stays: it shows a mode you are in)
     const sign = placeSign((without ? '!' : '\u2212') + d, false);
     if (!sign) return;
     sign.dataset.flash = '1';
@@ -1436,7 +1437,7 @@
     { key: 'fadeTabs', label: 'Touchscreen: − and ! tabs in Combinations and the Calculator: the next digit fades combinations with it (−) or without it (!); hold to keep on' },
     { key: 'hideTab', label: 'Touchscreen: Show/Hide tab in Combinations' },
     { key: 'resetTab', label: 'Touchscreen: Reset tab in Combinations and the Calculator' },
-    { key: 'signs', label: 'A see-through green sign over the grid for each shortcut and action (every script\u2019s)' },
+    { key: 'signs', label: 'Green signs: one switch for every script\u2019s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock)' },
     { key: 'foldIntro', label: 'Laptop/Desktop: fold the instructions above the puzzle into "Intro & Shortcuts", closed until clicked' },
   ];
   // The shared hidden element, made if no other script has made it yet.
