@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Shortcuts
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.6
+// @version      0.7.1
 // @description  On Daily Killer Sudoku: Redo, select a row/column/box/cage, show every cell with a digit, fade combinations by key, and keys for Pause, Calculator and Start Again, listed with the site's own keyboard shortcuts. Touchscreen: Redo next to Undo, double-tap a digit.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -28,7 +28,8 @@
 // - Network: none. It never sends or fetches anything.
 // - Storage: one Tampermonkey value, 'dksm.shortcuts', holding its on/off settings. Nothing else.
 // - The page: the Redo buttons, the tabs, a short sign over the number pad or grid (and a green sign over the grid
-//   for each shortcut, the site's own keys included; its signs switch turns every script's sign off),
+//   for each shortcut, the site's own keys included; the Green signs switch in Settings turns them off; while
+//   a Touchscreen − or ! tab is on, a green border round the number pad's 1 to 9 and labels on its keys),
 //   highlight classes on the grid's cells, one style, and a fold on the site's key list. The only HTML it
 //   writes is its own fixed markup and icons. It also uses the hidden #dksm-bus element that the DKS
 //   Scripts settings panel shares.
@@ -87,7 +88,7 @@
   // one switch per part; Add units starts off), a marker so site routines are never wrapped twice, ids, and
   // how long a press counts as long and two taps count as a double tap (ms).
   const SETTINGS_KEY = 'dksm.shortcuts';
-  const DEFAULTS = { enabled: true, redo: true, selectUnits: true, addUnits: true, showDigit: true, fadeKeys: true, buttonKeys: true, panelKeys: true, pickKeys: true, signs: true, foldIntro: true, fadeTabs: true, hideTab: true, resetTab: true };
+  const DEFAULTS = { enabled: true, redo: true, selectUnits: true, addUnits: true, showDigit: true, scanLines: true, fadeKeys: true, buttonKeys: true, panelKeys: true, pickKeys: true, signs: true /* old switch, now in Settings: kept so Settings can carry an off over */, foldIntro: true, fadeTabs: true, hideTab: true, resetTab: true };
   const PATCH_FLAG = '__dksmShortcuts';
   const STYLE_ID = 'dksm-shortcuts-style';
   const POPUP_ID = 'dksm-unit-popup'; // the Long-press menu script's popup (keys are left alone while typing a note in it)
@@ -464,6 +465,7 @@
       else if (!c.value && c.pencilMarks && c.pencilMarks.indexOf(d) !== -1) el.classList.add('dksm-digit-note');
     }
     document.documentElement.dataset.dksmDigit = String(d);
+    if (on('scanLines')) drawScan(b, d);
     const placed = document.querySelectorAll('.dksm-digit-placed').length, noted = document.querySelectorAll('.dksm-digit-note').length;
     showSign('W' + d, noted ? placed + ' + ' + noted + ' notes' : placed + ' placed');
     return true;
@@ -481,7 +483,32 @@
     showSign(big, added ? count + ' cells' : (kind === 'cage' ? 'cage' : kind));
   }
   // Take the double-tap rings away.
+  // With a digit shown (Clark, Jan 1): every row and column that has it placed gets a light pink tint and a
+  // dotted line through its middle, out from the digit to the grid's edges; each box that has it a little more
+  // tint. The cells left plain are where the digit can still go: the picture is the player's own cross-hatching.
+  function drawScan(b, d) {
+    const n = b.size || 9;
+    const bw = n === 6 ? 3 : Math.round(Math.sqrt(n)) || 3, bh = n === 6 ? 2 : bw;
+    const boxOf = (c) => Math.floor(c.row / bh) * 100 + Math.floor(c.column / bw);
+    const all = [].concat(...b._cells);
+    const placed = all.filter((c) => c.value === d);
+    const rows = new Set(placed.map((c) => c.row)), cols = new Set(placed.map((c) => c.column)), boxes = new Set(placed.map(boxOf));
+    for (const c of all) {
+      const el = c.element && c.element[0];
+      if (!el) continue;
+      const inRow = rows.has(c.row), inCol = cols.has(c.column), inBox = boxes.has(boxOf(c));
+      if (!inRow && !inCol && !inBox) continue;
+      const x = document.createElement('div');
+      x.className = 'dksm-scan' + (inRow || inCol ? ' dksm-scan-line' : '') + (inBox ? ' dksm-scan-box' : '');
+      if (c.value !== d) {
+        if (inRow) x.appendChild(Object.assign(document.createElement('span'), { className: 'dksm-scan-h' }));
+        if (inCol) x.appendChild(Object.assign(document.createElement('span'), { className: 'dksm-scan-v' }));
+      }
+      el.appendChild(x);
+    }
+  }
   function clearShownDigit() {
+    for (const el of document.querySelectorAll('.dksm-scan')) el.remove();
     for (const el of document.querySelectorAll('.dksm-digit-placed, .dksm-digit-note')) el.classList.remove('dksm-digit-placed', 'dksm-digit-note');
     delete document.documentElement.dataset.dksmDigit;
   }
@@ -548,70 +575,106 @@
     return true;
   }
 
-  // ---- green sign (shared by the scripts: the same see-through sign as the A/S/D and Alt+digit ones) ----
-  // showSign(big, small, none): a big symbol, and a short line under it, in a green square over the middle of
-  // the grid at half strength; it fades after a second. none: grey and struck through (the key did nothing).
-  // Shortcuts' signs switch turns them all off with <html data-dksm-signs="off">. Returns true when shown.
-  function showSign(big, small, none) {
+  // ---- green sign (shared by the scripts: copy this block as it is; the one standard, Clark, Jan 1) ----
+  // showSign(big, line, none, glyph): a see-through square over the middle of the grid, half its width, for a
+  // second, then a one-second fade. big: the symbol (one size and place for every sign); '@name' inside it draws an
+  // icon (undo, redo, rollback, snap, pencil, square). line: the words under it, always in the same place, first
+  // letter a capital. none: grey and struck through (the key changed nothing). glyph: an element to draw instead
+  // of big (the A/S/D and P-lock pictures), sized in em of the symbol; mode: its data-mode. One sign at a time.
+  // The Green signs switch in Settings turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  const SIGN_INK = { dark: '#3fcf5a', light: '#227832' }; // light: the logo green, darker, to read over the grid lines
+  const SIGN_LINE = { dark: '#2fa046', light: '#227832' };
+  const SIGN_GREY = { ink: '#9aa3b2', line: '#8a93a3' };
+  const SIGN_ICONS = {
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    rollback: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    snap: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l1.5-3h5L16 7"/><circle cx="12" cy="13.5" r="3.5"/>',
+    pencil: '<path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
+    square: '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.2"/>',
+    arrow: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+  };
+  function signIcon(name) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.6');
+    s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round');
+    s.style.cssText = 'width:0.9em;height:0.9em;display:inline-block;vertical-align:-0.1em';
+    s.innerHTML = SIGN_ICONS[name] || '';
+    return s;
+  }
+  function showSign(big, line, none, glyph, mode) {
     try {
       if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
       const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
       const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
       if (!r || !r.width) return false;
-      const mode = document.getElementById('dksm-cc-sign');
-      if (mode) mode.hidden = true; // one sign at a time
+      // One sign at a time: any other script's sign goes (a − or ! waiting over the Touchscreen pad stays).
+      for (const id of ['dksm-cc-sign', 'dksm-plock-flash']) { const o = document.getElementById(id); if (o) o.hidden = true; }
+      const fade = document.getElementById('dksm-fade-sign');
+      if (fade && fade.dataset.flash) fade.remove();
       let f = document.getElementById('dksm-act-sign');
-      if (!f) {
-        f = document.createElement('div');
-        f.id = 'dksm-act-sign';
-        f.setAttribute('aria-hidden', 'true');
-        document.body.appendChild(f);
-      }
+      if (f) f.remove();
+      f = document.createElement('div');
+      f.id = 'dksm-act-sign';
+      f.setAttribute('aria-hidden', 'true');
+      if (mode) f.setAttribute('data-mode', mode); // what the sign is for (A/S/D, P-lock), for other code and tests
+      if (none) f.setAttribute('data-none', '1');
+      const dark = document.documentElement.classList.contains('dark-mode');
       const size = Math.round(r.width / 2);
-      const ink = none ? '#9aa3b2' : '#3fcf5a';
+      const ink = none ? SIGN_GREY.ink : SIGN_INK[dark ? 'dark' : 'light'];
+      const edge = none ? SIGN_GREY.line : SIGN_LINE[dark ? 'dark' : 'light'];
+      const bw = Math.max(3, Math.round(size / 45));
       f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
         + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
-        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + Math.max(3, Math.round(size / 45)) + 'px ' + (none ? '#8a93a3' : '#2fa046') + ';'
-        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + ink + ';'
-        + 'font-family:system-ui,sans-serif;font-weight:800;line-height:1;opacity:.5;transition:none;text-align:center';
-      f.textContent = '';
-      const g = document.createElement('div');
-      g.textContent = big;
-      g.style.fontSize = Math.round(size * (big.length > 2 ? 0.3 : big.length > 1 ? 0.36 : 0.5)) + 'px';
-      if (none) g.style.cssText += ';text-decoration:line-through;text-decoration-thickness:' + Math.max(3, Math.round(size / 45)) + 'px';
-      f.appendChild(g);
-      if (small) {
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + bw + 'px ' + edge + ';color:' + ink + ';'
+        + 'font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1;opacity:.5;transition:none;text-align:center';
+      const sym = document.createElement('div');
+      sym.className = 'dksm-sign-sym';
+      sym.style.cssText = 'position:absolute;left:4%;right:4%;top:16%;height:46%;display:flex;align-items:center;justify-content:center;'
+        + 'font-size:' + Math.round(size * 0.36) + 'px;font-weight:800;white-space:nowrap';
+      if (glyph) sym.appendChild(glyph);
+      else {
+        for (const part of String(big).split(/(@[a-z]+)/)) {
+          if (!part) continue;
+          if (part[0] === '@' && SIGN_ICONS[part.slice(1)]) sym.appendChild(signIcon(part.slice(1)));
+          else sym.appendChild(document.createTextNode(part));
+        }
+      }
+      if (none) {
+        const cross = document.createElement('div');
+        cross.style.cssText = 'position:absolute;left:14%;right:14%;top:calc(39% - ' + Math.round(bw / 2) + 'px);height:' + bw + 'px;background:currentColor;border-radius:' + bw + 'px';
+        f.appendChild(cross);
+      }
+      f.appendChild(sym);
+      if (line) {
         const s = document.createElement('div');
-        s.textContent = small;
-        s.style.cssText = 'font-size:' + Math.round(size * 0.12) + 'px;margin-top:' + Math.round(size * 0.06) + 'px;font-weight:700;white-space:nowrap';
+        s.className = 'dksm-sign-line';
+        s.textContent = String(line).charAt(0).toUpperCase() + String(line).slice(1);
+        s.style.cssText = 'position:absolute;left:5%;right:5%;top:68%;font-size:' + Math.round(size * 0.1) + 'px;font-weight:700;white-space:nowrap;overflow:hidden';
         f.appendChild(s);
       }
+      document.body.appendChild(f);
       void f.offsetWidth;
       f.style.transition = 'opacity 1s ease-in 1s';
       f.style.opacity = '0';
-      const until = Date.now() + 2050;
-      f.setAttribute('data-until', String(until));
-      setTimeout(() => { const x = document.getElementById('dksm-act-sign'); if (x && +x.getAttribute('data-until') <= Date.now()) x.remove(); }, 2100);
+      setTimeout(() => { if (f.isConnected) f.remove(); }, 2100);
       return true;
     } catch (e) { return false; }
-  }
-  // The signs switch, for every script: <html data-dksm-signs="off"> when off (or Shortcuts is off).
-  function applySigns() {
-    try {
-      if (settings.enabled === false || settings.signs === false) document.documentElement.setAttribute('data-dksm-signs', 'off');
-      else document.documentElement.removeAttribute('data-dksm-signs');
-    } catch (e) { /* ignore */ }
   }
   // The site's own keys get a sign too: Backspace (Undo), F (Fill), C (Clear), P (Promote), Q and U. The grid and
   // the Undo list are compared from the key going down to it coming up, so the sign says what really happened;
   // nothing changed shows it grey and struck through (Q and U, which can be held, only show when they did something).
-  const SITE_SIGNS = { 8: ['\u21b6', 'Undo', 'nothing'], 70: ['F', 'Fill', 'nothing'], 67: ['C', 'Clear', 'nothing'],
+  const SITE_SIGNS = { 8: ['@undo', 'Undo', 'nothing'], 70: ['F', 'Fill', 'nothing'], 67: ['C', 'Clear', 'nothing'],
     80: ['P', 'Promote', 'nothing'], 81: ['?', 'question mark', ''], 85: ['U', 'underline', ''] };
   let siteKey = null;
-  function siteState() {
+  function siteState(withUndo) {
     const p = puzzle(), b = board();
     if (!p || !b || !b._cells) return '';
-    let out = (p._undoList ? p._undoList.length : 0) + '|';
+    let out = (withUndo && p._undoList ? p._undoList.length : 0) + '|';
     for (const row of b._cells) for (const c of row) out += c.value + ':' + (c.pencilMarks || []).join('') + (c._underlinePencilMarks ? 'u' : '') + (c._addQuestionMarkToPencilMarks ? 'q' : '') + ',';
     return out;
   }
@@ -623,7 +686,7 @@
     if (!p || p._isInFocus === false || isTyping(e.target) || newestPop()) return;
     if (W.DKS.modal && W.DKS.modal.isVisible && W.DKS.modal.isVisible()) return;
     if (code === 67 && document.documentElement.hasAttribute('data-dksm-cc-mode')) return; // Corner or colour mode: Entry modes' own C sign
-    siteKey = { code, before: siteState() };
+    siteKey = { code, before: siteState(code === 8) };
   }
   function siteKeyUp(e) {
     const k = siteKey;
@@ -631,7 +694,7 @@
     siteKey = null;
     setTimeout(() => {
       const [big, label, none] = SITE_SIGNS[k.code];
-      if (siteState() !== k.before) showSign(big, label);
+      if (siteState(k.code === 8) !== k.before) showSign(big, label);
       else if (none) showSign(big, none, true);
     }, 0);
   }
@@ -660,8 +723,8 @@
       if ((ctrl && !e.altKey && !e.shiftKey && code === 89) // Ctrl+Y (works, not listed)
         || (ctrl && !e.altKey && e.shiftKey && code === 90) // Ctrl+Shift+Z
         || (!ctrl && !e.altKey && e.shiftKey && code === 8)) { // Shift+Backspace
-        if (redo()) showSign('\u21b7', 'Redo');
-        else showSign('\u21b7', 'nothing', true);
+        if (redo()) showSign('@redo', 'Redo');
+        else showSign('@redo', 'Nothing', true);
         return true;
       }
     }
@@ -670,7 +733,9 @@
       return true;
     }
     if (on('fadeKeys') && e.altKey && !ctrl && digitOf(code)) {
-      if (fadeByDigit(digitOf(code), e.shiftKey) !== null) flashSign(e.shiftKey, digitOf(code));
+      { const d = digitOf(code), ch = fadeByDigit(d, e.shiftKey), sym = (e.shiftKey ? '!' : '\u2212') + d;
+        if (ch) showSign(sym, (e.shiftKey ? 'Faded without ' : 'Faded with ') + d);
+        else showSign(sym, ch === null ? 'No combinations' : 'Nothing new', true); }
       return true;
     }
     if (on('selectUnits') && plain && !e.shiftKey) {
@@ -847,7 +912,7 @@
     const code = e.keyCode || e.which;
     const mods = e.ctrlKey || e.altKey || e.metaKey || e.shiftKey;
     if (code === 32 && !mods) {
-      if (!pick) { pick = currentCell() || b._cells[0][0]; drawPick(); showSign('+', 'picking'); return true; }
+      if (!pick) { pick = currentCell() || b._cells[0][0]; drawPick(); showSign('@square', 'Pick cells'); return true; }
       const sel = (b.highlightedCells || []).slice();
       const i = sel.indexOf(pick);
       if (i >= 0) sel.splice(i, 1); else sel.push(pick);
@@ -1150,8 +1215,41 @@
   function armedFade(d) {
     const without = armed.without;
     if (!armed.locked) disarm();
-    if (fadeByDigit(d, without) !== null && !armed) flashSign(without, d);
+    const ch = fadeByDigit(d, without), sym = (without ? '!' : '\u2212') + d;
+    if (ch) showSign(sym, (without ? 'Faded without ' : 'Faded with ') + d);
+    else showSign(sym, ch === null ? 'No combinations' : 'Nothing new', true);
   }
+  // While − or ! is on (Clark, Jan 1): no sign over the number pad. The 1 to 9 area gets a green border and its
+  // keys read −1 to −9 or !1 to !9, so you can see the pad is taken and what each key does; the lock stays on
+  // the tab. Without a number pad on screen the old sign shows over the grid instead.
+  const PAD_EDGE_ID = 'dksm-pad-arm-edge';
+  function drawPadArm(sym) {
+    const pad = padRect();
+    if (!pad) return false;
+    document.documentElement.classList.add('dksm-pad-armed');
+    for (let d = 1; d <= 9; d++) {
+      const b = document.getElementById('numberPadButton' + d);
+      if (!b) continue;
+      let l = b.querySelector(':scope > .dksm-pad-arm');
+      if (!l) { l = document.createElement('span'); l.className = 'dksm-pad-arm'; b.appendChild(l); }
+      l.textContent = sym + d;
+      if (getComputedStyle(b).position === 'static') { b.style.position = 'relative'; b.dataset.dksmArmPos = '1'; }
+      l.style.fontSize = Math.round(Math.min(b.getBoundingClientRect().height * 0.5, b.getBoundingClientRect().width * 0.42)) + 'px';
+    }
+    let e = document.getElementById(PAD_EDGE_ID);
+    if (!e) { e = document.createElement('div'); e.id = PAD_EDGE_ID; e.setAttribute('aria-hidden', 'true'); document.body.appendChild(e); }
+    Object.assign(e.style, { left: pad.left + 'px', top: pad.top + 'px', width: pad.width + 'px', height: pad.height + 'px' });
+    e.dataset.sym = sym;
+    return true;
+  }
+  function clearPadArm() {
+    document.documentElement.classList.remove('dksm-pad-armed');
+    for (const l of document.querySelectorAll('.dksm-pad-arm')) l.remove();
+    for (const x of document.querySelectorAll('[data-dksm-arm-pos]')) { x.style.position = ''; delete x.dataset.dksmArmPos; }
+    const e = document.getElementById(PAD_EDGE_ID);
+    if (e) e.remove();
+  }
+  window.addEventListener('resize', () => { if (armed) updateSign(); });
   // Where the number pad is on screen, for the sign.
   function padRect() {
     let L = Infinity, T = Infinity, R = -Infinity, B = -Infinity;
@@ -1194,6 +1292,12 @@
   let flashTimer = 0;
   // Show the see-through sign over the number pad while − or ! is on.
   function updateSign() {
+    if (armed && drawPadArm(armed.without ? '!' : '\u2212')) {
+      const old = document.getElementById(SIGN_ID);
+      if (old) old.remove();
+      return;
+    }
+    clearPadArm();
     if (armed) {
       clearTimeout(flashTimer);
       flashTimer = 0;
@@ -1279,6 +1383,22 @@
       .dksm-digit-placed { outline: 4px dashed #d0189c !important; outline-offset: -6px; } /* Clark, Jan 1: 4px, same as the dotted */
       .dksm-digit-note { outline: 4px dotted #d0189c !important; outline-offset: -6px; }
       html.dark-mode .dksm-digit-placed, html.dark-mode .dksm-digit-note { outline-color: #ff5fd2 !important; }
+      html.dksm-pad-armed [id^="numberPadButton"] > :not(.dksm-pad-arm):not([class*="dksm"]) { visibility: hidden !important; }
+      .dksm-pad-arm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+        font-weight: 800; line-height: 1; font-family: system-ui, sans-serif; color: #227832; z-index: 2; }
+      html.dark-mode .dksm-pad-arm { color: #3fcf5a; }
+      #dksm-pad-arm-edge { position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box; border: 3px solid #227832; border-radius: 6px; }
+      html.dark-mode #dksm-pad-arm-edge { border-color: #2fa046; }
+      .dksm-scan { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+      .dksm-scan-line { background: rgba(208, 24, 156, .10); }
+      .dksm-scan-box { background: rgba(208, 24, 156, .12); }
+      .dksm-scan-line.dksm-scan-box { background: rgba(208, 24, 156, .21); }
+      html.dark-mode .dksm-scan-line { background: rgba(255, 95, 210, .14); }
+      html.dark-mode .dksm-scan-box { background: rgba(255, 95, 210, .24); }
+      html.dark-mode .dksm-scan-line.dksm-scan-box { background: rgba(255, 95, 210, .34); }
+      .dksm-scan-h { position: absolute; left: 0; right: 0; top: calc(50% - 1.5px); border-top: 3px dotted #d0189c; }
+      .dksm-scan-v { position: absolute; top: 0; bottom: 0; left: calc(50% - 1.5px); border-left: 3px dotted #d0189c; }
+      html.dark-mode :is(.dksm-scan-h, .dksm-scan-v) { border-color: #ff5fd2; }
       /* Picking with Space: the cell the arrows are on. */
       .dksm-pick { box-shadow: inset 0 0 0 3px #227832 !important; }
       html.dark-mode .dksm-pick { box-shadow: inset 0 0 0 3px #6fdc84 !important; }
@@ -1430,6 +1550,7 @@
     { key: 'selectUnits', label: 'Select R row, I column, B box, G cage' },
     { key: 'addUnits', label: 'Add to the selection: Shift+R/I/B/G' },
     { key: 'showDigit', label: 'Double-tap a digit, or W at the cursor, to show every cell with it' },
+    { key: 'scanLines', label: 'With a digit shown: tint its rows, columns and boxes, with a dotted line through its rows and columns' },
     { key: 'pickKeys', label: 'Space keeps the selection: arrows move an outline, Space adds or takes out a cell' },
     { key: 'fadeKeys', label: 'Alt+1 to 9 fades combinations with that digit; Shift+Alt+digit those without' },
     { key: 'buttonKeys', label: 'T pause timer, K or , Calculator, Alt+A Start Again, Alt+M Puzzle Menu, Alt+, Preferences' },
@@ -1437,7 +1558,6 @@
     { key: 'fadeTabs', label: 'Touchscreen: − and ! tabs in Combinations and the Calculator: the next digit fades combinations with it (−) or without it (!); hold to keep on' },
     { key: 'hideTab', label: 'Touchscreen: Show/Hide tab in Combinations' },
     { key: 'resetTab', label: 'Touchscreen: Reset tab in Combinations and the Calculator' },
-    { key: 'signs', label: 'Green signs: one switch for every script\u2019s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock)' },
     { key: 'foldIntro', label: 'Laptop/Desktop: fold the instructions above the puzzle into "Intro & Shortcuts", closed until clicked' },
   ];
   // The shared hidden element, made if no other script has made it yet.
@@ -1467,7 +1587,6 @@
     for (const { key } of HUB_SCHEMA) if (typeof msg.values[key] === 'boolean') next[key] = msg.values[key];
     settings = next;
     saveSettings(settings);
-    applySigns();
     if (ON_PUZZLE) { updateRedoButtons(); try { updateShortcutList(); updateIntroFold(); placeComboTabs(); } catch (err) { /* ignore */ } }
     hubAnnounce();
   }
@@ -1484,7 +1603,6 @@
   } catch (err) { /* ignore */ }
   hubAnnounce();
   if (!ON_PUZZLE) return; // the rest is the puzzle feature itself
-  applySigns();
 
   // ---- start ----
   // Wait (up to ~10s) for the site's puzzle and board; if they never appear, do nothing.

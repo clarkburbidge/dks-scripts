@@ -836,6 +836,19 @@ async function runHubScenario(page, t) {
   });
   const ownVersion = (userscript.match(/@version\s+(\S+)/) || [])[1];
   add('Settings is the first row, with its version', self && self.id === 'settings' && self.text.includes('(' + ownVersion + ')') && !self.box && !self.install, self && self.text);
+  // The Green signs switch: second row, under Settings; it sets or removes <html data-dksm-signs="off"> (0.7.0).
+  const signsRow = await page.evaluate(async () => {
+    const rows = [...document.querySelectorAll('#dksm-settings-panel .dksm-script')];
+    const r = document.querySelector('#dksm-settings-panel [data-switch="signs"]');
+    const at = () => document.documentElement.getAttribute('data-dksm-signs') || 'on';
+    const box = () => document.querySelector('#dksm-settings-panel [data-switch="signs"] input[type=checkbox]');
+    if (!r || !box()) return null;
+    const out = { second: rows[1] === r, text: r.textContent, start: box().checked + ':' + at() };
+    box().click(); await new Promise((res) => setTimeout(res, 50)); out.off = box().checked + ':' + at();
+    box().click(); await new Promise((res) => setTimeout(res, 50)); out.on = box().checked + ':' + at();
+    return out;
+  });
+  add('Green signs switch under Settings turns every sign off and on', !!signsRow && signsRow.second && /Green signs/.test(signsRow.text) && signsRow.start === 'true:on' && signsRow.off === 'false:off' && signsRow.on === 'true:on', JSON.stringify(signsRow));
   add('Update links show where the gist is newer', self && self.updSelf === 'Update to 9.9.9' && self.updBorder === 'Update to 9.9.9' && !self.updBar, self && JSON.stringify([self.updSelf, self.updBorder, self.updBar]));
   // GitHub caches a gist's /raw/ link for minutes: Update must open the copy the check read, not the cached link.
   const hrefs = await page.evaluate(() => ['settings', 'signed-out-border'].map((id) => { const a = document.querySelector(`#dksm-settings-panel [data-script="${id}"] a.dksm-update`); return a ? a.getAttribute('href') : ''; }));
@@ -1052,7 +1065,7 @@ async function runHubScenario(page, t) {
   await click('#nav li.dksm-settings-item');
   await page.waitForTimeout(200);
   const away = await page.evaluate(() => ({
-    rows: [...document.querySelectorAll('#dksm-settings-panel .dksm-script')].filter((r) => !r.classList.contains('dksm-missing') && r.dataset.script !== 'settings').map((r) => r.dataset.script).sort().join(','),
+    rows: [...document.querySelectorAll('#dksm-settings-panel .dksm-script')].filter((r) => !r.classList.contains('dksm-missing') && r.dataset.script && r.dataset.script !== 'settings').map((r) => r.dataset.script).sort().join(','),
     note: (document.querySelector('#dksm-settings-panel .dksm-away') || {}).textContent || '',
   }));
   add('other pages, older scripts: panel lists them from the last puzzle', away.rows === 'button-visibility,info-bar,signed-out-border' && /next open a puzzle/.test(away.note), away.rows);
@@ -1067,7 +1080,7 @@ async function runHubScenario(page, t) {
     const hasBtn = await vis('#dksm-settings-panel [data-script="info-bar"] .dksm-forget-btn');
     await click('#dksm-settings-panel [data-script="info-bar"] .dksm-forget-btn');
     await page.waitForTimeout(100);
-    const left = await page.evaluate(() => [...document.querySelectorAll('#dksm-settings-panel .dksm-script')].filter((r) => !r.classList.contains('dksm-missing') && r.dataset.script !== 'settings').map((r) => r.dataset.script).sort().join(','));
+    const left = await page.evaluate(() => [...document.querySelectorAll('#dksm-settings-panel .dksm-script')].filter((r) => !r.classList.contains('dksm-missing') && r.dataset.script && r.dataset.script !== 'settings').map((r) => r.dataset.script).sort().join(','));
     const st = seenIds(await store());
     add('other pages: Remove from list forgets an uninstalled script', hasBtn && left === 'button-visibility,signed-out-border' && st === 'button-visibility,signed-out-border', `${hasBtn} ${left} / ${st}`);
   }
@@ -1117,7 +1130,7 @@ async function runHubScenario(page, t) {
   await click('#nav li.dksm-settings-item');
   await page.waitForTimeout(300);
   const home = await page.evaluate(() => ({
-    rows: [...document.querySelectorAll('#dksm-settings-panel .dksm-script')].filter((r) => !r.classList.contains('dksm-missing') && r.dataset.script !== 'settings').map((r) => r.dataset.script).sort().join(','),
+    rows: [...document.querySelectorAll('#dksm-settings-panel .dksm-script')].filter((r) => !r.classList.contains('dksm-missing') && r.dataset.script && r.dataset.script !== 'settings').map((r) => r.dataset.script).sort().join(','),
     note: !!document.querySelector('#dksm-settings-panel .dksm-away'),
     feature: !!document.getElementById('dksm-signed-out-border') || !!document.getElementById('dksm-info-bar') || document.documentElement.classList.contains('dksm-hide-hint'),
   }));
@@ -1226,7 +1239,7 @@ async function runCornersScenario(page, t) {
   add('__dksmCornerMarks: has() sees the marks, clear() takes them off and hands back an Undo step that puts them back', h.had && h.stand && h.gone && a5.d === '13', `${JSON.stringify(h)} ${JSON.stringify(a5)}`);
 
   if (!touch) {
-    const tabS = () => page.evaluate(() => { const t = document.getElementById('dksm-cc-tab'); const s = document.getElementById('dksm-cc-sign'); return t ? t.dataset.show + (s && !s.hidden ? ' ' + s.dataset.mode : '') : null; });
+    const tabS = () => page.evaluate(() => { const t = document.getElementById('dksm-cc-tab'); const s = document.getElementById('dksm-act-sign'); return t ? t.dataset.show + (s && !s.hidden ? ' ' + s.dataset.mode : '') : null; });
     await page.waitForTimeout(1100);
     await key('s');
     const s1 = await tabS();
@@ -1253,7 +1266,7 @@ async function runCornersScenario(page, t) {
     const k6 = await marks();
     add('C (the site\'s Clear) takes the corner marks off; one Undo puts them back', k5.d === '' && k6.d === '13', `${JSON.stringify(k5)} ${JSON.stringify(k6)}`);
     // The Cell colours tab: 123, corners, colours.
-    const tab = () => page.evaluate(() => { const t = document.getElementById('dksm-cc-tab'); const s = document.getElementById('dksm-cc-sign'); return t ? t.dataset.show + (s && !s.hidden ? ' ' + s.dataset.mode : '') : null; });
+    const tab = () => page.evaluate(() => { const t = document.getElementById('dksm-cc-tab'); const s = document.getElementById('dksm-act-sign'); return t ? t.dataset.show + (s && !s.hidden ? ' ' + s.dataset.mode : '') : null; });
     const clickTab = async () => { await page.evaluate(() => document.getElementById('dksm-cc-tab').click()); await page.waitForTimeout(150); };
     await page.waitForTimeout(2200);
     const t0 = await tab();
@@ -1306,7 +1319,7 @@ async function runCornersScenario(page, t) {
     await hold(5);
     await tapEl('#dksm-cc-flag .dksm-cc-cpad');
     const m1 = await mode();
-    const sign = await page.evaluate(() => { const f = document.getElementById('dksm-cc-sign'); return f && !f.hidden ? f.dataset.mode : null; });
+    const sign = await page.evaluate(() => { const f = document.getElementById('dksm-act-sign'); return f && !f.hidden ? f.dataset.mode : null; });
     const white = await page.evaluate(() => { const k = document.querySelector('#dksm-cc-pad .dksm-cc-key:not([hidden]) .dksm-cc-num'); return k ? getComputedStyle(k).color : null; });
     await tapEl('#numberPadButton6');
     const p2 = await marks();
@@ -1477,7 +1490,7 @@ async function runColoursScenario(page, t) {
     // Laptop/Desktop (0.3.0): O, the tab in Combinations, the colour bar under the grid, the keyboard list.
     const multi = () => page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; return { v: x.value, list: x.element[0].getAttribute('data-dksm-colour') || '' }; }, [ar, ac]);
     const desk = () => page.evaluate(() => {
-      const tab = document.getElementById('dksm-cc-tab'), bar = document.getElementById('dksm-cc-bar'), sign = document.getElementById('dksm-cc-sign');
+      const tab = document.getElementById('dksm-cc-tab'), bar = document.getElementById('dksm-cc-bar'), sign = document.getElementById('dksm-act-sign');
       const cv = DKS.puzzle.board._canvas.getBoundingClientRect();
       const tr = tab && tab.getBoundingClientRect(), br = bar && bar.getBoundingClientRect();
       const li = [...document.querySelectorAll('.intro-text ul li')].map((l) => l.textContent.trim());
@@ -1573,7 +1586,7 @@ async function runColoursScenario(page, t) {
   await hold(3);
   await tapEl('#dksm-cc-flag .dksm-cc-wheel');
   const m1 = await mode();
-  const s1 = await page.evaluate(() => { const f = document.getElementById('dksm-cc-sign'); if (!f || f.hidden) return null; const g = DKS.puzzle.board._canvas.getBoundingClientRect(), r = f.getBoundingClientRect(); return f.dataset.mode + (Math.abs(r.width - g.width / 2) < 3 && Math.abs(r.left + r.width / 2 - (g.left + g.width / 2)) < 3 && getComputedStyle(f).pointerEvents === 'none' ? ' over-grid' : ' misplaced'); });
+  const s1 = await page.evaluate(() => { const f = document.getElementById('dksm-act-sign'); if (!f || f.hidden) return null; const g = DKS.puzzle.board._canvas.getBoundingClientRect(), r = f.getBoundingClientRect(); return f.dataset.mode + (Math.abs(r.width - g.width / 2) < 3 && Math.abs(r.left + r.width / 2 - (g.left + g.width / 2)) < 3 && getComputedStyle(f).pointerEvents === 'none' ? ' over-grid' : ' misplaced'); });
   add('switching to the colour pad shows the colour sign over the grid (0.3.1)', s1 === 'colour over-grid', String(s1));
   await tapEl('#numberPadButton6');
   const c6 = await cell();
@@ -1614,7 +1627,7 @@ async function runColoursScenario(page, t) {
   const f2 = await flag();
   await tapEl('#dksm-cc-flag .dksm-cc-numpad');
   const m2 = await mode();
-  const s2 = await page.evaluate(() => { const f = document.getElementById('dksm-cc-sign'); if (!f || f.hidden) return null; const g = DKS.puzzle.board._canvas.getBoundingClientRect(), r = f.getBoundingClientRect(); return f.dataset.mode + (Math.abs(r.width - g.width / 2) < 3 && Math.abs(r.left + r.width / 2 - (g.left + g.width / 2)) < 3 && getComputedStyle(f).pointerEvents === 'none' ? ' over-grid' : ' misplaced'); });
+  const s2 = await page.evaluate(() => { const f = document.getElementById('dksm-act-sign'); if (!f || f.hidden) return null; const g = DKS.puzzle.board._canvas.getBoundingClientRect(), r = f.getBoundingClientRect(); return f.dataset.mode + (Math.abs(r.width - g.width / 2) < 3 && Math.abs(r.left + r.width / 2 - (g.left + g.width / 2)) < 3 && getComputedStyle(f).pointerEvents === 'none' ? ' over-grid' : ' misplaced'); });
   add('switching back to the number pad shows the 123 sign over the grid', s2 === 'number over-grid', String(s2));
   add('colour pad: holding a key pops its digit and the number pad icon, which switches back', JSON.stringify(f2) === JSON.stringify(['digit', 'number-pad']) && m2 === 'number', `${JSON.stringify(f2)} ${m2}`);
   // The site's CLEAR (number pad) also takes the colours off, in the same Undo step (0.3.2).
@@ -1739,7 +1752,7 @@ async function runPLockScenario(page, t) {
         out.smallGreen = col(tab.querySelector('.dksm-plock-small')) === GREEN;
       }
     }
-    const f = document.getElementById('dksm-plock-flash');
+    const f = document.getElementById('dksm-act-sign');
     const g = DKS.puzzle.board._canvas.getBoundingClientRect();
     if (f && !f.hidden) { const r = f.getBoundingClientRect(); out.flash = Math.abs(r.width - g.width / 2) < 3 && Math.abs(r.left + r.width / 2 - (g.left + g.width / 2)) < 3 && getComputedStyle(f).pointerEvents === 'none'; }
     return out;
@@ -2302,23 +2315,20 @@ async function runShortcutsScenario(page, t) {
     const a = await combos();
     add(`Alt+${d} fades every combination containing ${d}`, a.every((c) => c.on === !c.v.includes(d)), a.map((c) => c.v.join('') + (c.on ? '' : '×')).join(' '));
     {
-      // The sign flashes "−d" over the number pad, or over the grid without one, then goes; taps pass through.
+      // The shared green sign shows "−d" over the grid with what it did, then goes; taps pass through.
       const sign = () => page.evaluate(() => {
-        const el = document.getElementById('dksm-fade-sign');
-        if (!el) return null;
-        const c = el.firstChild.getBoundingClientRect();
-        const pad = document.getElementById('numberPadButton5');
-        const pr = pad && pad.getBoundingClientRect();
+        const el = document.getElementById('dksm-act-sign');
+        if (!el || getComputedStyle(el).opacity === '0') return null;
+        const c = el.getBoundingClientRect();
         const g = DKS.puzzle.board._canvas.getBoundingClientRect();
-        const inside = (R) => R && c.left >= R.left - 1 && c.right <= R.right + 1 && c.top >= R.top - 1 && c.bottom <= R.bottom + 1;
-        const padShown = !!(pr && pr.width > 0 && getComputedStyle(pad).visibility !== 'hidden');
-        const padArea = padShown ? (() => { const rs = [1, 9].map((n) => document.getElementById('numberPadButton' + n).getBoundingClientRect()); return { left: rs[0].left, top: rs[0].top, right: rs[1].right, bottom: rs[1].bottom }; })() : null;
-        return { text: el.querySelector('.dksm-fs-sym').textContent, flash: !!el.dataset.flash, none: getComputedStyle(el).pointerEvents === 'none', where: padShown ? (inside(padArea) ? 'pad' : 'off') : (inside(g) ? 'grid' : 'off') };
+        const inside = c.left >= g.left - 1 && c.right <= g.right + 1 && c.top >= g.top - 1 && c.bottom <= g.bottom + 1;
+        const line = el.querySelector('.dksm-sign-line');
+        return { text: el.querySelector('.dksm-sign-sym').textContent, line: line ? line.textContent : '', flash: true, none: getComputedStyle(el).pointerEvents === 'none', where: inside ? 'grid' : 'off' };
       });
       const f1 = await sign();
       await page.waitForTimeout(2400);
       const f2 = await sign();
-      add(`Alt+${d}: "−${d}" flashes over the number pad or the grid, lets taps through, and goes after 2 s`, !!f1 && f1.text === '−' + d && f1.flash && f1.none && f1.where !== 'off' && !f2, `${JSON.stringify(f1)} then ${JSON.stringify(f2)}`);
+      add(`Alt+${d}: "−${d}" and "Faded with ${d}" show over the grid, let taps through, and go after 2 s`, !!f1 && f1.text === '−' + d && /^Faded with /.test(f1.line) && f1.none && f1.where !== 'off' && !f2, `${JSON.stringify(f1)} then ${JSON.stringify(f2)}`);
     }
     await page.evaluate(() => DKS.puzzle._combinations.enableAll());
     await key(`Shift+Alt+Digit${d}`);
@@ -2336,9 +2346,16 @@ async function runShortcutsScenario(page, t) {
       const kids = row ? [...row.children].filter((e) => e.offsetWidth > 0).sort((a, b) => (+getComputedStyle(a).order) - (+getComputedStyle(b).order)) : [];
       const lit = (k) => !!document.querySelector('.dksm-sc-' + k + '.dksm-sc-lit');
       const lock = (k) => !!document.querySelector('.dksm-sc-' + k + ' .dksm-sc-lock');
-      const sign = document.getElementById('dksm-fade-sign');
+      // While − or ! is on, the pad's 1 to 9 get a green border and read −1…−9 (a fallback sign when there is no pad);
+      // the fade's result shows over the grid in the shared sign.
+      const edge = document.getElementById('dksm-pad-arm-edge'), l5 = document.querySelector('#numberPadButton5 > .dksm-pad-arm');
+      const old = document.getElementById('dksm-fade-sign'), act = document.getElementById('dksm-act-sign');
+      const locked = !!document.querySelector('.dksm-sc-lit .dksm-sc-lock');
+      const sign = edge ? edge.dataset.sym + (l5 && l5.textContent === edge.dataset.sym + '5' ? '' : '?') + (locked ? '+lock' : '')
+        : old && !old.dataset.flash ? old.querySelector('.dksm-fs-sym').textContent + (old.querySelector('.dksm-fs-lock').hidden ? '' : '+lock') : '';
+      const actSym = act && act.querySelector('.dksm-sign-sym');
       return { order: kids.map((e) => (e.id === 'dksm-notes-pill' ? 'notes:' + e.textContent : e.className.match(/dksm-sc-(minus|bang|eye|reset)/)[1])),
-        minus: lit('minus'), bang: lit('bang'), mLock: lock('minus'), bLock: lock('bang'), sign: sign && !sign.dataset.flash ? sign.querySelector('.dksm-fs-sym').textContent + (sign.querySelector('.dksm-fs-lock').hidden ? '' : '+lock') : '', flash: sign && sign.dataset.flash ? sign.querySelector('.dksm-fs-sym').textContent : '' };
+        minus: lit('minus'), bang: lit('bang'), mLock: lock('minus'), bLock: lock('bang'), sign, flash: actSym ? actSym.textContent : '' };
     });
     const hold = (sel) => page.evaluate(async (sel) => {
       const el = document.querySelector(sel);
@@ -2360,7 +2377,7 @@ async function runShortcutsScenario(page, t) {
     await digit(d);
     const a1 = await combos();
     const s2 = await tabState();
-    add(`phone: − then pad ${d} fades combinations with ${d}, enters nothing, turns off, and flashes "−${d}" over the pad`, s1.minus && s1.sign === '−' && fadedWith(a1, d) && (await vals()) === v0 && !s2.minus && !s2.sign && s2.flash === '−' + d,
+    add(`phone: − then pad ${d} fades combinations with ${d}, enters nothing, turns off, and shows "−${d}" over the grid`, s1.minus && s1.sign === '−' && fadedWith(a1, d) && (await vals()) === v0 && !s2.minus && !s2.sign && s2.flash === '−' + d,
       `${JSON.stringify(s1)} ${a1.map((c) => c.v.join('') + (c.on ? '' : '×')).join(' ')} ${JSON.stringify(s2)}`);
     await tapEl('.dksm-sc-reset');
     const r1 = await combos();
@@ -2604,9 +2621,13 @@ async function runShortcutsScenario(page, t) {
     await page.evaluate(([r, c]) => { const x = DKS.puzzle.board._cells[r][c]; if (!x.value) { x.pencilMarks = []; x.value = 5; x.render(); } }, [ar, ac]);
     await key('w');
     const rings = await page.evaluate(() => document.querySelectorAll('.dksm-digit-placed').length);
+    // 0.7.0: its row and column get a dotted line through every cell but the digit's; its box gets the darker tint.
+    const scan = await page.evaluate(([r, c]) => { const b = DKS.puzzle.board, n = b.size; const el = (rr, cc) => b._cells[rr][cc].element[0];
+      const own = el(r, c).querySelector('.dksm-scan'); const other = el(r, (c + 1) % n).querySelector('.dksm-scan-h'); const down = el((r + 1) % n, c).querySelector('.dksm-scan-v');
+      return { own: !!own && !own.querySelector('.dksm-scan-h, .dksm-scan-v') && own.classList.contains('dksm-scan-box'), row: !!other, col: !!down, none: getComputedStyle(own || document.body).pointerEvents === 'none' }; }, [ar, ac]);
     await key('w');
-    const gone = await page.evaluate(() => document.querySelectorAll('.dksm-digit-placed, .dksm-digit-note').length);
-    add('W shows the digit under the cursor; W again clears it', rings >= 1 && gone === 0, `${rings} rings, then ${gone}`);
+    const gone = await page.evaluate(() => document.querySelectorAll('.dksm-digit-placed, .dksm-digit-note, .dksm-scan').length);
+    add('W shows the digit under the cursor (rings, and tints with dotted lines through its row and column); W again clears it', rings >= 1 && scan.own && scan.row && scan.col && scan.none && gone === 0, `${rings} rings, scan ${JSON.stringify(scan)}, then ${gone}`);
     // Space keeps the selection; arrows move the outline; Space adds that cell; a digit goes into them all; Esc ends it.
     const nc = ac + 2 < pick.size ? ac + 2 : ac - 2;
     const er = ar + 1 < pick.size ? ar + 1 : ar - 1;
@@ -4630,7 +4651,7 @@ async function runCluesScenario(page, t) {
     return [...document.querySelectorAll('[data-ads-enabled], [id*="BannerAd"], [id*="Advert"], .adsbygoogle, #numberPadButton5')].map(r).concat(r(DKS.puzzle.board._element[0])).join(' ');
   });
   const type = async (r, c, text) => { await sel(r, c); await key('='); await page.keyboard.type(text); await key('Enter'); };
-  const sign = () => page.evaluate(() => { const a = document.getElementById('dksm-act-sign'); return a ? [...a.children].map((x) => x.textContent).join(' / ') + (/line-through/.test(a.firstChild.style.cssText) ? ' (grey)' : '') : ''; });
+  const sign = () => page.evaluate(() => { const a = document.getElementById('dksm-act-sign'); return a ? ['.dksm-sign-sym', '.dksm-sign-line'].map((q) => (a.querySelector(q) || {}).textContent).join(' / ') + (a.dataset.none ? ' (grey)' : '') : ''; });
 
   if (!info.gt) {
     await key('=');
@@ -4724,12 +4745,31 @@ async function runCluesScenario(page, t) {
   add('a change is one Undo step, and Redo puts it back', c1 === '9' && c2 === '7\u201311' && c3 === '9', `${c1} ${c2} ${c3}`);
   await page.evaluate(() => DKS.puzzle.undo()); await wait();
 
+  // 7b. A note letter stays in the middle of the top edge beside a ?. It is the first noted cell of the grid, which
+  // used to be placed beside the whole range.
+  const letters = (r, c) => page.evaluate(([r, c]) => {
+    const cell = DKS.puzzle.board._cells[r - 1][c - 1], el = cell.element[0], o = el.getBoundingClientRect();
+    const box = (x) => { const q = x.getBoundingClientRect(); return [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]; };
+    const ls = [...el.querySelectorAll('.dksm-gn-marks span')].map(box), ms = [...el.querySelectorAll('.dksm-cm')].map(box);
+    const hit = ls.some((a) => ms.some((b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1));
+    const reach = (__dksmCageClues.clueAt(cell) || { reach: 0 }).reach * o.width;
+    return { n: ls.length, marks: ms.length, off: ls.length ? Math.round(((ls[0][0] + ls[0][2]) / 2 - o.width / 2) * 10) / 10 : null, hit, onClue: ls.some((a) => a[0] < reach - 0.5) };
+  }, [r, c]);
+  const note = async (r, c) => { await sel(r, c); await key('n'); await wait(250); await page.keyboard.type('x'); await key('Control+Enter'); await wait(250); await key('Escape'); await wait(); };
+  await note(4, 6);
+  const t1 = await letters(4, 6);
+  add('a note letter beside a ? stays in its usual spot', (await at(4, 6)) === '?' && t1.n === 1 && Math.abs(t1.off) < 0.6, JSON.stringify(t1));
+  await note(4, 3);
+
   // 8. No room: a ? for a range, never for a number; the tag.
   const corner = async (r, c) => { await sel(r, c); for (const n of [1, 2, 4, 8]) await page.evaluate((n) => __dksmCornerMarks.toggle(n), n); await wait(200); };
   await corner(4, 3);
   add('a number stays a number beside corner marks', (await at(4, 3)) === '16', await at(4, 3));
   await corner(4, 6);
   add('a range with no room becomes ?', (await at(4, 6)) === '?', await at(4, 6));
+  const t2 = await letters(4, 6), t3 = await letters(4, 3);
+  add('with 4 corner marks the letter still doesn\'t move beside a ?, and beside 16 it moves clear of the clue and the marks',
+    t2.marks === 4 && Math.abs(t2.off) < 0.6 && !t2.hit && !t2.onClue && t3.n === 1 && t3.marks === 4 && !t3.hit && !t3.onClue, JSON.stringify([t2, t3]));
   await sel(9, 9); await sel(4, 7);
   const tag = () => page.evaluate(() => {
     const e = document.getElementById('dksm-clue-tag'); if (!e) return null;
