@@ -33,6 +33,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.6.16 and 0.6.17 (2027-01-01)
+
+- Cage clues' green sign in its Instructions, and the one signs switch in Shortcuts' Info, now named "Green signs: one switch for every script’s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock)".
+
 ### 0.6.15 (2027-01-01)
 
 - Update and install links for Cage clues and Site fixes.
@@ -451,6 +455,10 @@ New script. Corner pencil marks, as in Snyder notation: small digits in the corn
 
 ## Entry modes
 
+### 0.2.2 (2027-01-01)
+
+- The A, S and D mode signs and the Corner clear and Colour clear signs follow the signs switch in Shortcuts.
+
 ### 0.2.1 (2027-01-01)
 
 - C in corner mode shows a "Corner clear" sign, and in colour mode "Colour clear".
@@ -516,6 +524,10 @@ New script (0.1.0, with its install link in 0.1.1). Mag: a close-up of the grid.
 - Setting: "Laptop/Desktop: M for Mag, keys and mouse wheel to move it" (on).
 
 ## Cage clues
+
+### 0.1.2 (2027-01-01)
+
+- A green sign when a clue is saved, changed or cleared. A grey one means nothing changed: the cage has a sum, or had no clue. The signs switch in Shortcuts turns it off.
 
 ### 0.1.1 (2027-01-01)
 
@@ -620,6 +632,10 @@ Two new switches, both off until you turn them on, on every layout. Both read on
 - It compares your entries with each other and the givens, never with the solution. Each part has its own setting, all on by default.
 
 ## Shortcuts
+
+### 0.6.6 (2027-01-01)
+
+- **One switch for every sign:** the signs setting, now "Green signs: one switch for every script’s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock)", also turns off the A, S and D mode signs and Corner clear and Colour clear (Entry modes), the Alt plus digit fade signs and the P-lock sign. The sign that stays up while a Touchscreen − or ! tab is held on still shows, as it shows a mode you are in.
 
 ### 0.6.5 (2027-01-01)
 
@@ -734,6 +750,10 @@ New script: the Touchscreen long-press menu, moved out of Shortcuts so the menu 
 - Use Shortcuts 0.5.0 or later with it: older Shortcuts have their own copy of the menu.
 
 ## P-lock
+
+### 0.1.7 (2027-01-01)
+
+- The P-lock sign follows the signs switch in Shortcuts.
 
 ### 0.1.6 (2026-12-22)
 

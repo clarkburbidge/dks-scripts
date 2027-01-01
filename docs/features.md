@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.6.15
+## Settings (the DKS Scripts panel) · 0.6.17
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -75,7 +75,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Tapping the Calculator keeps your selected cells | Both | Tap its Sum or Size box | | main | ✓ |
 | Size fills in from the selection | Both | Tap the Sum box with cells selected; a size you typed is left alone | Fill in the size from the selected cells (on) | main | ✓ |
 
-## Shortcuts · 0.6.5
+## Shortcuts · 0.6.6
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -86,7 +86,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Fade combinations by key | Laptop/Desktop, or Touchscreen with a keyboard | Alt plus any digit 1 to 9 fades every combination with it; Shift+Alt plus the digit, every one without. Acts on the Calculator when you're using it, otherwise the Combinations panel. Each fade flashes a green "−9" / "!9" sign for a second (over the number pad if on screen, else over the grid). Undo reverses it | Fade keys (on) | main | ✓ |
 | Button keys | Laptop/Desktop, or Touchscreen with a keyboard | T pause or start the timer, K open the Calculator, Alt+A Start Again (the site still asks) | Button keys (on) | main | ✓ |
 | Into the Calculator and Combinations | Laptop/Desktop, or Touchscreen with a keyboard | , (comma) or K into the Calculator, . (full stop) into Combinations: arrows move, Enter or Space fades or unfades, H show/hide, R reset, Esc back; down from Sum or Size, or Tab from Size, goes to the Calculator's first combination | . into Combinations ... (on) | main | ✓ |
-| Green signs | Both | A see-through green square over the grid for a second after Undo, Redo, F, C, P, Q, U, W, Space, R/I/B/G (and X, ∑F, Alt+N, Alt+Backspace, a saved note, Corner clear, Colour clear from other scripts); grey and struck through when a key did nothing. Switch turns every script's signs off | A see-through green sign over the grid for each shortcut and action (on) | main | ✓ |
+| Green signs | Both | A see-through green square over the grid for a second after Undo, Redo, F, C, P, Q, U, W, Space, R/I/B/G (and X, ∑F, Alt+N, Alt+Backspace, a saved note, a cage clue, Corner clear, Colour clear from other scripts); grey and struck through when a key did nothing. One switch turns every script's signs off, A/S/D mode signs, Alt+digit fade signs, the P-lock sign and Cage clues' sign included; a held Touchscreen − or ! tab's sign stays | Green signs: one switch for every script’s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock) (on) | main | ✓ |
 | Pick more cells with Space | Laptop/Desktop, or Touchscreen with a keyboard | Space keeps the selection: arrows move a green outline, Space adds or takes out that cell; Esc or a click ends it | Space keeps the selection ... (on) | main | ✓ |
 | Puzzle Menu and Preferences keys | Laptop/Desktop, or Touchscreen with a keyboard | Alt+M into the Puzzle Menu (up/down, Enter, Esc), Alt+, (comma) the site's Preferences | Button keys (on) | main | ✓ |
 | Arrows start the grid; Esc steps back | Laptop/Desktop, or Touchscreen with a keyboard | An arrow starts on the grid (R1C1 with no cursor). Esc takes one step back and never changes a digit, mark or selection | | main | ✓ |
@@ -171,7 +171,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Delete asks first | Both | Deleting a note, or a puzzle's notes in Saved notes, asks: Yes, delete or Cancel | | main | ✓ |
 | Room for a cage clue | Both | Note letters move over for a Cage clues clue, as for a cage sum; the note box opens below the selection when a clue's tag shows above it | | main | ✓ |
 
-## P-lock · 0.1.6
+## P-lock · 0.1.7
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -231,7 +231,7 @@ Corner marks go in through Entry modes (below).
 | Undo and saving | Both | Each change is one Undo step; kept per puzzle in this browser | | main | ✓ |
 | Room for a cage clue | Both | The top-left mark moves over for a Cage clues clue, as for a cage sum | | main | ✓ |
 
-## Entry modes · 0.2.1
+## Entry modes · 0.2.2
 
 Offers each mode only when its script (Cell colours, Corner marks) is installed and on. On its own it does nothing.
 
@@ -258,7 +258,7 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 | Escape order | Both | One step at a time, Mag last: an open menu or pop-up, then leaving Combinations, the Calculator or the Puzzle Menu, then Space picking or a digit's rings, then Mag. Esc never changes the entry mode | | main | ✓ |
 | Small screen sideways | Touchscreen | The site shows its "turn upright" screen, so no Mag there | | main | ✓ |
 
-## Cage clues · 0.1.1
+## Cage clues · 0.1.2
 
 Greater-Than puzzles only. You type every clue yourself: nothing is worked out.
 
@@ -270,6 +270,7 @@ Greater-Than puzzles only. You type every clue yourself: nothing is worked out.
 | Combinations for a number | Both | Listed as for a cage sum; fade them as usual | Combinations for a single-number clue (on) | main | ✓ |
 | Combinations for a range | Both | A row for each total, with its count; one open at a time when they don't all fit; scrolls | Combinations for a range, a row for each total (on) | main | ✓ |
 | Keys in Combinations | Laptop/Desktop, or Touchscreen with a keyboard | With Shortcuts: . in, arrows move, Right opens and Left folds a total, Enter opens, folds or fades, Alt+1–9 fades in every total. With Combination-aware Fill: F fills | | main | ✓ |
+| Green sign | Both | A clue saved, changed or cleared shows a green sign; grey when nothing changed (the cage has a sum, or had no clue). Off with the signs switch in Shortcuts | | main | ✓ |
 | Undo and saving | Both | Each clue is one Undo step; clues and fades kept per puzzle in this browser | | main | ✓ |
 
 ## Ideas on the roadmap
