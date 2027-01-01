@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         DKS Scripts: Cage clues
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.0
+// @version      0.1.1
 // @description  On Daily Killer Sudoku's Greater-Than puzzles: write your own clue, a number or a range, in a cage that has no sum, and see its combinations. = on Laptop/Desktop, the Clue tab of the long-press menu on Touchscreen.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
+// @updateURL    https://gist.github.com/clarkburbidge/af6652ce9226ddcfb3ef91e5848a3b56/raw/dks-cage-clues.user.js
+// @downloadURL  https://gist.github.com/clarkburbidge/af6652ce9226ddcfb3ef91e5848a3b56/raw/dks-cage-clues.user.js
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue

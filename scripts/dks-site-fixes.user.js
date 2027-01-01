@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         DKS Scripts: Site fixes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.0
+// @version      0.1.1
 // @description  On Daily Killer Sudoku: small, temporary fixes for faults in the site itself. Now: the Calculator's up and down buttons move by 1, not 0.1. Delete it once the site is fixed.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
 // @license      GPL-3.0-only; https://www.gnu.org/licenses/gpl-3.0.html
 // @match        https://www.dailykillersudoku.com/*
 // @match        https://dailykillersudoku.com/*
+// @updateURL    https://gist.github.com/clarkburbidge/c879d173d6c0e383010cba51f14e27f6/raw/dks-site-fixes.user.js
+// @downloadURL  https://gist.github.com/clarkburbidge/c879d173d6c0e383010cba51f14e27f6/raw/dks-site-fixes.user.js
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue

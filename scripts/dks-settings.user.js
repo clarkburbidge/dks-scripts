@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.14
+// @version      0.6.15
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -236,8 +236,8 @@
     { id: 'corner-marks', name: 'Corner marks', url: GIST + '6311cd09c98c0e142b5cdda6132ae7a7/raw/dks-corner-marks.user.js' },
     { id: 'entry-modes', name: 'Entry modes', url: GIST + 'e63edd6c4cdc7752190ccd6416d1a7c3/raw/dks-entry-modes.user.js' },
     { id: 'magnify', name: 'Magnify', url: GIST + '56788b4dafc7454c6700ad1b228e46e0/raw/dks-magnify.user.js' },
-    { id: 'cage-clues', name: 'Cage clues', url: '' }, // gist to come
-    { id: 'site-fixes', name: 'Site fixes', url: '' }, // gist to come
+    { id: 'cage-clues', name: 'Cage clues', url: GIST + 'af6652ce9226ddcfb3ef91e5848a3b56/raw/dks-cage-clues.user.js' },
+    { id: 'site-fixes', name: 'Site fixes', url: GIST + 'c879d173d6c0e383010cba51f14e27f6/raw/dks-site-fixes.user.js' },
   ];
 
   // What each script does and how to use it, for the Instructions tab (shown whether installed or not).
