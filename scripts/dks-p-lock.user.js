@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: P-lock
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.1.6
+// @version      0.1.7
 // @description  On Daily Killer Sudoku: lock digit entry to values or to pencil marks. Alt+P (phone: long press on the ↑ promote button) cycles Normal, Value lock and Pencil lock.
 // @author       KillerFun
 // @copyright    2026, Clark Burbidge (KillerFun)
@@ -128,6 +128,7 @@
   }
   // Show the large P ↑ P over the grid for a second, then fade it out over a second.
   function flash() {
+    if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return; // Shortcuts' signs switch
     const r = boardRect();
     if (!r) return;
     let f = document.getElementById(FLASH_ID);
