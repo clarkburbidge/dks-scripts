@@ -17,6 +17,7 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - [Corner marks](#corner-marks)
 - [Entry modes](#entry-modes)
 - [Magnify](#magnify)
+- [Cage clues](#cage-clues)
 - [Site fixes](#site-fixes)
 - [Advanced calculator](#advanced-calculator)
 - [Peers and conflicts](#peers-and-conflicts)
@@ -31,6 +32,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 ---
 
 ## Settings
+
+### 0.6.14
+
+- Cage clues in the panel, with its Info and Instructions, and its = and Right/Left keys in the key list (/).
 
 ### 0.6.12 (2027-01-01)
 
@@ -205,6 +210,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Combination-aware Fill
 
+### 0.4.2
+
+- With Cage clues, Fill and F work in a cage with a clue: they fill from the clue's combinations not faded.
+
 ### 0.4.1 (2027-01-01)
 
 - **F inside the Calculator (Laptop/Desktop):** press F in its Sum or Size box or on its combinations, and it fills the selected cells from the Calculator; the green outline shows there too. A green ∑F sign shows how many cells it filled.
@@ -227,6 +236,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - With nothing faded and no Calculator, Fill is the site's own. Undo works as usual.
 
 ## Cell notes
+
+### 0.6.2
+
+- Note letters move over for a cage clue (Cage clues), as they do for a cage sum, and the note box opens below the selection when a clue's tag shows above it.
 
 ### 0.6.1 (2027-01-01)
 
@@ -405,6 +418,10 @@ New script. Touchscreen and Laptop/Desktop.
 
 ## Corner marks
 
+### 0.1.9
+
+- The top-left corner mark moves over for a cage clue (Cage clues), as it does for a cage sum.
+
 ### 0.1.8 (2026-12-23)
 
 - Start Again takes every corner mark off the puzzle as well.
@@ -494,6 +511,18 @@ New script (0.1.0, with its install link in 0.1.1). Mag: a close-up of the grid.
 - On a small screen held sideways the site asks you to turn it upright, so there's no grid to magnify there.
 - Setting: "Laptop/Desktop: M for Mag, keys and mouse wheel to move it" (on).
 
+## Cage clues
+
+### 0.1.0
+
+New script for Greater-Than puzzles: write your own clue, a number or a range, in a cage that has no sum. You type every clue yourself: nothing is worked out from your notes, the signs or the solution. Works on Laptop/Desktop and Touchscreen.
+
+- **Writing a clue:** Laptop/Desktop: put the cursor in a cage with no sum and press =, type a number (16) or a range (7-11), then Enter. Touchscreen, with the Long-press menu: long-press a cell of the cage, then Clue, with its own digits and a – button for a range. C (Clear) takes a clue off. A clue the cage could never have, such as 30 in two cells, is not accepted.
+- **How it shows:** in orange where a cage sum would be. A number always shows; a range with no room (beside a note letter or a top-left corner mark) shows as ?. Rest the mouse on the cage, or select one of its cells, to read it in a small tag for 3 seconds.
+- **Combinations:** a number's combinations are listed as for a cage sum. A range has a row for each total, with how many combinations it has; when they don't all fit, one total is open at a time, and the list scrolls. Settings, both on: "Combinations for a single-number clue" and "Combinations for a range, a row for each total".
+- **Keys in Combinations:** with Shortcuts, . goes in, the arrows move, Right opens a total and Left folds it, Enter opens or folds a total or fades a combination, and Alt+1–9 fades in every total at once. With Combination-aware Fill, F fills from the combinations not faded.
+- Each clue is one step on Undo. Start Again takes every clue off the puzzle. Clues and their fades are kept for each puzzle in this browser.
+
 ## Site fixes
 
 ### 0.1.0 (2027-01-01)
@@ -579,6 +608,10 @@ Two new switches, both off until you turn them on, on every layout. Both read on
 - It compares your entries with each other and the givens, never with the solution. Each part has its own setting, all on by default.
 
 ## Shortcuts
+
+### 0.6.5
+
+- In Combinations (after .), the arrows move between combinations again. Up and Down go to the nearest row first, and they move among a clue's totals too (Cage clues).
 
 ### 0.6.4 (2027-01-01)
 

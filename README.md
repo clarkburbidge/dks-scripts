@@ -41,6 +41,7 @@ On Laptop/Desktop, everything works by keyboard too. Hold or tap / on a puzzle f
 | Corner marks | Corner pencil marks, as in Snyder notation, beside the site's own marks in the middle; up to 7 in a cell, in a set order. Put in through Entry modes | Both |
 | Entry modes | Switch what the number keys give: digits, colours (with Cell colours) or corner marks (with Corner marks). Touchscreen: hold a number key, or use the colour and corner pads. Laptop/Desktop: A numbers, S corner marks, D colours | Both |
 | Magnify | Mag: a close-up of one box and the cells around it, about 1.8 times bigger, with all functions enabled in the zoom. Touchscreen: long-press a cell, then Mag; tabs on the edges move the view. Laptop/Desktop: M, then Ctrl+arrows, Home, Page Up, End, Page Down or the mouse wheel | Both |
+| Cage clues | Greater-Than puzzles: write your own clue, a number or a range, in a cage with no sum, and see its combinations. Laptop/Desktop: =; Touchscreen: long-press, then Clue (with the Long-press menu). Install link coming soon | Both |
 | Site fixes | Small, temporary fixes for faults in the site itself: now, the Calculator's up and down buttons move by 1, not 0.1. Install link coming soon | Both |
 | Advanced calculator | The possible digits for any group of cells, even across cages (Shift+K), and write them back as notes | Both |
 

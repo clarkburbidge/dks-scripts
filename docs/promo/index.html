@@ -11,12 +11,13 @@
   html, body { margin: 0; color: var(--ink); font: 11pt/1.4 "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
   .page { width: 8.5in; height: 11in; padding: 0.6in 0.65in; position: relative; overflow: hidden; page-break-after: always; }
   .page:last-child { page-break-after: auto; }
+  .page:first-child { padding-top: 0.45in; }
   h1 { font-size: 34pt; line-height: 1.05; margin: 0 0 6pt; color: var(--green); letter-spacing: -0.5pt; }
   h2 { font-size: 15pt; margin: 0 0 6pt; color: var(--green); }
   h3 { font-size: 11.5pt; margin: 0 0 2pt; }
   p { margin: 0 0 8pt; }
-  .lede { font-size: 13.5pt; color: var(--soft); margin-bottom: 12pt; max-width: 6in; }
-  .band { background: var(--tint); border-left: 5pt solid var(--green); padding: 10pt 14pt; margin: 0 0 12pt; }
+  .lede { font-size: 13.5pt; color: var(--soft); margin-bottom: 8pt; max-width: 7.2in; }
+  .band { background: var(--tint); border-left: 5pt solid var(--green); padding: 8pt 14pt; margin: 0 0 10pt; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3pt 22pt; }
   .card { break-inside: avoid; }
   .card p { margin: 0; color: var(--ink); font-size: 10pt; line-height: 1.25; }
@@ -68,6 +69,7 @@
     <div class="card"><h3>Calculator keeps selection</h3><p>Tapping into the Calculator no longer clears your selected cells.</p></div>
     <div class="card"><h3>P-lock</h3><p>Lock entry to values or to pencil marks, so every digit goes in the way you mean it.</p></div>
     <div class="card"><h3>Hide play buttons</h3><p>Hide the buttons you never use, and switch off their keys.</p></div>
+    <div class="card"><h3>Cage clues</h3><p>Greater-Than puzzles: your own number or range for a cage with no sum, and its combinations.</p></div>
     <div class="card"><h3>Site fixes</h3><p>Small fixes for faults in the site itself, such as Calculator buttons that step by 0.1.</p></div>
     <div class="card"><h3>Mobile info bar</h3><p>Puzzle number, difficulty, date, average time and play stats above the grid on Touchscreen.</p></div>
     <div class="card"><h3>Signed-out warning border</h3><p>An orange border while you're signed out, so you know progress isn't saving.</p></div>
@@ -112,6 +114,7 @@
     <tr><td><span class="key">X</span></td><td>Take the red notes out of the selected cells</td><td>Peers and conflicts</td></tr>
     <tr><td><span class="key">L</span></td><td>The long-press menu at the cursor</td><td>Long-press menu</td></tr>
     <tr><td><span class="key">M</span></td><td>Mag: a close-up of the cursor's box</td><td>Magnify</td></tr>
+    <tr><td><span class="key">=</span></td><td>Your own clue in a cage with no sum</td><td>Cage clues</td></tr>
   </table>
   <p style="font-size:10pt;color:var(--soft)">On Touchscreen: long-press a cell to select or clear a unit, write a note or open Mag; hold a number key for its colour or corner mark; double-tap a digit to show its cells; Redo sits beside Undo.</p>
 

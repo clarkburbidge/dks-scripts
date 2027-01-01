@@ -8,7 +8,7 @@ One table of everything the scripts do. It's updated with every change, along wi
 
 Every script also has an on/off switch in the DKS Scripts panel (setting `enabled`, on by default) and in the Tampermonkey menu.
 
-## Settings (the DKS Scripts panel) · 0.6.12
+## Settings (the DKS Scripts panel) · 0.6.14
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Red-orange border while signed out | Both | Automatic on every page; checks again when you come back to the tab | | main | ✓ |
 | Green border while signed in (puzzles you open go into My Puzzles) | Both | Automatic on every page | Green border while signed in (on) | main | ✓ |
 
-## Combination-aware Fill · 0.4.1
+## Combination-aware Fill · 0.4.2
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -56,6 +56,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Green Calculator outline when F will use it | Both | Automatic, once you leave the Sum and Size boxes (Enter or a tap elsewhere); on Laptop/Desktop, once the board has the keyboard | Outline the Calculator green when Fill will use it (on) | main | ✓ |
 | F inside the Calculator | Laptop/Desktop, or Touchscreen with a keyboard | F in the Calculator's Sum or Size box or on its combinations fills the selected cells from it (outline green there too); ∑F sign with the count; keyboard back to the grid | | main | ✓ |
 | F inside Combinations | Laptop/Desktop, or Touchscreen with a keyboard | After Shortcuts' . key, F fills the selected cells from the unfaded combinations; keyboard back to the grid | | main | ✓ |
+| Fill from a cage clue | Both | With Cage clues: Fill or F in a cage with a clue fills from the clue's combinations not faded | | main | ✓ |
 
 ## Hide play buttons · 0.3.0
 
@@ -74,7 +75,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | Tapping the Calculator keeps your selected cells | Both | Tap its Sum or Size box | | main | ✓ |
 | Size fills in from the selection | Both | Tap the Sum box with cells selected; a size you typed is left alone | Fill in the size from the selected cells (on) | main | ✓ |
 
-## Shortcuts · 0.6.4
+## Shortcuts · 0.6.5
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -95,6 +96,7 @@ Every script also has an on/off switch in the DKS Scripts panel (setting `enable
 | − and ! tabs: fade by the next digit | Touchscreen | Tabs on the bottom edge of the Combinations window and of the Calculator window (sharing its width, up to 64px each); each fades that window's combinations. Tap − (or !): the next number-pad digit fades every combination with it (without it) instead of going in; tap again to stop; hold to keep on (lock). A green sign shows over the number pad while on, and each fade flashes "−9" / "!9" | Touchscreen: − and ! tabs in Combinations and the Calculator ... (on) | main | ✓ |
 | Show/Hide tab | Touchscreen | Eye tab in Combinations: show or hide the combinations, like the Laptop/Desktop Hide button | Touchscreen: Show/Hide tab in Combinations (on) | main | ✓ |
 | Reset tab | Touchscreen | Arrows tab in Combinations or in the Calculator: every combination of that window back, one Undo step each, as the site's Reset | Touchscreen: Reset tab in Combinations and the Calculator (on) | main | ✓ |
+| Arrows in Combinations | Laptop/Desktop, or Touchscreen with a keyboard | After ., the arrows move between combinations; Up and Down go to the nearest row first, and move among a cage clue's totals (Cage clues) | | main | ✓ |
 
 ## Long-press menu · 0.3.0
 
@@ -144,7 +146,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | One-innie, one-outie pairs | Both | Select whole units only: each pair is listed under the sums | | main | ✓ |
 | Overlap warning | Both | Overlapping units, e.g. row 9 + column 3: says why it can't count | | main | ✓ |
 
-## Cell notes · 0.6.1
+## Cell notes · 0.6.2
 
 | Feature | Where | How you use it | Setting (default) | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
@@ -167,6 +169,7 @@ Touchscreen, and Laptop/Desktop from 0.2.0. Moved out of Shortcuts in Shortcuts 
 | Notes by keyboard | Laptop/Desktop, or Touchscreen with a keyboard | N opens the note with the keyboard in it; Ctrl+Enter saves; Alt+1 to 6 picks a starter; order strip: Tab to a cell, left/right moves it; the list and Saved notes have keys; Esc steps back | | main | ✓ |
 | Drafts kept | Both | A half-written new note is kept for the next N on the same cells | | main | ✓ |
 | Delete asks first | Both | Deleting a note, or a puzzle's notes in Saved notes, asks: Yes, delete or Cancel | | main | ✓ |
+| Room for a cage clue | Both | Note letters move over for a Cage clues clue, as for a cage sum; the note box opens below the selection when a clue's tag shows above it | | main | ✓ |
 
 ## P-lock · 0.1.6
 
@@ -215,7 +218,7 @@ Colours go in through Entry modes (below).
 | Selected coloured cells | Both | Colour at 75% under the pink highlight, outline round the selection | | main | ✓ |
 | Saved per puzzle | Both | In this browser | | main | ✓ |
 
-## Corner marks · 0.1.8
+## Corner marks · 0.1.9
 
 Corner marks go in through Entry modes (below).
 
@@ -226,6 +229,7 @@ Corner marks go in through Entry modes (below).
 | Hidden under a digit | Both | A placed digit hides the cell's marks; they come back when it goes | | main | ✓ |
 | Clear takes them off | Both | The site's Clear (CLEAR, or C) clears the selected cells' corner marks too; long-press Clear tab "Corner marks" (with the Long-press menu); Start Again takes every corner mark off | | main | ✓ |
 | Undo and saving | Both | Each change is one Undo step; kept per puzzle in this browser | | main | ✓ |
+| Room for a cage clue | Both | The top-left mark moves over for a Cage clues clue, as for a cage sum | | main | ✓ |
 
 ## Entry modes · 0.2.1
 
@@ -253,6 +257,20 @@ Offers each mode only when its script (Cell colours, Corner marks) is installed 
 | Moving by keys and wheel | Laptop/Desktop | Arrows move the cursor and the view follows; Ctrl+Shift+arrows one row or column; Ctrl+arrows a box; Home, Page Up, End, Page Down a box diagonally (Ctrl: one row and column); wheel a row, Shift+wheel a column | same | main | ✓ |
 | Escape order | Both | One step at a time, Mag last: an open menu or pop-up, then leaving Combinations, the Calculator or the Puzzle Menu, then Space picking or a digit's rings, then Mag. Esc never changes the entry mode | | main | ✓ |
 | Small screen sideways | Touchscreen | The site shows its "turn upright" screen, so no Mag there | | main | ✓ |
+
+## Cage clues · 0.1.0
+
+Greater-Than puzzles only. You type every clue yourself: nothing is worked out. Install link comes with its gist.
+
+| Feature | Where | How you use it | Setting (default) | Status | Docs |
+| --- | --- | --- | --- | --- | --- |
+| Write a clue | Both | In a cage with no sum, a number (16) or a range (7-11). Laptop/Desktop: =, type, Enter. Touchscreen: long-press, then Clue (needs the Long-press menu), its own digits and – for a range. A clue the cage could never have is not accepted | | main | ✓ |
+| Take a clue off | Both | =, then C; or Clear in the Clue tab; Start Again takes every clue off | | main | ✓ |
+| How it shows | Both | Orange, where a cage sum would be. A number always shows; a range with no room shows as ?; rest the mouse on the cage or select a cell of it to read it in a tag for 3 seconds | | main | ✓ |
+| Combinations for a number | Both | Listed as for a cage sum; fade them as usual | Combinations for a single-number clue (on) | main | ✓ |
+| Combinations for a range | Both | A row for each total, with its count; one open at a time when they don't all fit; scrolls | Combinations for a range, a row for each total (on) | main | ✓ |
+| Keys in Combinations | Laptop/Desktop, or Touchscreen with a keyboard | With Shortcuts: . in, arrows move, Right opens and Left folds a total, Enter opens, folds or fades, Alt+1–9 fades in every total. With Combination-aware Fill: F fills | | main | ✓ |
+| Undo and saving | Both | Each clue is one Undo step; clues and fades kept per puzzle in this browser | | main | ✓ |
 
 ## Ideas on the roadmap
 
