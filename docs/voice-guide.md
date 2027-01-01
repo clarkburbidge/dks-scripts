@@ -26,6 +26,12 @@ The drafts stay in `docs/drafts/` as the "before" for each round of edits.
 
 - **The YouTube ask says what the videos are.** (2026-12-07) Before: "my new videos and playlists". After: "my new Killer Sudoku based videos and playlists". Applies to the Settings panel note, the promo sheet and anywhere else the Patreon/YouTube ask appears.
 
+- **"Around", not "round".** (2026-12-27) Before: "one box and the cells round it". After: "one box and the cells around it".
+
+- **No "new" tags.** (2026-12-27) Every script was new when the repo went public, so nothing is marked new on the promo or elsewhere.
+
+- **Name the site's tools.** (2026-12-27) Before: "from your unfaded combinations or the Calculator". After: "from your unfaded Combinations or Calculator tool".
+
 ### Context
 
 - **Updates are offered, not automatic.** (2026-12-15) Before: "Scripts update by themselves, and the panel shows an Update link when a newer version is out." After: "Scripts will notify of a new update in the Settings panel, and perform the update if the link is clicked."

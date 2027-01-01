@@ -26,16 +26,16 @@
   .promise div { border-top: 2pt solid var(--green); padding-top: 5pt; font-size: 10pt; }
   .promise b { display: block; font-size: 11pt; }
   ol.steps { margin: 0 0 10pt; padding-left: 18pt; }
-  ol.steps li { margin-bottom: 4pt; }
-  table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 8pt; }
-  th, td { text-align: left; padding: 2pt 6pt; border-bottom: 1px solid var(--line); vertical-align: top; }
+  ol.steps li { margin-bottom: 2pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 5pt; }
+  th, td { text-align: left; padding: 1pt 6pt; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--soft); font-weight: 600; font-size: 9pt; }
   code, .key { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 9.5pt; }
   .key { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3pt; padding: 0 3pt; white-space: nowrap; }
   .link { font-family: Consolas, Menlo, monospace; font-size: 7.8pt; word-break: break-all; background: var(--tint); padding: 5pt 8pt; border-radius: 4pt; margin: 3pt 0 6pt; }
-  .foot { position: absolute; left: 0.65in; right: 0.65in; bottom: 0.45in; font-size: 8.5pt; color: var(--soft); border-top: 1px solid var(--line); padding-top: 6pt; }
+  .foot { position: absolute; left: 0.65in; right: 0.65in; bottom: 0.35in; font-size: 8.5pt; color: var(--soft); border-top: 1px solid var(--line); padding-top: 6pt; }
   .foot a { color: var(--green); }
-  .back { font-size: 10pt; }
+  .back { font-size: 10pt; line-height: 1.35; padding-top: 0.45in; }
   .back p { margin-bottom: 6pt; }
   .back h2 { font-size: 14pt; margin-bottom: 4pt; }
 </style>
@@ -53,20 +53,20 @@
   </div>
 
   <div class="grid">
-    <div class="card"><h3>Combination-aware Fill</h3><p>Fill enters only the digits still possible, from your unfaded combinations or the Calculator.</p></div>
-    <div class="card"><h3>Cell notes<span class="tag">new</span></h3><p>A note on any group of cells, marked with a coloured letter, and the Calculator kept with it.</p></div>
+    <div class="card"><h3>Combination-aware Fill</h3><p>Fill enters only the digits still possible, from your unfaded Combinations or Calculator tool.</p></div>
+    <div class="card"><h3>Cell notes</h3><p>A note on any group of cells, marked with a coloured letter, and the Calculator kept with it.</p></div>
     <div class="card"><h3>Snapshots</h3><p>Save the grid before a guess and roll back to it in one tap.</p></div>
-    <div class="card"><h3>Innies and outies<span class="tag">new</span></h3><p>Select whole rows, columns or boxes to see what the innies and outies must add up to.</p></div>
-    <div class="card"><h3>Advanced calculator<span class="tag">new</span></h3><p>The possible digits for any group of cells, even across cages, from your notes and the board.</p></div>
+    <div class="card"><h3>Innies and outies</h3><p>Select whole rows, columns or boxes to see what the innies and outies must add up to.</p></div>
+    <div class="card"><h3>Advanced calculator</h3><p>The possible digits for any group of cells, even across cages, from your notes and the board.</p></div>
     <div class="card"><h3>Peers and conflicts</h3><p>Tints the cell's row, column, box and cage, and shows clashes in your entries in red.</p></div>
     <div class="card"><h3>Shortcuts</h3><p>Redo, select a whole unit by key, show every cell with a digit, and fade by key or tab.</p></div>
-    <div class="card"><h3>Long-press menu<span class="tag">new</span></h3><p>On Touchscreen, long-press a cell to select or clear a unit, write a note or open Mag.</p></div>
-    <div class="card"><h3>Cell colours<span class="tag">new</span></h3><p>Colour any cells, several colours to a cell, under the digits and cage lines.</p></div>
-    <div class="card"><h3>Corner marks<span class="tag">new</span></h3><p>Corner pencil marks, as in Snyder notation, beside the site's own marks.</p></div>
-    <div class="card"><h3>Entry modes<span class="tag">new</span></h3><p>The number keys give colours or corner marks: hold a key, or press A, S or D.</p></div>
-    <div class="card"><h3>Magnify<span class="tag">new</span></h3><p>A close-up of one box and the cells round it, with everything still working in it.</p></div>
+    <div class="card"><h3>Long-press menu</h3><p>Long-press a cell, or right-click it, to select or clear a unit, write a note or open Mag.</p></div>
+    <div class="card"><h3>Cell colours</h3><p>Colour any cells, several colours to a cell, under the digits and cage lines.</p></div>
+    <div class="card"><h3>Corner marks</h3><p>Corner pencil marks, as in Snyder notation, beside the site's own marks.</p></div>
+    <div class="card"><h3>Entry modes</h3><p>The number keys give colours or corner marks: hold a key, or press A, S or D.</p></div>
+    <div class="card"><h3>Magnify</h3><p>A close-up of one box and the cells around it, with all functions enabled in the zoom.</p></div>
     <div class="card"><h3>Calculator keeps selection</h3><p>Tapping into the Calculator no longer clears your selected cells.</p></div>
-    <div class="card"><h3>P-lock<span class="tag">new</span></h3><p>Lock entry to values or to pencil marks, so every digit goes in the way you mean it.</p></div>
+    <div class="card"><h3>P-lock</h3><p>Lock entry to values or to pencil marks, so every digit goes in the way you mean it.</p></div>
     <div class="card"><h3>Hide play buttons</h3><p>Hide the buttons you never use, and switch off their keys.</p></div>
     <div class="card"><h3>Mobile info bar</h3><p>Puzzle number, difficulty, date, average time and play stats above the grid on Touchscreen.</p></div>
     <div class="card"><h3>Signed-out warning border</h3><p>An orange border while you're signed out, so you know progress isn't saving.</p></div>
@@ -78,7 +78,7 @@
     <div><b>Stays with you</b>Settings and notes are kept in your browser. Export them to move devices.</div>
   </div>
 
-  <div class="foot">Unofficial add-ons by Clark Burbidge, <a href="https://www.youtube.com/@KillerFundoku">@KillerFundoku</a> on YouTube, not made by or affiliated with Daily Killer Sudoku. How to install is on the back.</div>
+  <div class="foot">Unofficial add-ons by Clark Burbidge, <a href="https://www.youtube.com/@KillerFundoku">@KillerFundoku</a> on YouTube, not made by or affiliated with Daily Killer Sudoku, other than as a Patron, admirer and solver! Instructions and warnings about install on the next page. Help and ideas: <a href="https://discord.gg/PhPAYWDnbw">discord.gg/PhPAYWDnbw</a></div>
 </section>
 
 <!-- ===================== BACK ===================== -->
@@ -98,22 +98,25 @@
   <table>
     <colgroup><col style="width:30%"><col style="width:47%"><col style="width:23%"></colgroup>
     <tr><th>Key</th><th>What it does</th><th>Script</th></tr>
+    <tr><td><span class="key">/</span></td><td>Every key, in one list (hold, or tap to keep)</td><td>Settings</td></tr>
     <tr><td><span class="key">Shift+Backspace</span></td><td>Redo (Backspace is the site's Undo)</td><td>Shortcuts</td></tr>
     <tr><td><span class="key">R</span> <span class="key">I</span> <span class="key">B</span> <span class="key">G</span></td><td>Select the cell's row, column, box or cage</td><td>Shortcuts</td></tr>
-    <tr><td><span class="key">Alt</span> / <span class="key">Shift+Alt</span> + 1 to 9</td><td>Fade every combination with / without that digit</td><td>Shortcuts</td></tr>
+    <tr><td><span class="key">Alt</span> / <span class="key">Shift+Alt</span> + 1 to 9</td><td>Fade combinations with / without that digit</td><td>Shortcuts</td></tr>
     <tr><td><span class="key">T</span> / <span class="key">K</span></td><td>Pause or start the timer / open the Calculator</td><td>Shortcuts</td></tr>
-    <tr><td><span class="key">Alt+N</span> / <span class="key">Alt+Backspace</span></td><td>Take a snapshot / roll back to it</td><td>Snapshots</td></tr>
+    <tr><td><span class="key">Alt+N</span> / <span class="key">Alt+Backspace</span></td><td>Take a snapshot / roll back (Z: the list)</td><td>Snapshots</td></tr>
     <tr><td><span class="key">Alt+P</span></td><td>Entry lock: Normal, Value lock, Pencil lock</td><td>P-lock</td></tr>
     <tr><td><span class="key">Shift+K</span></td><td>Advanced calculator for the selected cells</td><td>Advanced calculator</td></tr>
     <tr><td><span class="key">N</span></td><td>Write a note for the selected cells</td><td>Cell notes</td></tr>
-    <tr><td><span class="key">A</span> / <span class="key">S</span> / <span class="key">D</span></td><td>Number keys give numbers / corners / colours</td><td>Entry modes</td></tr>
+    <tr><td><span class="key">A</span> / <span class="key">S</span> / <span class="key">D</span></td><td>Number keys: numbers / corners / colours</td><td>Entry modes</td></tr>
+    <tr><td><span class="key">X</span></td><td>Take the red notes out of the selected cells</td><td>Peers and conflicts</td></tr>
+    <tr><td><span class="key">L</span></td><td>The long-press menu at the cursor</td><td>Long-press menu</td></tr>
     <tr><td><span class="key">M</span></td><td>Mag: a close-up of the cursor's box</td><td>Magnify</td></tr>
   </table>
   <p style="font-size:10pt;color:var(--soft)">On Touchscreen: long-press a cell to select or clear a unit, write a note or open Mag; hold a number key for its colour or corner mark; double-tap a digit to show its cells; Redo sits beside Undo.</p>
 
   <h2>Good to know</h2>
   <p>Each script explains itself: open its row in the DKS Scripts panel and choose <b>Instructions</b>. Scripts will notify of a new update in the Settings panel, and perform the update if the link is clicked. Settings and notes stay in the browser you use; <b>Export</b> and <b>Import</b> move them.</p>
-  <p><b>Use at your own risk.</b> DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from the link above, and read the code first if you can: Tampermonkey shows it before you install, and each script opens with a summary of what it touches. They keep everything in your browser and send none of your data anywhere.</p>
+  <p><b>Use at your own risk.</b> DKS Scripts are free, unofficial userscripts, given as they are, with no warranty. Like any Tampermonkey script, they run inside the site with full access to its pages, so install them only from the link above, and read the code first if you can, in Tampermonkey before you install or on <a href="https://github.com/clarkburbidge/dks-scripts" style="white-space:nowrap;font-weight:bold;color:var(--green)">github.com/clarkburbidge/dks-scripts</a>; each script opens with a summary of what it touches. The scripts take or send no personal data. Everything stays in your browser unless you export your settings.</p>
   <p>Designed and tested by Clark Burbidge, <a href="https://www.youtube.com/@KillerFundoku">@KillerFundoku</a> on YouTube, and written with the assistance of Claude Code, Anthropic's AI coding tool.</p>
 
   <div class="foot">If you enjoy these scripts, please consider subscribing to the <a href="https://www.dailykillersudoku.com/patron">Daily Killer Sudoku Patreon</a>. If you already do, or can't, you could also subscribe to my YouTube channel <a href="https://www.youtube.com/@KillerFundoku">@KillerFundoku</a> to watch my new Killer Sudoku based videos and playlists. &nbsp;·&nbsp; DKS Scripts are unofficial and not associated with Daily Killer Sudoku, other than as a Patron, admirer and solver!</div>

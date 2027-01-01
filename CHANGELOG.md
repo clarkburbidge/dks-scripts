@@ -31,6 +31,18 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.6.4 (2026-12-28)
+
+- Fix: 0.6.3 didn't run, so the DKS Scripts menu items and Alt+/ were missing. They're back.
+
+### 0.6.3 (2026-12-28)
+
+- **Key list on / (Laptop/Desktop):** hold / (with or without Shift) on a puzzle to see every key, the site's and those of each script that's on; let go and it closes. Tap / instead to keep it open until Esc, / again, its ✕ or a click. In a pop-up, that pop-up's own keys come first. In the list, I opens the site's own instructions. The list fits the window: three columns, then smaller text, and it scrolls only as a last step.
+- **Alt+/** opens and closes the DKS Scripts panel on every page. The panel works fully by keyboard: up and down arrows move through the scripts, Space switches one on or off, the right and left arrows (or Enter) open and close its row, and its tabs change between Info and Instructions.
+- The panel's title, ✕ and top buttons, and Export and Import at the bottom, stay in place; only the list of scripts scrolls.
+- Every pop-up of this script works the same way as the others: the keyboard goes inside when it opens, the arrows and Tab move, Enter or Space presses, each button's underlined letter presses it, and Esc closes it one step at a time. On close the keyboard goes back to the grid, with your selection kept. One look throughout: a ✕ at the top right, a fixed title, a green main button, and red deletes that ask first.
+- Instructions for everything below, and the risk note says "The scripts take or send no personal data. Everything stays in your browser unless you export your settings."
+
 ### 0.5.38 (2026-12-26)
 
 - Cell notes' Instructions: the order the note colours come in.
@@ -200,6 +212,13 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Cell notes
 
+### 0.5.0 (2026-12-28)
+
+- With a keyboard: N opens the note with the keyboard in it, **Ctrl+Enter** saves, and **Alt plus 1 to 6** picks a Start with button. In the order strip, Tab to a cell, then the left or right arrow moves it. The list and Saved notes have their own keys too.
+- Esc goes back one step at a time: from a note to the list, from Saved notes to Notes, then closes. A half-written new note is kept for the next N on the same cells.
+- Deleting a note asks first (Yes, delete or Cancel), and so does deleting a puzzle's notes in Saved notes.
+- The long-press Notes tab has one Save, at the top under the ✕. On Laptop/Desktop a new note's Cancel and Save sit under its title and stay in view.
+
 ### 0.4.14 (2026-12-26)
 
 - Each new note gets the colour most different from the one before it: teal, brown, blue, amber, purple, olive (it was teal, blue, purple, brown, olive, amber). The colours themselves are the same, and notes you already have change colour once.
@@ -266,6 +285,12 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - Start Again wipes the puzzle's notes. Notes are kept in this browser.
 
 ## Snapshots
+
+### 0.2.0 (2026-12-28)
+
+- **Z** opens the list with the keyboard inside: the up and down arrows pick a snapshot, R rolls back to it, D deletes it (Y yes, C cancel), T takes a new one. Esc, Z, ✕ or a click outside closes it.
+- Deleting a snapshot asks first.
+- Redrawing the list no longer moves a zoomed-out page.
 
 ### 0.1.5 (2026-12-22)
 
@@ -379,6 +404,11 @@ New script. Corner pencil marks, as in Snyder notation: small digits in the corn
 
 ## Entry modes
 
+### 0.2.0 (2026-12-28)
+
+- Esc never changes the entry mode.
+- The flags stay open until you tap outside them or their new ✕ (no timer).
+
 ### 0.1.5 (2026-12-24)
 
 - **Clear flag (Touchscreen):** hold FILL or CLEAR, on any pad, for a flag just below the key, over the number pad. Its buttons are Digit, Pencil, Corner (with Corner marks) and Colour (with Cell colours), and All on the colour and corner pads.
@@ -414,6 +444,11 @@ New script. It switches what the number keys give: digits, colours (with Cell co
 
 ## Magnify
 
+### 0.2.0 (2026-12-28)
+
+- **Ctrl+Shift+arrows** move the view one row or column.
+- Esc goes back one step at a time, and Mag closes last.
+
 ### 0.1.2 (2026-12-22)
 
 - Licensed under the GNU General Public License, version 3 (GPL-3.0): a copyright and a license line at the top of the script, with no change to how it works.
@@ -430,6 +465,11 @@ New script (0.1.0, with its install link in 0.1.1). Mag: a close-up of the grid.
 - Setting: "Laptop/Desktop: M for Mag, keys and mouse wheel to move it" (on).
 
 ## Advanced calculator
+
+### 0.2.0 (2026-12-28)
+
+- With a keyboard it starts in the Total box; the down arrow goes to the combinations, the arrows move and Enter fades one, F fills notes and U unfades all.
+- Esc closes it from anywhere, as do Shift+K and ✕. Shift no longer sticks after Shift+K.
 
 ### 0.1.13 (2026-12-22)
 
@@ -468,6 +508,10 @@ New script. Touchscreen and Laptop/Desktop.
 
 ## Peers and conflicts
 
+### 0.2.1 (2026-12-28)
+
+- **X** removes the red note digits from the cell you're on, or from the selected cells (up to 9 at a time), and leaves the other notes alone, as one Undo step. If one note is left, it becomes the cell's value, as the site does, unless two selected cells that see each other would get the same digit. New setting, on: "X removes the red notes from the selected cells". There's no whole-grid version on purpose.
+
 ### 0.1.6 (2026-12-26)
 
 Two new switches, both off until you turn them on, on every layout. Both read only your notes as written, and only cells with 4 or fewer notes. They never use the solution and never change anything. Corner marks don't count.
@@ -493,6 +537,17 @@ Two new switches, both off until you turn them on, on every layout. Both read on
 - It compares your entries with each other and the givens, never with the solution. Each part has its own setting, all on by default.
 
 ## Shortcuts
+
+### 0.6.0 (2026-12-28)
+
+- **, (comma)** goes into the Calculator (as K does) and **. (full stop)** into the Combinations panel: the arrows move between combinations, Enter or Space fades or unfades one, H shows or hides them, R resets them, and Esc goes back to the grid. In the Calculator, the down arrow from Sum or Size goes to its combinations.
+- **W** shows every cell with the digit under the cursor, as a double-tap does.
+- **Space** keeps your selection and picks more cells: the arrows move a green outline, and Space adds or takes out that cell.
+- **Alt+M** goes into the Puzzle Menu (up and down arrows, Enter, Esc) and **Alt+, (comma)** opens the site's Preferences.
+- An arrow key starts on the grid when nothing has the keyboard yet, at R1C1 if there is no cursor.
+- Esc takes one step back at a time and never changes a digit, a mark or your selection.
+- On the site's questions (Start Again and the rest), Enter presses the button the keyboard is on, so Tab to No then Enter keeps your grid.
+- "Add to the selection" (Shift+R, I, B or G) is now on from the start.
 
 ### 0.5.0 (2026-12-24)
 
@@ -563,6 +618,12 @@ Two new switches, both off until you turn them on, on every layout. Both read on
 
 ## Long-press menu
 
+### 0.3.0 (2026-12-28)
+
+- **Laptop/Desktop too:** right-click a cell (Ctrl and click on a Mac, or tap with two fingers on a trackpad) for the same menu, or press **L** for the cursor cell. Your selection stays as it was, and left-click and drag select as before. Hover over a button to see what it would add or clear. New setting, on: "Laptop/Desktop: right-click a cell, or press L, for this menu".
+- With a keyboard: 1 to 4 change tab; the arrows move and Enter presses; R, C (or I), B, G pick row, column, box, cage, N and T band and stack; in Clear, E and D pick the selection and the grid, then V values, P pencil marks, S corner marks, O colours and A all. In the Notes tab the keyboard starts in the note.
+- Esc or L closes the menu.
+
 ### 0.1.1 (2026-12-24)
 
 - Its install link, so Tampermonkey and the DKS Scripts panel can update it.
@@ -629,6 +690,10 @@ New script. Touchscreen and Laptop/Desktop.
 - **Size fills in** with how many cells are selected when you tap the total box. A size you typed yourself is left alone. Setting: Fill in the size from the selected cells (on).
 
 ## Hide play buttons
+
+### 0.3.0 (2026-12-28)
+
+- The "Hide these play buttons" window (from the Tampermonkey menu) takes the keyboard: H, P, U and Q tick or untick each, and Esc, ✕ or a click outside closes it.
 
 ### 0.2.5 (2026-12-22)
 
