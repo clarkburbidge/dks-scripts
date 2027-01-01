@@ -4,7 +4,7 @@ Tests to do by hand on a real device, for every feature marked ✓ in [features.
 
 This list is updated with every new feature or change, at the same time as the features table and the release notes. Rows marked **(new in x.y.z)** changed most recently, so test those first after an update.
 
-**Versions covered:** Settings 0.6.18 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.2 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.6.6 · Long-press menu 0.3.0 · Snapshots 0.2.1 · Peers and conflicts 0.2.2 · Innies and outies 0.3.0 · Cell notes 0.6.2 · P-lock 0.1.7 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.2.2 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.2.0
+**Versions covered:** Settings 0.7.1 · Mobile info bar 0.4.6 · Signed-out warning border 0.3.2 · Combination-aware Fill 0.4.3 · Hide play buttons 0.3.0 · Calculator keeps selection 0.1.6 · Shortcuts 0.7.1 · Long-press menu 0.3.0 · Snapshots 0.2.2 · Peers and conflicts 0.2.3 · Innies and outies 0.3.0 · Cell notes 0.6.4 · P-lock 0.1.8 · Advanced calculator 0.2.0 · Cell colours 0.5.1 · Corner marks 0.1.9 · Entry modes 0.3.0 · Magnify 0.2.0 · Site fixes 0.1.1 · Cage clues 0.2.1
 
 ## Before you start
 
@@ -39,6 +39,9 @@ This list is updated with every new feature or change, at the same time as the f
 | S18 | Panel by keyboard (new in 0.6.3) | On any page press Alt+/. Up and down arrows, Space on a script, right arrow, left and right on its tabs, an underlined letter, then Esc | The panel opens with the keyboard inside; Space switches the script; right opens its row; the tabs change; the letter presses its button; Esc closes, and the keyboard is back on the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | S19 | Every pop-up the same (new in 0.6.3) | Open Notes, Snapshots (Z), the long-press menu and the Advanced calculator in turn; use arrows, Tab, Enter and Esc in each; delete something in one | Each has a ✕ top right, a title and a green main button; the keyboard is inside; Esc steps back one at a time; on close your selection is unchanged; a delete asks first | [ ] | [ ] | [ ] |
 | S20 | List stays where you leave it (new in 0.6.7) | Open the DKS Scripts panel, drag the list's scroll bar (or swipe it) right to the bottom, and wait a few seconds | The list stays at the end and doesn't jump back up | [ ] | [ ] | [ ] |
+| S21 | Green signs row (new in 0.7.0) | Open the panel on any page: find "Green signs" under Settings, open its Instructions; turn it off, then on a puzzle press Undo, X, Alt+N, A then S, Alt+5, Alt+P, save a note and write a cage clue | The row sits just under Settings; with it off, no sign from any script | [ ] | [ ] | [ ] |
+| S22 | Green signs kept (new in 0.7.0) | With Green signs off, switch Shortcuts off and on, reload, then Export and Import in another browser | Signs stay off through all of it, and come across with the import; turning Shortcuts off no longer turns signs off | [ ] | [ ] | [ ] |
+| S23 | Pad border stays (new in 0.7.0) | With Green signs off, on Touchscreen tap the − tab in Combinations | The pad still gets its green border and −1 to −9, as it shows a mode you are in | – | [ ] | [ ] |
 
 ## Mobile info bar
 
@@ -99,13 +102,13 @@ This list is updated with every new feature or change, at the same time as the f
 | C7 | Button keys | T, then T; K; Alt+A, then cancel | Timer pauses and starts; Calculator opens; the site asks before Start Again | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C8 | Intro & Shortcuts | Open a puzzle; click the "Intro & Shortcuts" heading | Closed at first; opens and closes on a click | [ ] | – | – |
 | C9 | Keys in the site's list | Open Intro & Shortcuts | Our switched-on keys listed with the site's, in three columns | [ ] | – | – |
-| C10 | − and ! tabs (new in 0.2.7) | Select a cage; tap −, then a digit on the number pad; tap !, then a digit; tap the tab again | The digit isn't entered; combinations with it (−) or without it (!) fade; a green sign shows over the pad while on; tapping again turns it off | – | [ ] | [ ] |
-| C11 | Hold − or ! (new in 0.2.7) | Hold − until a lock shows; tap two digits; tap − again | Both digits fade; the lock shows on the tab and the sign; tap turns it off | – | [ ] | [ ] |
+| C10 | − and ! tabs (new in 0.7.1) | Select a cage; tap −, then a digit on the number pad; tap !, then a digit; tap the tab again | The digit isn't entered; combinations with it (−) or without it (!) fade; while on, the pad's 1 to 9 have a green border and read −1 to −9 (or !1 to !9), with no sign over the pad; tapping again turns it off | – | [ ] | [ ] |
+| C11 | Hold − or ! (new in 0.2.7) | Hold − until a lock shows; tap two digits; tap − again | Both digits fade; the lock shows on the tab; the pad keeps its green border until the tap turns it off | – | [ ] | [ ] |
 | C12 | Show/Hide tab (new in 0.2.7) | Tap the eye tab twice | Combinations hide, then show | – | [ ] | [ ] |
 | C13 | Reset tab (new in 0.2.7) | Fade two combinations, tap the arrows tab, then Undo twice | All come back; each Undo fades one again | – | [ ] | [ ] |
 | C14 | Tab settings (new in 0.2.7) | Turn off each of the three tab settings in turn | Only that tab goes, in Combinations and in the Calculator; the rest share the window's width | – | [ ] | [ ] |
-| C15 | Fade sign (new in 0.2.8) | Select a cage; Alt+9, then Shift+Alt+9; tap the grid while the sign shows | A green "−9", then "!9", for a second, then fading. Touchscreen with a keyboard: over the number pad; Laptop/Desktop: over the grid. The tap reaches the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
-| C16 | Fade sign from a tab (new in 0.2.8) | Tap − in Combinations, then 9 on the number pad | "−9" flashes over the number pad | – | [ ] | [ ] |
+| C15 | Fade sign (new in 0.7.1) | Select a cage; Alt+9, then Shift+Alt+9; tap the grid while the sign shows | "Faded with 9", then "Faded without 9", in a green sign over the grid for a second. The tap reaches the grid | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C16 | Fade sign from a tab (new in 0.7.1) | Tap − in Combinations, then 9 on the number pad | "Faded with 9" shows over the grid, not over the pad | – | [ ] | [ ] |
 | C17 | Calculator − and ! (new in 0.2.9) | Open the Calculator (Calc tab), set a size and total; tap − then a digit, ! then a digit; hold − to lock | The Calculator's combinations fade, not the cage's; the sign and lock as in Combinations | – | [ ] | [ ] |
 | C18 | Calculator Reset (new in 0.2.9) | Fade two Calculator combinations, tap the Calculator's Reset tab | The Calculator's combinations come back; the Combinations window is unchanged | – | [ ] | [ ] |
 | C19 | Calculator tab row (new in 0.2.9) | Open the Calc tab | Tabs in order: ∑+, −, !, Reset | – | [ ] | [ ] |
@@ -116,12 +119,12 @@ This list is updated with every new feature or change, at the same time as the f
 | C31 | Arrow starts at R1C1 (new in 0.6.0) | Reload a puzzle, click outside the grid, press an arrow | The cursor starts at R1C1 | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C32 | Safe Enter (new in 0.6.0) | Alt+A, Tab to No, Enter | The question closes and the grid is unchanged | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C33 | Esc never changes the grid (new in 0.6.0) | With cells selected, press Esc several times | Each press steps back one thing; digits, marks and your selection stay | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
-| C34 | Green signs (new in 0.6.4) | Press Backspace (Undo), Shift+Backspace, F, C, W, Space and R in turn; then press Shift+Backspace with nothing to redo | Each shows a see-through green sign over the grid for a second; the Redo with nothing to redo shows it grey and struck through | [ ] | [ ] | [ ] |
-| C35 | Signs off (new in 0.6.6) | Turn off "Green signs: one switch for every script’s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock)"; press Undo, X, Alt+N, A then S, Alt+5, Alt+P, and write a cage clue (with Cage clues) | No signs from any script | [ ] | [ ] | [ ] |
-| C39 | Held tab sign stays (new in 0.6.6) | With signs off, on Touchscreen hold the − tab in Combinations | Its sign still shows while the tab is held on | | [ ] | [ ] |
+| C34 | Green signs (new in 0.7.1) | Press Backspace (Undo), Shift+Backspace, F, C, W, Space and R in turn; then press Shift+Backspace with nothing to redo | Each shows a see-through square, half the grid wide, with a symbol and a line under it (icons for Undo and Redo, "Pick cells" for Space), one at a time; the Redo with nothing to redo is grey and struck through | [ ] | [ ] | [ ] |
 | C36 | Tab to the first combination (new in 0.6.4) | Type a Calculator total and size, then Tab from the Size box | The keyboard goes to the Calculator's first combination | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | C37 | Thicker rings (new in 0.6.4) | Double-tap or W on a placed digit that is also in some notes | Thick dashed rings where it's placed, thick dotted where it's in notes | [ ] | [ ] | [ ] |
 | C38 | Arrows in Combinations (new in 0.6.5) | Select a cage, press ., then the arrows up, down, left and right | The keyboard moves between the combinations, the nearest row first | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| C40 | Cross-hatch view (new in 0.7.0) | Double-click (or double-tap) a placed digit that is in a few rows and boxes, or press W | Light pink tint and a dotted line through each row and column with the digit, out to the edges; a little more tint on each box with it; the rings as before | [ ] | [ ] | [ ] |
+| C41 | Cross-hatch off (new in 0.7.0) | Turn off "With a digit shown: tint its rows, columns and boxes, with a dotted line through its rows and columns"; double-click the digit again | Only the rings | [ ] | [ ] | [ ] |
 
 ## Long-press menu (new in 0.1.0)
 
@@ -153,7 +156,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | N4 | Limit | Take 11 snapshots | Only 10 are kept | [ ] | [ ] | [ ] |
 | N5 | Z list (new in 0.2.0) | Take two snapshots; press Z; up and down; R; Z, D, then C; D then Y; T; Esc | The list opens with the keyboard in it; R rolls back; D asks first (C cancels, Y deletes); T takes one; Esc closes | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 | N6 | Delete asks first (new in 0.2.0) | In the snapshot list, tap a delete | It asks: Yes, delete or Cancel | [ ] | [ ] | [ ] |
-| N7 | Snapshot signs (new in 0.2.1) | Press Alt+Backspace with no snapshots; then Alt+N twice and Alt+Backspace | A grey sign first; then green signs with the snapshot's number | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
+| N7 | Snapshot signs (new in 0.2.2) | Press Alt+Backspace with no snapshots; Alt+N; Alt+N again with no change; change a cell, Alt+Backspace, then Alt+Backspace again | Grey "No snapshot"; "Saved" with its number; grey "Nothing new"; "Rolled back"; grey "Already matches" | [ ] | [ ] (with a keyboard) | [ ] (with a keyboard) |
 
 ## Peers and conflicts
 
@@ -206,7 +209,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | E25 | Peek by selecting (new in 0.6.1) | Select exactly a note's cells; then tap a cell under the box; upright and sideways | A see-through box with the note shows; the tap goes through it to the grid | – | [ ] | [ ] |
 | E26 | Peek settings (new in 0.6.1) | Turn off "Laptop/Desktop: rest the mouse on a letter to see its notes" and "Touchscreen: select a note's cells to see it"; repeat E24 and E25 | No peek boxes | [ ] | [ ] | [ ] |
 | E27 | Letters keep their spot (new in 0.6.1) | Put a note on a cell with a cage sum and on one without, in the same row | The letter sits in the same spot in both, moved right only where the cage sum would be under it | [ ] | [ ] | [ ] |
-| E28 | Saved and deleted signs (new in 0.6.1) | Save a note, then delete it | A green sign for each | [ ] | [ ] | [ ] |
+| E28 | Saved and deleted signs (new in 0.6.3) | Save a new note, change it and save, then delete it | A pencil and "Note saved"; its letter; its letter and "Note deleted" | [ ] | [ ] | [ ] |
 | E2 | Note box and keyboard | Write a note | The box moves above the on-screen keyboard | – | [ ] | [ ] |
 | E3 | Tab shows the count (new in 0.4.5) | Select a cell with two notes, then a plain cell | ✎2, then ✎, on both layouts; the tabs are one 33px row | [ ] | [ ] | [ ] |
 | E4 | Opens the note you selected | Select a noted cell, tap the tab; then select a noted and a plain cell | Opens that note; a mix starts a new note | [ ] | [ ] | [ ] |
@@ -217,6 +220,8 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | E9 | Export and import notes | Export notes, delete one, import | It comes back | [ ] | [ ] | [ ] |
 | E10 | Start Again | Start Again on a puzzle with notes | Its notes are gone | [ ] | [ ] | [ ] |
 | E29 | Room for a clue (new in 0.6.2) | With Cage clues, on a Greater-Than puzzle: put a note on a cell that has a clue, then select a cell whose clue tag shows | The note letter moves right of the clue; the note box opens below the selection, not over the tag | [ ] | [ ] | [ ] |
+| E30 | Letters and corner marks (new in 0.6.4) | Put a note on a few cells; add corner marks to one of them (top right, then middle), then take them off | The letter stays in the middle of the top edge until a mark would be under it, then moves just far enough; it never overlaps a mark, and goes back when the marks go | [ ] | [ ] | [ ] |
+| E31 | Letter beside a ? (new in 0.6.4) | With Cage clues, on a Greater-Than puzzle: in a corner cell, put a note and a range clue that shows as ?, then add four corner marks | The letter stays in the middle beside the ?; nothing overlaps | [ ] | [ ] | [ ] |
 
 ## P-lock
 
@@ -226,7 +231,7 @@ Touchscreen only. Until Shortcuts 0.5.0 these were Shortcuts tests (C20 to C26).
 | L2 | Short tap still promotes | Touchscreen: short tap on ↑ | It promotes as usual, no mode change | – | [ ] | [ ] |
 | L3 | Value lock | In Value lock, type a digit in a cell with marks; type it again | Marks cleared, value in; again removes it | [ ] | [ ] | [ ] |
 | L4 | Pencil lock | In Pencil lock, type digits in an empty cell; remove all but one | Marks only; the last mark stays a mark | [ ] | [ ] | [ ] |
-| L5 | Mode shown and flash (new in 0.1.3) | Change the mode; tap the grid during the flash | Green big P (Value) or small P (Pencil); a green rounded square over the grid, no grey, for a second then fading; the tap reaches the grid | [ ] | [ ] | [ ] |
+| L5 | Mode shown and sign (new in 0.1.8) | Change the mode three times; tap the grid during the sign | Green big P (Value) or small P (Pencil); a green sign over the grid saying "Value lock", "Pencil lock", then "Normal"; the tap goes through | [ ] | [ ] | [ ] |
 | L6 | Starts at Normal | Reload the page | Normal | [ ] | [ ] | [ ] |
 | L7 | In the site's key list | Open "Other keyboard shortcuts" | "Alt+P - Toggle entry lock" | [ ] | – | – |
 
@@ -301,7 +306,7 @@ Install Cell colours and Corner marks too, unless a test says otherwise.
 | Y7 | C and Backspace in a mode | In D mode press C; in S mode press C; then Backspace | C clears only colours, then only corner marks; Backspace is still Undo | [ ] | – | – |
 | Y8 | Mode tab | Click the tab beside ✎ and P-lock a few times | 123, the corner icon, the colour wheel (green border), then 123 again; the mode follows | [ ] | – | – |
 | Y9 | Colour bar | In colour mode, click a colour in the bar under the grid | The selected cells get that colour; the bar is gone in other modes | [ ] | – | – |
-| Y10 | Mode sign | Press D, S, then A | The colour ring, 1 2 3 4, then 123, each over the grid for a second, then fading | [ ] | – | – |
+| Y10 | Mode sign (new in 0.3.0) | Press D, S, then A | The colour ring and Colours, 1 2 3 4 and Corner marks, then 123 and Numbers, each in a green sign over the grid | [ ] | – | – |
 | Y11 | Key list | Open Intro & Shortcuts | "A - Number mode", "S - Corner mark mode" and "D - Colour mode" in the keyboard list | [ ] | – | – |
 | Y12 | O retired | Press O | Nothing happens | [ ] | – | – |
 | Y13 | One script only | Turn off Corner marks: hold a key, press S. Turn it on and turn off Cell colours: hold a key, press D | No corner buttons and S does nothing; then no colour buttons and D does nothing | [ ] | [ ] | [ ] |
@@ -314,7 +319,7 @@ Install Cell colours and Corner marks too, unless a test says otherwise.
 | Y20 | Clear flag from FILL (new in 0.1.5) | On the number pad, select a cell with only corner marks and a colour; hold FILL; tap Corner, then Colour; then Undo twice | Digit and Pencil are greyed; Corner takes the corner marks off and the flag stays open; Colour takes the colour off and the flag closes (nothing left); each Undo brings one back | – | [ ] | [ ] |
 | Y21 | Take a digit off, keep corner marks (new in 0.1.5) | Put corner marks in a cell, then a digit over them; hold CLEAR; tap Digit; tap outside the flag | The digit goes and the corner marks show again; the tap outside closes the flag | – | [ ] | [ ] |
 | Y22 | Flags stay, with a ✕ (new in 0.2.0) | Hold a number key for its flag and wait a few seconds; then tap its ✕ | The flag stays until you tap ✕ or outside it | – | [ ] | [ ] |
-| Y23 | Clear signs (new in 0.2.1) | Laptop/Desktop: S, then C on a cell with corner marks; D, then C on a coloured cell | "Corner clear", then "Colour clear" signs over the grid | [ ] | – | – |
+| Y23 | Clear signs (new in 0.3.0) | Laptop/Desktop: S, then C on a cell with corner marks, then on one without; D, then C on a coloured cell | "Corner clear", then a grey one; then "Colour clear" | [ ] | – | – |
 
 ## Magnify (new in 0.1.1)
 

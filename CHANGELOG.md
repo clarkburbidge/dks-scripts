@@ -33,6 +33,15 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Settings
 
+### 0.7.1 (2027-01-01)
+
+- Cell notes' letter setting says when letters move: only for a cage sum, a cage clue or a corner mark under them.
+
+### 0.7.0 (2027-01-01)
+
+- **Green signs row:** the one switch for every script's green signs is now a "Green signs" row just under Settings, on every page of the site, with its own Instructions. It moved here from Shortcuts: an "off" there carries over, and signs no longer go off when Shortcuts is switched off. The switch goes with Export and Import.
+- Instructions for Shortcuts' cross-hatch view and for the new sign wording in Entry modes, P-lock, Snapshots, Cell notes and Cage clues.
+
 ### 0.6.18 (2027-01-01)
 
 - Cage clues' and Innies and outies' Instructions say how a single-number clue counts in house sums, and Cage clues has the new setting.
@@ -222,6 +231,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 
 ## Combination-aware Fill
 
+### 0.4.3 (2027-01-01)
+
+- Its sign has the new look.
+
 ### 0.4.2 (2027-01-01)
 
 - With Cage clues, Fill and F work in a cage with a clue: they fill from the clue's combinations not faded.
@@ -248,6 +261,15 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - With nothing faded and no Calculator, Fill is the site's own. Undo works as usual.
 
 ## Cell notes
+
+### 0.6.4 (2027-01-01)
+
+- Note letters stay in their spot, the middle of the top edge, and move only when a cage sum, a cage clue or a corner mark would be under them, and then just far enough. If they still don't fit, they stack, then show fewer, then shrink. They never overlap corner marks, and find their spot again when corner marks come or go.
+- Beside a ? clue, a letter no longer moves right in the first noted cell of the grid.
+
+### 0.6.3 (2027-01-01)
+
+- Saving a note shows a pencil and "Note saved" for a new note, or its letter for a changed one. Deleting shows its letter and "Note deleted".
 
 ### 0.6.2 (2027-01-01)
 
@@ -332,6 +354,10 @@ The first entry for each script (2026-12-07) lists everything it does at that ve
 - Start Again wipes the puzzle's notes. Notes are kept in this browser.
 
 ## Snapshots
+
+### 0.2.2 (2027-01-01)
+
+- Signs say "Saved" with the snapshot's number, or "Rolled back". They are grey with "Nothing new", "Already matches" or "No snapshot" when nothing changed.
 
 ### 0.2.1 (2027-01-01)
 
@@ -464,6 +490,10 @@ New script. Corner pencil marks, as in Snyder notation: small digits in the corn
 
 ## Entry modes
 
+### 0.3.0 (2027-01-01)
+
+- The A, S and D signs have the new look: 123 and Numbers, 1 2 3 4 in the corners and Corner marks, the colour ring and Colours. Corner clear and Colour clear are grey when there was nothing to clear.
+
 ### 0.2.2 (2027-01-01)
 
 - The A, S and D mode signs and the Corner clear and Colour clear signs follow the signs switch in Shortcuts.
@@ -533,6 +563,10 @@ New script (0.1.0, with its install link in 0.1.1). Mag: a close-up of the grid.
 - Setting: "Laptop/Desktop: M for Mag, keys and mouse wheel to move it" (on).
 
 ## Cage clues
+
+### 0.2.1 (2027-01-01)
+
+- Reports the clue as it shows on the grid, so note letters sit right beside it, and its sign has the new green sign look.
 
 ### 0.2.0 (2027-01-01)
 
@@ -612,6 +646,10 @@ New script. Touchscreen and Laptop/Desktop.
 
 ## Peers and conflicts
 
+### 0.2.3 (2027-01-01)
+
+- Its X sign has the new look.
+
 ### 0.2.2 (2027-01-01)
 
 - X shows a green sign over the grid (grey when there was nothing to remove).
@@ -645,6 +683,13 @@ Two new switches, both off until you turn them on, on every layout. Both read on
 - It compares your entries with each other and the givens, never with the solution. Each part has its own setting, all on by default.
 
 ## Shortcuts
+
+### 0.7.0 and 0.7.1 (2027-01-01)
+
+- **Cross-hatch view:** when a digit is shown (double-click or double-tap it, or W), every row and column with that digit gets a light pink tint and a dotted line through its middle, out to the edges of the grid, and each box with it gets a little more tint. The cells left plain are where the digit can still go, as when you cross-hatch by eye. The rings stay. New setting, on: "With a digit shown: tint its rows, columns and boxes, with a dotted line through its rows and columns".
+- **One sign look:** every sign is a see-through square half the grid wide, with a symbol and one line under it that says what happened. Undo and Redo have icons, the first Space says "Pick cells", and Alt plus a digit says "Faded with 5" or "Faded without 5". Only one sign shows at a time.
+- **Touchscreen − and !:** no sign covers the number pad any more. While one is on, the pad's 1 to 9 get a green border and read −1 to −9 (or !1 to !9); the result shows over the grid.
+- The signs setting has moved to the Green signs row in Settings.
 
 ### 0.6.6 (2027-01-01)
 
@@ -763,6 +808,10 @@ New script: the Touchscreen long-press menu, moved out of Shortcuts so the menu 
 - Use Shortcuts 0.5.0 or later with it: older Shortcuts have their own copy of the menu.
 
 ## P-lock
+
+### 0.1.8 (2027-01-01)
+
+- Each change shows the lock in a green sign with "Value lock", "Pencil lock" or "Normal" under it.
 
 ### 0.1.7 (2027-01-01)
 
