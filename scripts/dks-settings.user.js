@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Settings
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.19
+// @version      0.7.0
 // @description  One place for all DKS Scripts scripts on Daily Killer Sudoku: a "DKS Scripts" item in the main site menu on every page, and in the puzzle menu (under More... on phones), opens a panel to switch scripts on or off, change their settings, and export or import them.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -33,12 +33,14 @@
 //   GitHub addresses (the @connect lines above).
 // - Storage: Tampermonkey values only: 'dksm.seen' (what each script last told the panel), 'dksm.pending'
 //   (changes waiting for a script to next run), 'dksm.reopen' (reopen the panel after an install reload),
-//   'dksm.view' (the panel's list choices) and 'dksm.ack' (which new scripts and updates you have seen).
+//   'dksm.view' (the panel's list choices), 'dksm.ack' (which new scripts and updates you have seen) and
+//   'dksm.signs' (the Green signs switch).
 // - Files: Export saves a .json file of every script's settings to your device; Import reads only a file
 //   you choose.
 // - Keys: on a Laptop/Desktop puzzle page it listens for ? only (never while you type in a box), to show the
 //   list of keys. No key is recorded or saved.
-// - The page: the "DKS Scripts" menu items, the panel, the ? key list, and one style. It also uses the hidden #dksm-bus
+// - The page: the "DKS Scripts" menu items, the panel, the ? key list, one style, and data-dksm-signs="off" on the page's <html>
+//   while the Green signs switch is off (every script's sign reads it). It also uses the hidden #dksm-bus
 //   element that every DKS Scripts script shares. It reloads the page only when you press OK after an install.
 // - The site: it adds its menu items, and on a puzzle page pauses the timer while the panel is open (through the
 //   site's own pause), starting it again on close if it paused it. It doesn't otherwise touch the puzzle.
@@ -245,6 +247,16 @@
   // (the label as the script's own settings list gives it).
   // Keep these in step with the scripts: a change to a script updates its entry here.
   const DOCS = {
+    signs: {
+      about: 'Every added key or action shows what it did in a see-through green sign over the middle of the grid, like the A, S and D signs, and it fades after a second. When it did nothing, the sign is grey and struck through, with why. One switch here turns every script\u2019s signs on or off.',
+      howto: [
+        'The keys and actions with a sign: Undo, Shift+Backspace Redo, F, C, P, Q, U, W, Space, R/I/B/G, X, F in the Calculator, Alt plus a digit, Alt+N, Alt+Backspace, a saved or deleted note, a cage clue, the A, S and D modes, C in corner or colour mode (Corner clear, Colour clear) and P-lock.',
+        'Every sign has the same look: a symbol, and one line under it that says what happened, such as \u201cFaded with 5\u201d, \u201cRolled back\u201d or \u201cPick cells\u201d. Only one sign shows at a time.',
+        'Switch Green signs off to stop every sign: shortcuts, actions, A, S and D modes, fades, snapshots, notes, cage clues and P-lock.',
+        'The switch is kept in this browser, and it goes with your other settings when you export them.',
+        'While a Touchscreen \u2212 or ! tab is on, the number pad shows it with a green border and keys that read \u22121 to \u22129 or !1 to !9. That stays with the signs off, as it shows a mode you are in.',
+      ],
+    },
     settings: {
       about: 'One place for all the DKS Scripts: switch each on or off, change its settings, install and update the others, and move your settings to another browser.',
       howto: [
@@ -330,7 +342,7 @@
         'A number always shows. A range that has no room shows as ?. Rest the mouse on the cage to read it, or select a cell of the cage; the small tag goes again after 3 seconds.',
         'Combinations shows a range with a row for each total and how many combinations it has. When they don\'t all fit, one total is open at a time: click or tap a total to open it, and scroll with the mouse wheel, the scroll bar or a finger.',
         'Keys in Combinations, with Shortcuts: . goes in; the arrows move; Right opens a total and Left folds it; Enter opens or folds a total, or fades a combination. Alt+1\u20139 fades in every total at once. With Combination-aware Fill, F fills from the combinations not faded.',
-        'Saving, changing or clearing a clue shows a green sign over the grid. A grey one means nothing changed: the cage has a sum, or had no clue. The signs switch in Shortcuts turns them off.',
+        'Saving, changing or clearing a clue shows a green sign over the grid. A grey one means nothing changed: the cage has a sum, or had no clue. The Green signs switch turns them off.',
         'A single-number clue counts as its cage\'s sum: select two or more whole cages for their "Combined sum", or whole rows, columns or boxes with Innies and outies. A sum that uses a clue is orange, with a warning: if your clue isn\'t correct, the sum won\'t be either. A range doesn\'t count.',
         'Each clue is one step on Undo. Start Again takes every clue off the puzzle. Clues and their fades are kept for each puzzle in this browser.',
       ],
@@ -383,13 +395,12 @@
         selectUnits: ['Select R row, I column, B box, G cage', 'R selects the current cell\'s row, I its column, B its box, G its cage (C stays the site\'s Clear). On Touchscreen, the Long-press menu script selects and clears with a long press on a cell.'],
         addUnits: ['Add to the selection: Shift+R/I/B/G', 'Shift+R, I, B or G adds the row, column, box or cage at the cursor to the cells already selected. On from the start.'],
         showDigit: ['Double-tap a digit, or W at the cursor, to show every cell with it', 'Double-click or double-tap a placed digit, or press W on it: cells with it placed get a thick dashed magenta ring, cells with it in their notes a dotted one as thick. The rings go at the next tap or key (W again, or Esc).'],
-        signs: ['Green signs: one switch for every script\u2019s see-through sign (shortcuts, actions, A/S/D modes, fades, P-lock)', 'Each key or action shows what it did in a see-through green square over the middle of the grid, like the A, S and D signs, and fades after a second: Undo, Shift+Backspace Redo, F, C, P, Q, U, W, Space, R/I/B/G, X, F in the Calculator, Alt+N, Alt+Backspace, a saved note, a cage clue, and C in corner or colour mode (Corner clear, Colour clear). When a key did nothing, the sign is grey and struck through, with why. Switch this off to turn every script\'s signs off, the A, S and D mode signs, the Alt plus digit fade signs and the P-lock sign included. The sign that stays up while a Touchscreen \u2212 or ! tab is held on stays, as it shows a mode you are in.'],
         scanLines: ['With a digit shown: tint its rows, columns and boxes, with a dotted line through its rows and columns', 'When a digit is shown (double-click or double-tap it, or W), every row and column with that digit gets a light pink tint and a dotted line through its middle, running out from the digit to the edges of the grid; each box with the digit gets a little more tint. The cells left plain are the ones where the digit can still go, as when you cross-hatch by eye. The rings stay as they were.'],
         pickKeys: ['Space keeps the selection: arrows move an outline, Space adds or takes out a cell', 'Press Space and your selection stays, with a green outline on the cursor\'s cell. The arrows move the outline; Space adds that cell to the selection, or takes it out. The next digit or command uses all the selected cells. Esc or a click ends it.'],
         fadeKeys: ['Alt+1 to 9 fades combinations with that digit; Shift+Alt+digit those without', 'Alt plus any digit 1 to 9 fades every combination containing that digit; Shift+Alt plus the digit fades every one without it. It works on the Calculator when you are using it, otherwise on the Combinations panel. Touchscreen: the Calculator counts while its tab is open. Laptop/Desktop: once you type in it or click it, until you select other cells, and while Fill outlines it green. Each fade flashes a green "−9" or "!9" sign for a second, over the number pad when one is on screen, otherwise over the grid; taps go through it. Undo reverses it.'],
         buttonKeys: ['T pause timer, K or , Calculator, Alt+A Start Again, Alt+M Puzzle Menu, Alt+, Preferences', 'T pauses or starts the timer, K or , (comma) goes into the Calculator, Alt+A starts again (the site still asks first), Alt+M goes into the Puzzle Menu (the up and down arrows move, Enter presses, Esc goes back) and Alt+, (comma) opens the site\'s Preferences.'],
         panelKeys: ['. into Combinations; there and in the Calculator: arrows, Enter fades, H show/hide, R reset, Esc back', '. (full stop) goes into the Combinations panel: the arrows move between the combinations, Enter or Space fades or unfades one, H shows or hides them, R resets them, and Esc goes back to the grid. In the Calculator, the down arrow from Sum or Size, or Tab from Size, goes to its first combination, with the same keys.'],
-        fadeTabs: ['Touchscreen: − and ! tabs in Combinations and the Calculator: the next digit fades combinations with it (−) or without it (!); hold to keep on', 'The − and ! tabs are in both the Combinations window and the Calculator window, and fade the combinations of the window you tap them in. Tap − and the next digit you tap on the number pad fades every combination containing it, instead of going into the cells; tap ! and it fades every one without it. Tap the tab again to turn it off. Hold the tab to keep it on (a lock shows) until you tap it again. While one is on, a green sign shows over the number pad, and each fade flashes "−9" or "!9".'],
+        fadeTabs: ['Touchscreen: − and ! tabs in Combinations and the Calculator: the next digit fades combinations with it (−) or without it (!); hold to keep on', 'The − and ! tabs are in both the Combinations window and the Calculator window, and fade the combinations of the window you tap them in. Tap − and the next digit you tap on the number pad fades every combination containing it, instead of going into the cells; tap ! and it fades every one without it. Tap the tab again to turn it off. Hold the tab to keep it on (a lock shows) until you tap it again. While one is on, the number pad\'s 1 to 9 get a green border and read −1 to −9 (or !1 to !9), so you can see what they do; the lock stays on the tab. Each fade shows "−9" or "!9" over the grid, with what it did.'],
         hideTab: ['Touchscreen: Show/Hide tab in Combinations', 'The eye tab shows or hides the combinations, like the Hide button on Laptop/Desktop.'],
         resetTab: ['Touchscreen: Reset tab in Combinations and the Calculator', 'The arrows tab, in the Combinations window and in the Calculator window, brings every faded combination of that window back. Undo brings the fades back one at a time, as with the site\'s own Reset.'],
         foldIntro: ['Laptop/Desktop: fold the instructions above the puzzle into "Intro & Shortcuts", closed until clicked', 'The site\'s instructions and keyboard list fold under one "Intro & Shortcuts" heading, closed each time a puzzle opens. Click the heading to open or close it.'],
@@ -402,7 +413,7 @@
         'Laptop/Desktop: click the "P ↗ P" tab beside ✎ on the Combinations window for the next mode. The site\'s keyboard list shows "Alt+P - Toggle entry lock".',
         'Value lock: every digit is a value. Marks in the cell are cleared and the value goes in; the same value again takes it away. Several selected cells all get it.',
         'Pencil lock: every digit is a pencil mark, added or removed as usual. An empty cell gets a mark, and removing marks never turns the last one into a value.',
-        'The big P (or the big digit) is green in Value lock, the small one in Pencil lock. Each change flashes the button over the grid, half the grid\'s size, for a second before it fades; taps still go through it.',
+        'The big P (or the big digit) is green in Value lock, the small one in Pencil lock. Each change shows the lock over the grid in a green sign, with \u201cValue lock\u201d, \u201cPencil lock\u201d or \u201cNormal\u201d under it; taps still go through it.',
         'The mode starts at Normal each time a page opens. Clear, Fill, underline, question mark, promote and Undo work as usual.',
       ],
       subs: {
@@ -417,7 +428,7 @@
         'A snapshot keeps every digit, note, underline, question mark and faded combination. The timer is not touched.',
         'Up to 10 snapshots per puzzle, for the 30 puzzles used most recently, in this browser only.',
         'Delete asks first: Yes, delete or Cancel.',
-        'Alt+N and Alt+Backspace show a green sign over the grid: the snapshot\'s number when saved or rolled back, or a grey one when there is no snapshot.',
+        'Alt+N and Alt+Backspace show a green sign over the grid: \u201cSaved\u201d with the snapshot\'s number, or \u201cRolled back\u201d. It is grey when nothing changed since the last snapshot, the grid already matches, or there is no snapshot.',
         'Z opens the list with the keyboard inside: the up and down arrows pick a snapshot, R rolls back to it, D deletes it (Y yes, C cancel), T takes a new one. Esc, Z, ✕ or a click outside closes it.',
       ],
       subs: {
@@ -467,6 +478,7 @@
         'To change the order, use the strip of cells under the starters: drag a cell onto another, or tap one and then the other, to swap them. The signs stay where they are.',
         'In the long-press menu\'s Notes tab, Save is at the top, under the ✕, so you can save while the on-screen keyboard is up. On Laptop/Desktop the new note\'s Cancel and Save sit under its title and stay in view.',
         'Deleting a note asks first: Yes, delete or Cancel. Saved notes asks the same before deleting a puzzle\'s notes.',
+        'Saving a note shows a green sign over the grid: a pencil and Note saved for a new note, or its letter for a changed one. Deleting shows its letter and Note deleted.',
         'With a keyboard: N opens the note with the keyboard in it, Ctrl+Enter saves, and Alt plus 1 to 6 picks a Start with button. In the order strip, Tab to a cell, then the left or right arrow moves it. Esc goes back one step at a time: from a note to the list (a half-written new note is kept for the next N on those cells), from Saved notes to Notes, then closes. In the list, the up and down arrows and Enter open a note; N new note, E edit, D delete, S select its cells, U use the selected cells, R restore the Calculator, A Saved notes.',
         'Each note gets a letter that is never reused in the puzzle, so "see C" stays true, and one of six colours, each as different as possible from the note before it. Open a note in the list to tint its cells.',
         'A note can keep the Calculator\'s size, total and fades, and put them back later.',
@@ -499,12 +511,12 @@
     'entry-modes': {
       about: 'Switch what the number keys give: digits, colours (with Cell colours) or corner marks (with Corner marks). It is the way in for both, so either works without the other. On its own it does nothing.',
       howto: [
-        'Touchscreen: select cells, then hold a number key. A flag (it stays until you tap outside it or its ✕) shows that key\'s colour and corner mark (tap one to put it in the selected cells), then the colour wheel and corner pad icon (tap one to turn the number pad into that pad). Each switch shows a sign over the grid for a moment: the colour ring, 1 2 3 4 in the corners, or 123. A button shows only when its script is installed.',
+        'Touchscreen: select cells, then hold a number key. A flag (it stays until you tap outside it or its ✕) shows that key\'s colour and corner mark (tap one to put it in the selected cells), then the colour wheel and corner pad icon (tap one to turn the number pad into that pad). Each switch shows a green sign over the grid for a moment: the colour ring and Colours, 1 2 3 4 in the corners and Corner marks, or 123 and Numbers. A button shows only when its script is installed.',
         'On the colour or corner pad a tap puts that colour or corner mark in the selected cells. These pads always show CLEAR (never FILL), and it takes off only the colours, or only the corner marks; digits and pencil marks stay. Hold a key for its digit and the other pads, including the number pad icon to go back.',
         'With Cell colours, small colour dots on the number keys show which colour each key gives. The number keys enter their digit when you lift your finger.',
         'On the number pad, CLEAR takes everything off the selected cells: digit, pencil marks, colours and corner marks. A cell with no digit or pencil marks shows FILL instead, and a quick tap still fills.',
         'Hold FILL or CLEAR for the clear flag, over the number pad: Digit, Pencil, Corner and Colour (and All on the colour and corner pads). Each takes just that off the selected cells, as one Undo step; one with nothing to clear is greyed. The flag stays open for another, until you tap outside it or its ✕, tap All or press a key. So you can take a digit off and keep its corner marks, or take corner marks off and keep the digit.',
-        'Laptop/Desktop: A, S and D pick what the number keys 1 to 9 give: A numbers, S corner marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode a digit adds that colour or corner mark to the selected cells (or takes it off if they all have it), C takes them off, A goes back to numbers, and Backspace is still Undo. Esc never changes the mode. In corner mode C clears only the corner marks, in colour mode only the colours, and the mode\'s sign says Corner clear or Colour clear.',
+        'Laptop/Desktop: A, S and D pick what the number keys 1 to 9 give: A numbers, S corner marks, D colours (the mode keys sit together, as in SudokuPad). In colour or corner mode a digit adds that colour or corner mark to the selected cells (or takes it off if they all have it), C takes them off, A goes back to numbers, and Backspace is still Undo. Esc never changes the mode. In corner mode C clears only the corner marks, in colour mode only the colours, and the sign says Corner clear or Colour clear (grey when there was nothing to clear).',
         'Laptop/Desktop: the tab beside ✎ and P-lock in the Combinations window shows 123, the corner icon or the colour wheel (green border); click it for the next mode. In colour mode a colour bar under the grid shows each number\'s colour; click one to colour the selected cells. The site\'s keyboard list shows "A - Number mode", "S - Corner mark mode" and "D - Colour mode".',
       ],
       subs: {
@@ -568,6 +580,23 @@
   const pending = load(PENDING_KEY);
   const installed = {}; // id -> { id, name, version, settings: [{key, label}], values }
   const live = new Set(); // scripts running on this page, which take changes straight away
+  // The green signs switch (Clark, Jan 1 2027): one switch here, for every script's see-through sign, on every
+  // page. It sets html[data-dksm-signs="off"], which each script's showSign reads. It used to be Shortcuts'
+  // own `signs` setting: an "off" there carries over once.
+  const SIGNS_KEY = 'dksm.signs'; // { on: true or false }
+  function signsOn() {
+    const v = load(SIGNS_KEY);
+    if (typeof v.on === 'boolean') return v.on;
+    const sc = seen.shortcuts;
+    const on = !(sc && sc.values && sc.values.signs === false);
+    save(SIGNS_KEY, { on });
+    return on;
+  }
+  function applySigns(on) {
+    const h = document.documentElement;
+    if (on) h.removeAttribute('data-dksm-signs'); else h.setAttribute('data-dksm-signs', 'off');
+  }
+  applySigns(signsOn());
   if (!ON_PUZZLE) {
     // Off puzzle pages, show what was last seen, with any changes still waiting.
     for (const [id, info] of Object.entries(seen)) {
@@ -888,6 +917,30 @@
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
+  }
+
+  // The Green signs row, just under Settings: its switch turns every script's signs on or off.
+  function renderSigns(panel) {
+    const wrap = el('div', 'dksm-script dksm-expandable');
+    wrap.dataset.switch = 'signs'; // not a script: the panel's lists and tests leave it out
+    const head = el('div', 'dksm-head');
+    const open = !!expanded.signs;
+    const name = el('span', 'dksm-name', 'Green signs');
+    const chev = el('span', 'dksm-chev' + (open ? ' dksm-open' : ''), '\u203a');
+    chev.setAttribute('aria-hidden', 'true');
+    const toggle = () => { expanded.signs = !open; renderPanel(); };
+    rowKeys(head, 'signs', toggle);
+    for (const part of [name, chev]) part.addEventListener('click', toggle);
+    head.appendChild(checkbox(signsOn(), (v) => { save(SIGNS_KEY, { on: v }); applySigns(v); }, 'enabled', 'c:signs:enabled'));
+    head.appendChild(nameLine(name, [el('span', 'dksm-ver', 'every script')]));
+    head.appendChild(chev);
+    wrap.appendChild(head);
+    if (open) wrap.appendChild(tabs('signs', () => {
+      const box = el('div', 'dksm-subs');
+      box.appendChild(el('p', 'dksm-tabnote', 'The switch turns every script\u2019s green signs on or off, on this browser.'));
+      return box;
+    }, null));
+    panel.appendChild(wrap);
   }
 
   // An on/off switch.
@@ -1233,6 +1286,7 @@
     const list = el('div', 'dksm-list');
     panel.appendChild(list);
     renderSelf(list);
+    renderSigns(list);
     for (const entry of entries) renderScript(list, entry);
     ['mousedown', 'pointerdown', 'touchstart'].forEach((t) => list.addEventListener(t, holdList, { passive: true }));
     const bottom = el('div', 'dksm-bottom');
@@ -1329,6 +1383,7 @@
   function exportSettings() {
     const scripts = {};
     for (const [id, info] of Object.entries(installed)) scripts[id] = info.values;
+    scripts.signs = { enabled: signsOn() }; // the Green signs switch, which Settings keeps itself
     const data = { format: EXPORT_FORMAT, version: 1, exported: new Date().toISOString(), scripts };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -1354,6 +1409,8 @@
     const skipped = [];
     for (const [id, values] of Object.entries(data.scripts)) {
       if (!values || typeof values !== 'object') continue;
+      if (id === 'signs') { if (typeof values.enabled === 'boolean') { save(SIGNS_KEY, { on: values.enabled }); applySigns(values.enabled); } continue; }
+      if (id === 'shortcuts' && 'signs' in values && !data.scripts.signs && values.signs === false) { save(SIGNS_KEY, { on: false }); applySigns(false); } // an export from before the switch moved here
       if (installed[id]) { setValues(id, values); applied += 1; } else skipped.push(id);
     }
     status = `Imported settings for ${applied} script(s).` + (skipped.length ? ` Not installed here: ${skipped.length}.` : '')

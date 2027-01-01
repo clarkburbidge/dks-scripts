@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Entry modes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.2.2
+// @version      0.3.0
 // @description  On Daily Killer Sudoku: switch what the number keys give, for Cell colours and Corner marks. Touchscreen: hold a number key for a flag, or switch the number pad to a colour or corner pad. Laptop/Desktop: A numbers, S corner marks, D colours, with a tab in Combinations.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -373,43 +373,118 @@
   function placeDesk() {
     try { placeTab(); placeBar(); updateKeyList(); } catch (e) { /* never break the site */ }
   }
-  // Over the grid for a second, then fading over a second, as P-lock's flash: the colour ring or "123".
-  let signTimer = 0;
-  // Show the colour ring or "123" over the grid for a second when the number keys switch.
-  function flashSign(label) {
-    if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return; // Shortcuts' signs switch
-    const cv = canvasEl();
-    if (!cv) return;
-    const r = cv.getBoundingClientRect();
-    if (!r.width) return;
-    let f = document.getElementById(SIGN_ID);
-    if (!f) {
+  // ---- green sign (shared by the scripts: copy this block as it is; the one standard, Clark, Jan 1) ----
+  // showSign(big, line, none, glyph): a see-through square over the middle of the grid, half its width, for a
+  // second, then a one-second fade. big: the symbol (one size and place for every sign); '@name' inside it draws an
+  // icon (undo, redo, rollback, snap, pencil, square). line: the words under it, always in the same place, first
+  // letter a capital. none: grey and struck through (the key changed nothing). glyph: an element to draw instead
+  // of big (the A/S/D and P-lock pictures), sized in em of the symbol; mode: its data-mode. One sign at a time.
+  // The Green signs switch in Settings turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  const SIGN_INK = { dark: '#3fcf5a', light: '#227832' }; // light: the logo green, darker, to read over the grid lines
+  const SIGN_LINE = { dark: '#2fa046', light: '#227832' };
+  const SIGN_GREY = { ink: '#9aa3b2', line: '#8a93a3' };
+  const SIGN_ICONS = {
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    rollback: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    snap: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l1.5-3h5L16 7"/><circle cx="12" cy="13.5" r="3.5"/>',
+    pencil: '<path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
+    square: '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.2"/>',
+    arrow: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+  };
+  function signIcon(name) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.6');
+    s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round');
+    s.style.cssText = 'width:0.9em;height:0.9em;display:inline-block;vertical-align:-0.1em';
+    s.innerHTML = SIGN_ICONS[name] || '';
+    return s;
+  }
+  function showSign(big, line, none, glyph, mode) {
+    try {
+      if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
+      const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
+      const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
+      if (!r || !r.width) return false;
+      // One sign at a time: any other script's sign goes (a − or ! waiting over the Touchscreen pad stays).
+      for (const id of ['dksm-cc-sign', 'dksm-plock-flash']) { const o = document.getElementById(id); if (o) o.hidden = true; }
+      const fade = document.getElementById('dksm-fade-sign');
+      if (fade && fade.dataset.flash) fade.remove();
+      let f = document.getElementById('dksm-act-sign');
+      if (f) f.remove();
       f = document.createElement('div');
-      f.id = SIGN_ID;
+      f.id = 'dksm-act-sign';
+      f.setAttribute('aria-hidden', 'true');
+      if (mode) f.setAttribute('data-mode', mode); // what the sign is for (A/S/D, P-lock), for other code and tests
+      if (none) f.setAttribute('data-none', '1');
+      const dark = document.documentElement.classList.contains('dark-mode');
+      const size = Math.round(r.width / 2);
+      const ink = none ? SIGN_GREY.ink : SIGN_INK[dark ? 'dark' : 'light'];
+      const edge = none ? SIGN_GREY.line : SIGN_LINE[dark ? 'dark' : 'light'];
+      const bw = Math.max(3, Math.round(size / 45));
+      f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
+        + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + bw + 'px ' + edge + ';color:' + ink + ';'
+        + 'font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1;opacity:.5;transition:none;text-align:center';
+      const sym = document.createElement('div');
+      sym.className = 'dksm-sign-sym';
+      sym.style.cssText = 'position:absolute;left:4%;right:4%;top:16%;height:46%;display:flex;align-items:center;justify-content:center;'
+        + 'font-size:' + Math.round(size * 0.36) + 'px;font-weight:800;white-space:nowrap';
+      if (glyph) sym.appendChild(glyph);
+      else {
+        for (const part of String(big).split(/(@[a-z]+)/)) {
+          if (!part) continue;
+          if (part[0] === '@' && SIGN_ICONS[part.slice(1)]) sym.appendChild(signIcon(part.slice(1)));
+          else sym.appendChild(document.createTextNode(part));
+        }
+      }
+      if (none) {
+        const cross = document.createElement('div');
+        cross.style.cssText = 'position:absolute;left:14%;right:14%;top:calc(39% - ' + Math.round(bw / 2) + 'px);height:' + bw + 'px;background:currentColor;border-radius:' + bw + 'px';
+        f.appendChild(cross);
+      }
+      f.appendChild(sym);
+      if (line) {
+        const s = document.createElement('div');
+        s.className = 'dksm-sign-line';
+        s.textContent = String(line).charAt(0).toUpperCase() + String(line).slice(1);
+        s.style.cssText = 'position:absolute;left:5%;right:5%;top:68%;font-size:' + Math.round(size * 0.1) + 'px;font-weight:700;white-space:nowrap;overflow:hidden';
+        f.appendChild(s);
+      }
       document.body.appendChild(f);
+      void f.offsetWidth;
+      f.style.transition = 'opacity 1s ease-in 1s';
+      f.style.opacity = '0';
+      setTimeout(() => { if (f.isConnected) f.remove(); }, 2100);
+      return true;
+    } catch (e) { return false; }
+  }
+  // The mode's sign: 123, the corner numbers or the colour ring, with what it is under it. label: what C just did
+  // in that mode (Corner clear, Colour clear); changed false: C found nothing to clear (grey).
+  function flashSign(label, changed) {
+    const mode = colourMode ? 'colour' : cornerMode ? 'corner' : 'number';
+    let glyph = null;
+    if (mode === 'corner') {
+      glyph = document.createElement('span');
+      glyph.style.cssText = 'position:relative;display:inline-block;width:1.3em;height:1.1em;font-size:1em';
+      for (const [t, pos] of [['1', 'right:0;top:0'], ['2', 'right:0;bottom:0'], ['3', 'left:0;bottom:0'], ['4', 'left:0;top:0']]) {
+        const n = document.createElement('span');
+        n.textContent = t;
+        n.style.cssText = 'position:absolute;' + pos + ';font-size:.5em;line-height:1';
+        glyph.appendChild(n);
+      }
+    } else if (mode === 'colour') {
+      glyph = document.createElement('span');
+      glyph.style.cssText = 'display:inline-block;width:1.15em;height:1.15em;border-radius:50%;'
+        + 'background:conic-gradient(var(--dksm-c1,#e74c3c),var(--dksm-c2,#e67e22),var(--dksm-c3,#f1c40f),var(--dksm-c4,#2ecc71),var(--dksm-c5,#1abc9c),var(--dksm-c6,#3498db),var(--dksm-c7,#9b59b6),var(--dksm-c8,#c8a27a),var(--dksm-c9,#95a5a6),var(--dksm-c1,#e74c3c));'
+        + '-webkit-mask:radial-gradient(circle,transparent 38%,#000 39%);mask:radial-gradient(circle,transparent 38%,#000 39%)';
     }
-    const size = Math.round(r.width / 2);
-    Object.assign(f.style, { left: Math.round(r.left + r.width / 2 - size / 2) + 'px', top: Math.round(r.top + r.height / 2 - size / 2) + 'px',
-      width: size + 'px', height: size + 'px', fontSize: Math.round(size * 0.3) + 'px', transition: 'none', opacity: '.5' });
-    f.dataset.mode = colourMode ? 'colour' : cornerMode ? 'corner' : 'number';
-    f.innerHTML = colourMode ? '<span class="dksm-cc-ring"></span>'
-      : cornerMode ? '<span class="dksm-cc-cn" style="right:12%;top:8%">1</span><span class="dksm-cc-cn" style="right:12%;bottom:8%">2</span>'
-        + '<span class="dksm-cc-cn" style="left:12%;bottom:8%">3</span><span class="dksm-cc-cn" style="left:12%;top:8%">4</span>'
-      : '<span class="dksm-cc-123">123</span>';
-    if (label) { // what a key just did in this mode (C: Corner clear, Colour clear)
-      const l = document.createElement('span');
-      l.className = 'dksm-cc-label';
-      l.textContent = label;
-      f.appendChild(l);
-    }
-    const act = document.getElementById('dksm-act-sign');
-    if (act) act.remove(); // one sign at a time
-    f.hidden = false;
-    void f.offsetWidth;
-    f.style.transition = 'opacity 1s ease-in 1s';
-    f.style.opacity = '0';
-    clearTimeout(signTimer);
-    signTimer = setTimeout(() => { f.hidden = true; }, 2100);
+    const words = label || { number: 'Numbers', corner: 'Corner marks', colour: 'Colours' }[mode];
+    showSign(mode === 'number' ? '123' : '', words, changed === false, glyph, mode);
   }
   // A mode key: that mode, and the sign (shown again when it is the mode already, so you can check).
   function pickMode(m) {
@@ -449,9 +524,9 @@
       const mk = !e.shiftKey && MODE_KEYS.find((m) => m.code === e.code && modes().indexOf(m.mode) >= 0);
       if (mk) act = () => { if (!e.repeat) pickMode(mk.mode); };
       else if (colourMode && colours() && /^[1-9]$/.test(k)) act = () => colourSelection(+k);
-      else if (colourMode && colours() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => { colourSelection(0); flashSign('Colour clear'); };
+      else if (colourMode && colours() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => { flashSign('Colour clear', colourSelection(0)); };
       else if (cornerMode && corners() && /^[1-9]$/.test(k)) act = () => cornerSelection(+k);
-      else if (cornerMode && corners() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => { cornerSelection(0); flashSign('Corner clear'); };
+      else if (cornerMode && corners() && (k === 'c' || k === 'C') && !e.shiftKey) act = () => { flashSign('Corner clear', cornerSelection(0)); };
       if (!act) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -651,7 +726,7 @@
       e.preventDefault();
       e.stopImmediatePropagation();
       if (h.long || e.type === 'touchcancel') return;
-      if (h.d === CLEAR_KEY) { if (cornerMode) { cornerSelection(0); flashSign('Corner clear'); } else if (colourMode) { colourSelection(0); flashSign('Colour clear'); } else enterDigit(CLEAR_KEY); return; }
+      if (h.d === CLEAR_KEY) { if (cornerMode) { flashSign('Corner clear', cornerSelection(0)); } else if (colourMode) { flashSign('Colour clear', colourSelection(0)); } else enterDigit(CLEAR_KEY); return; }
       if (h.d === FILL_KEY) { enterDigit(FILL_KEY); return; }
       if (colourMode) colourSelection(h.d);
       else if (cornerMode) cornerSelection(h.d);
@@ -731,16 +806,6 @@
         box-shadow: 0 0 0 1px rgba(0,0,0,.25); font: 700 14px/1 system-ui, sans-serif; color: #223 !important; cursor: pointer; user-select: none; text-decoration: none !important; }
       html.dark-mode #${BAR_ID} .dksm-cc-barkey { color: #fff !important; }
       #${BAR_ID} .dksm-cc-barkey:hover { filter: brightness(1.1); }
-      #${SIGN_ID} { position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box; border-radius: 6%;
-        box-shadow: inset 0 0 0 6px #2fa046; display: flex; align-items: center; justify-content: center; }
-      #${SIGN_ID}[hidden] { display: none; }
-      #${SIGN_ID} .dksm-cc-123 { color: #3fcf5a; font-weight: 800; font-family: system-ui, sans-serif; letter-spacing: 2px; line-height: 1; }
-      #${SIGN_ID}[data-mode="corner"] .dksm-cc-label { bottom: auto; top: 50%; transform: translateY(-50%); }
-      #${SIGN_ID} .dksm-cc-label { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; color: #3fcf5a; font-weight: 800; font-family: system-ui, sans-serif; font-size: 40%; line-height: 1; }
-      #${SIGN_ID} .dksm-cc-cn { position: absolute; color: #3fcf5a; font-weight: 800; font-family: system-ui, sans-serif; font-size: 66%; line-height: 1; }
-      #${SIGN_ID} .dksm-cc-ring { width: 58%; height: 58%; border-radius: 50%;
-        background: conic-gradient(var(--dksm-c1), var(--dksm-c2), var(--dksm-c3), var(--dksm-c4), var(--dksm-c5), var(--dksm-c6), var(--dksm-c7), var(--dksm-c8), var(--dksm-c9), var(--dksm-c1));
-        -webkit-mask: radial-gradient(circle, transparent 34%, #000 35%); mask: radial-gradient(circle, transparent 34%, #000 35%); }
       /* Colour pad: hide the site's digits under the colour keys. */
       html[data-dksm-cc-mode] [id^="numberPadButton"]:is(#numberPadButton1, #numberPadButton2, #numberPadButton3, #numberPadButton4,
         #numberPadButton5, #numberPadButton6, #numberPadButton7, #numberPadButton8, #numberPadButton9) > * { visibility: hidden; }

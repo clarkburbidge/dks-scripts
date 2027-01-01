@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.6.2
+// @version      0.6.3
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -624,6 +624,7 @@
         persist();
         decorateAll();
         render();
+        showSign('@pencil', 'Note saved');
       };
       if (!data.notes.length && !roomFor(pid(), add)) return; // asks first; add runs after
       add();
@@ -634,6 +635,7 @@
         if (keepCalc) n.calc = readCalc() || n.calc;
         else n.calc = null;
         n.updated = now;
+        showSign(letter(n.id), 'Note saved');
       }
       editing = null;
       persist();
@@ -648,6 +650,7 @@
     decorateAll();
     status = `Note ${letter(id)} deleted.`;
     render();
+    showSign(letter(id), 'Note deleted');
   }
   // Give a note the cells that are selected now.
   function useSelection(id) {
@@ -801,50 +804,93 @@
   }
 
   // ---- a short message ----
-  // ---- green sign (shared by the scripts: the same see-through sign as the A/S/D and Alt+digit ones) ----
-  // showSign(big, small, none): a big symbol, and a short line under it, in a green square over the middle of
-  // the grid at half strength; it fades after a second. none: grey and struck through (the key did nothing).
-  // Shortcuts' signs switch turns them all off with <html data-dksm-signs="off">. Returns true when shown.
-  function showSign(big, small, none) {
+  // ---- green sign (shared by the scripts: copy this block as it is; the one standard, Clark, Jan 1) ----
+  // showSign(big, line, none, glyph): a see-through square over the middle of the grid, half its width, for a
+  // second, then a one-second fade. big: the symbol (one size and place for every sign); '@name' inside it draws an
+  // icon (undo, redo, rollback, snap, pencil, square). line: the words under it, always in the same place, first
+  // letter a capital. none: grey and struck through (the key changed nothing). glyph: an element to draw instead
+  // of big (the A/S/D and P-lock pictures), sized in em of the symbol; mode: its data-mode. One sign at a time.
+  // The Green signs switch in Settings turns them all off with <html data-dksm-signs="off">. Returns true when shown.
+  const SIGN_INK = { dark: '#3fcf5a', light: '#227832' }; // light: the logo green, darker, to read over the grid lines
+  const SIGN_LINE = { dark: '#2fa046', light: '#227832' };
+  const SIGN_GREY = { ink: '#9aa3b2', line: '#8a93a3' };
+  const SIGN_ICONS = {
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    rollback: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    snap: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l1.5-3h5L16 7"/><circle cx="12" cy="13.5" r="3.5"/>',
+    pencil: '<path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
+    square: '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.2"/>',
+    arrow: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+  };
+  function signIcon(name) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.6');
+    s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round');
+    s.style.cssText = 'width:0.9em;height:0.9em;display:inline-block;vertical-align:-0.1em';
+    s.innerHTML = SIGN_ICONS[name] || '';
+    return s;
+  }
+  function showSign(big, line, none, glyph, mode) {
     try {
       if (document.documentElement.getAttribute('data-dksm-signs') === 'off') return false;
       const bd = W.DKS && W.DKS.puzzle && W.DKS.puzzle.board;
       const r = bd && bd._canvas && bd._canvas.getBoundingClientRect();
       if (!r || !r.width) return false;
-      const mode = document.getElementById('dksm-cc-sign');
-      if (mode) mode.hidden = true; // one sign at a time
+      // One sign at a time: any other script's sign goes (a − or ! waiting over the Touchscreen pad stays).
+      for (const id of ['dksm-cc-sign', 'dksm-plock-flash']) { const o = document.getElementById(id); if (o) o.hidden = true; }
+      const fade = document.getElementById('dksm-fade-sign');
+      if (fade && fade.dataset.flash) fade.remove();
       let f = document.getElementById('dksm-act-sign');
-      if (!f) {
-        f = document.createElement('div');
-        f.id = 'dksm-act-sign';
-        f.setAttribute('aria-hidden', 'true');
-        document.body.appendChild(f);
-      }
+      if (f) f.remove();
+      f = document.createElement('div');
+      f.id = 'dksm-act-sign';
+      f.setAttribute('aria-hidden', 'true');
+      if (mode) f.setAttribute('data-mode', mode); // what the sign is for (A/S/D, P-lock), for other code and tests
+      if (none) f.setAttribute('data-none', '1');
+      const dark = document.documentElement.classList.contains('dark-mode');
       const size = Math.round(r.width / 2);
-      const ink = none ? '#9aa3b2' : '#3fcf5a';
+      const ink = none ? SIGN_GREY.ink : SIGN_INK[dark ? 'dark' : 'light'];
+      const edge = none ? SIGN_GREY.line : SIGN_LINE[dark ? 'dark' : 'light'];
+      const bw = Math.max(3, Math.round(size / 45));
       f.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:6%;'
         + 'left:' + Math.round(r.left + r.width / 2 - size / 2) + 'px;top:' + Math.round(r.top + r.height / 2 - size / 2) + 'px;'
-        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + Math.max(3, Math.round(size / 45)) + 'px ' + (none ? '#8a93a3' : '#2fa046') + ';'
-        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + ink + ';'
-        + 'font-family:system-ui,sans-serif;font-weight:800;line-height:1;opacity:.5;transition:none;text-align:center';
-      f.textContent = '';
-      const g = document.createElement('div');
-      g.textContent = big;
-      g.style.fontSize = Math.round(size * (big.length > 2 ? 0.3 : big.length > 1 ? 0.36 : 0.5)) + 'px';
-      if (none) g.style.cssText += ';text-decoration:line-through;text-decoration-thickness:' + Math.max(3, Math.round(size / 45)) + 'px';
-      f.appendChild(g);
-      if (small) {
+        + 'width:' + size + 'px;height:' + size + 'px;box-shadow:inset 0 0 0 ' + bw + 'px ' + edge + ';color:' + ink + ';'
+        + 'font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1;opacity:.5;transition:none;text-align:center';
+      const sym = document.createElement('div');
+      sym.className = 'dksm-sign-sym';
+      sym.style.cssText = 'position:absolute;left:4%;right:4%;top:16%;height:46%;display:flex;align-items:center;justify-content:center;'
+        + 'font-size:' + Math.round(size * 0.36) + 'px;font-weight:800;white-space:nowrap';
+      if (glyph) sym.appendChild(glyph);
+      else {
+        for (const part of String(big).split(/(@[a-z]+)/)) {
+          if (!part) continue;
+          if (part[0] === '@' && SIGN_ICONS[part.slice(1)]) sym.appendChild(signIcon(part.slice(1)));
+          else sym.appendChild(document.createTextNode(part));
+        }
+      }
+      if (none) {
+        const cross = document.createElement('div');
+        cross.style.cssText = 'position:absolute;left:14%;right:14%;top:calc(39% - ' + Math.round(bw / 2) + 'px);height:' + bw + 'px;background:currentColor;border-radius:' + bw + 'px';
+        f.appendChild(cross);
+      }
+      f.appendChild(sym);
+      if (line) {
         const s = document.createElement('div');
-        s.textContent = small;
-        s.style.cssText = 'font-size:' + Math.round(size * 0.12) + 'px;margin-top:' + Math.round(size * 0.06) + 'px;font-weight:700;white-space:nowrap';
+        s.className = 'dksm-sign-line';
+        s.textContent = String(line).charAt(0).toUpperCase() + String(line).slice(1);
+        s.style.cssText = 'position:absolute;left:5%;right:5%;top:68%;font-size:' + Math.round(size * 0.1) + 'px;font-weight:700;white-space:nowrap;overflow:hidden';
         f.appendChild(s);
       }
+      document.body.appendChild(f);
       void f.offsetWidth;
       f.style.transition = 'opacity 1s ease-in 1s';
       f.style.opacity = '0';
-      const until = Date.now() + 2050;
-      f.setAttribute('data-until', String(until));
-      setTimeout(() => { const x = document.getElementById('dksm-act-sign'); if (x && +x.getAttribute('data-until') <= Date.now()) x.remove(); }, 2100);
+      setTimeout(() => { if (f.isConnected) f.remove(); }, 2100);
       return true;
     } catch (e) { return false; }
   }
@@ -1500,11 +1546,11 @@
         persist();
         decorateAll();
         render();
-        if (!showSign(letter(note.id), 'note saved')) flash(`Note ${letter(note.id)} saved`);
+        if (!showSign(letter(note.id), 'Note saved')) flash(`Note ${letter(note.id)} saved`);
       } else {
         editing = { id: null, cells: pairs, text, keepCalc: false };
         saveEdit(text, false);
-        if (!showSign('\u270e', 'note saved')) flash('Note saved');
+        if (!showSign('@pencil', 'Note saved')) flash('Note saved');
       }
       closePop();
     }, !cells.length || (!note && !playing), 's', head);
@@ -1512,7 +1558,7 @@
     // Delete asks first: the button turns into "Yes, delete", with Cancel beside it.
     act('Delete', 'dksm-gn-pop-del dksm-pop-red', (b) => {
       b.hidden = true;
-      const yes = act('Yes, delete', 'dksm-gn-pop-del-yes dksm-pop-final', () => { deleteNote(note.id); if (!showSign(letter(note.id), 'note deleted')) flash(`Note ${letter(note.id)} deleted`); closePop(); }, false, 'y');
+      const yes = act('Yes, delete', 'dksm-gn-pop-del-yes dksm-pop-final', () => { deleteNote(note.id); if (document.documentElement.getAttribute('data-dksm-signs') === 'off') flash(`Note ${letter(note.id)} deleted`); closePop(); }, false, 'y');
       const no = act('Cancel', 'dksm-gn-pop-del-no', () => { yes.remove(); no.remove(); b.hidden = false; b.focus(); }, false, 'c');
       yes.focus();
     }, !note, 'd');
