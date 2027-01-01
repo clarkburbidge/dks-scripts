@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKS Scripts: Cell notes
 // @namespace    https://github.com/clarkburbidge/dks-scripts
-// @version      0.5.0
+// @version      0.6.0
 // @description  On Daily Killer Sudoku: write a note about any group of cells ("R4C3, R5C3: outies of rows 1-3"), marked on the grid with a coloured letter, and optionally save the Calculator with it. Notes are kept per puzzle in this browser, with export and import.
 // @author       Clark Burbidge
 // @copyright    2026, Clark Burbidge
@@ -31,8 +31,10 @@
 //   'dksm.notes.p.<puzzle number>', holding that puzzle's notes. It keeps up to 200 puzzles by default
 //   and asks before removing the oldest (a setting).
 // - Files: Export saves a .json file of your notes to your device; Import reads only a file you choose.
-// - The page: the letters on the grid, the Notes panel and tab, the Notes button, a short message, and one
-//   style. Note text is always shown as plain text, never read as HTML. It also uses the hidden #dksm-bus
+// - The page: the letters on the grid, the Notes panel and tab, the Notes button, a short message, a
+//   see-through peek at a cell's notes (the mouse resting on its letters, or its cells selected on
+//   Touchscreen; it never takes a tap), and one style. To show the peek it follows the mouse over the grid;
+//   nothing is recorded. Note text is always shown as plain text, never read as HTML. It also uses the hidden #dksm-bus
 //   element that the DKS Scripts settings panel shares.
 // - Keys: on Laptop/Desktop it listens for N (never while you type in a box). While its panel or the
 //   long-press Notes tab is open it also listens for that pop-up's own keys (arrows, Enter, Esc, each button's
@@ -81,7 +83,7 @@
   const SETTINGS_KEY = 'dksm.notes.settings';
   const INDEX_KEY = 'dksm.notes.index';
   const PUZZLE_KEY = 'dksm.notes.p.';
-  const DEFAULTS = { enabled: true, marks: true, quietRemoval: false, limit: 200 };
+  const DEFAULTS = { enabled: true, marks: true, quietRemoval: false, limit: 200, hoverPeek: true, touchPeek: true };
   const LIMITS = [50, 100, 200, 500, 1000];
   const EXPORT_FORMAT = 'dks-scripts-notes';
   const PATCH_FLAG = '__dksmNotes';
@@ -1473,6 +1475,103 @@
   }
 
   // ---- hooking in ----
+  // ---- a see-through peek at the notes (Clark, Dec 31): hoverPeek (Laptop/Desktop), touchPeek (Touchscreen) ----
+  // Laptop/Desktop: the mouse resting on a cell's letters shows that cell's notes just below them.
+  // Touchscreen: selecting exactly a note's cells shows that note; selecting one cell with letters shows its notes.
+  // Either way it is see-through, never takes a tap or click (pointer-events: none) and never covers the
+  // selected cells. It goes when the mouse moves off the letters or the selection changes. Text only, never HTML.
+  const PEEK_ID = 'dksm-gn-peek';
+  function hidePeek() { const e = document.getElementById(PEEK_ID); if (e) e.remove(); }
+  function peekBox(notes) {
+    hidePeek();
+    const box = document.createElement('div');
+    box.id = PEEK_ID;
+    for (const n of notes) {
+      const row = document.createElement('div');
+      row.className = 'dksm-gn-peek-row';
+      const b = document.createElement('span');
+      b.className = 'dksm-gn-peek-badge';
+      b.textContent = letter(n.id);
+      b.style.background = colour(n.id);
+      const t = document.createElement('span');
+      t.textContent = String(n.text || '');
+      row.append(b, t);
+      box.appendChild(row);
+    }
+    document.body.appendChild(box);
+    return box;
+  }
+  // Anything of ours or the site's open over the grid: no peek then.
+  const busy = () => !!(editing || panelOpen && touch() || document.querySelector('[data-dksm-pop], #dksm-unit-popup')
+    || (W.DKS && W.DKS.modal && typeof W.DKS.modal.isVisible === 'function' && W.DKS.modal.isVisible()));
+  const gridRect = () => { const b = board(); return b && b._canvas ? b._canvas.getBoundingClientRect() : null; };
+  // Touchscreen: after each change of selection.
+  let peekKey = '';
+  function touchPeek() {
+    if (!on() || !settings.touchPeek || !touch() || busy()) { hidePeek(); peekKey = ''; return; }
+    const sel = selection();
+    let notes = [];
+    if (sel.length === 1) notes = notesAt(sel[0]);
+    else if (sel.length > 1) {
+      const key = (cells) => cells.map(([r, c]) => r + ',' + c).sort().join(';');
+      const want = key(sel.map(rc));
+      notes = data.notes.filter((n) => key(n.cells) === want);
+    }
+    const k = notes.map((n) => n.id + ':' + n.updated).join(',') + '@' + sel.map(rc).join(';');
+    if (!notes.length) { hidePeek(); peekKey = ''; return; }
+    if (k === peekKey && document.getElementById(PEEK_ID)) return;
+    peekKey = k;
+    const g = gridRect();
+    if (!g) return;
+    const b = board();
+    const n = b.size;
+    const top = Math.min(...sel.map((c) => g.top + g.height * c.row / n));
+    const bottom = Math.max(...sel.map((c) => g.top + g.height * (c.row + 1) / n));
+    const box = peekBox(notes);
+    box.classList.add('dksm-gn-peek-touch');
+    box.style.left = (g.left + 8) + 'px';
+    box.style.width = Math.max(120, g.width - 16) + 'px';
+    const h = box.offsetHeight;
+    box.style.top = (top - h - 6 >= g.top ? top - h - 6 : bottom + 6) + 'px';
+  }
+  // Laptop/Desktop: the mouse over a cell's letters, resting about a third of a second.
+  let hoverCell = null;
+  let hoverTimer = 0;
+  function marksUnder(x, y) {
+    for (const m of document.querySelectorAll('.dksm-gn-marks')) {
+      const r = m.getBoundingClientRect();
+      if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) return m;
+    }
+    return null;
+  }
+  function installHoverPeek() {
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!on() || !settings.hoverPeek || touch() || busy()) { if (hoverCell) { hoverCell = null; hidePeek(); } return; }
+      const m = marksUnder(e.clientX, e.clientY);
+      if (m === hoverCell) return;
+      hoverCell = m;
+      clearTimeout(hoverTimer);
+      hidePeek();
+      if (!m) return;
+      hoverTimer = setTimeout(() => {
+        if (hoverCell !== m || !m.isConnected || busy()) return;
+        const b = board();
+        const cell = b && [].concat(...b._cells).find((c) => c.element && c.element[0] === m.parentElement);
+        const notes = cell ? notesAt(cell) : [];
+        if (!notes.length) return;
+        const box = peekBox(notes);
+        const r = m.getBoundingClientRect();
+        const w = box.offsetWidth;
+        box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+        const h = box.offsetHeight;
+        box.style.top = (r.bottom + 8 + h <= window.innerHeight - 8 ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + 'px';
+      }, 300);
+    }, true);
+    // A click, key or scroll puts it away (it comes back on the next rest).
+    for (const t of ['mousedown', 'keydown', 'wheel']) document.addEventListener(t, () => { if (!touch()) { clearTimeout(hoverTimer); hoverCell = null; hidePeek(); } }, true);
+  }
+
   function install() {
     const dks = W.DKS;
     if (!dks || !dks.Puzzle || !dks.Cell || !dks.Board || !dks.puzzle || !dks.puzzle.board || !pid()) return false;
@@ -1509,6 +1608,7 @@
       pp.updateControlsBasedOnHighlightedCells = forPage(function () {
         const result = update.apply(this, arguments);
         try { if (!editing && !confirmRemove) render(); else updatePill(); } catch (e) { /* ignore */ }
+        try { touchPeek(); } catch (e) { /* ignore */ }
         return result;
       });
       pp.updateControlsBasedOnHighlightedCells[PATCH_FLAG] = true;
@@ -1578,6 +1678,15 @@
     const style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = `
+      #${PEEK_ID} { position: fixed; z-index: 2147483000; max-width: 320px; box-sizing: border-box; padding: 8px 10px; border-radius: 10px;
+        pointer-events: none; font: 15px/1.35 system-ui, sans-serif; color: #1c1f26; background: rgba(255,255,255,.76);
+        border: 1px solid rgba(120,130,150,.45); box-shadow: 0 3px 12px rgba(0,0,0,.25); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+        overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      html.dark-mode #${PEEK_ID} { color: #eef; background: rgba(33,38,50,.74); border-color: rgba(120,130,160,.5); }
+      #${PEEK_ID}.dksm-gn-peek-touch { max-width: none; }
+      #${PEEK_ID} .dksm-gn-peek-row { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0; }
+      #${PEEK_ID} .dksm-gn-peek-badge { flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 3px; box-sizing: border-box; border-radius: 5px; color: #fff;
+        font: 700 13px/20px system-ui, sans-serif; text-align: center; }
       #dksm-unit-popup .dksm-gn-pop-text { display: block; width: 100%; box-sizing: border-box; height: 92px; margin: 0; padding: 8px; border-radius: 6px;
         border: 1px solid #dfe3ea; background: #f4f5f8; color: #222; font: 14px/1.35 system-ui, sans-serif; resize: none; }
       html.dark-mode #dksm-unit-popup .dksm-gn-pop-text { background: #1f2430; color: #fff; border-color: #57627c; }
@@ -1721,6 +1830,8 @@
     { key: 'enabled', label: 'On' },
     { key: 'marks', label: 'Show note letters on the grid' },
     { key: 'quietRemoval', label: 'Over the puzzle limit, remove the oldest notes without asking' },
+    { key: 'hoverPeek', label: 'Laptop/Desktop: rest the mouse on a letter to see its notes' },
+    { key: 'touchPeek', label: 'Touchscreen: select a note\u2019s cells to see it' },
   ];
   // The shared hidden element, made if no other script has made it yet.
   function hubBus() {
@@ -1769,6 +1880,7 @@
   // ---- start ----
   // Wait (up to ~10s) for the site's puzzle; if it never appears, do nothing.
   installStyle();
+  installHoverPeek();
   let tries = 0;
   const wait = setInterval(() => {
     tries += 1;

@@ -3725,6 +3725,43 @@ async function runNotesScenario(page, t) {
     await close();
   }
 
+  step = '9p';
+  // 9p. 0.6.0: the see-through peek. Laptop/Desktop: the mouse resting on a cell's letters; Touchscreen: that cell selected.
+  {
+    const spot = await page.evaluate(() => {
+      const m = [...document.querySelectorAll('.dksm-gn-marks')].find((x) => { const r = x.getBoundingClientRect(); return r.width && r.top > 0 && r.bottom < innerHeight; });
+      if (!m) return null;
+      const r = m.getBoundingClientRect();
+      const b = DKS.puzzle.board;
+      const cell = [].concat(...b._cells).find((c) => c.element && c.element[0] === m.parentElement);
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, rc: cell ? [cell.row, cell.column] : null, touch: document.documentElement.classList.contains('touchscreen-layout') };
+    });
+    if (!spot || !spot.rc) checks.push({ name: 'peek: no letters on screen to test', ok: true, info: true });
+    else if (!spot.touch && t.vp.mobile) checks.push({ name: 'peek: Laptop/Desktop layout on a touch device has no hover; not tested', ok: true, info: true });
+    else {
+      const peek = () => page.evaluate(() => { const e = document.getElementById('dksm-gn-peek'); return e ? { rows: e.children.length, pe: getComputedStyle(e).pointerEvents, bg: getComputedStyle(e).backgroundColor } : null; });
+      if (spot.touch) {
+        await page.evaluate(([r, c]) => { const b = DKS.puzzle.board; b._removeHighlightFromHighlightedCells(); b.highlightedCells = [b._cells[r][c]]; b._currentCursor = b._cells[r][c]; b._drawHighlightedCells(); DKS.puzzle.updateControlsBasedOnHighlightedCells(); }, spot.rc);
+        await page.waitForTimeout(200);
+        const shown = await peek();
+        await page.evaluate(() => { const b = DKS.puzzle.board; b._removeHighlightFromHighlightedCells(); b.highlightedCells = []; b._drawHighlightedCells(); DKS.puzzle.updateControlsBasedOnHighlightedCells(); });
+        await page.waitForTimeout(200);
+        const gone = !(await peek());
+        add('Touchscreen: selecting a cell with letters shows a see-through peek that taps pass through; it goes with the selection',
+          !!shown && shown.rows >= 1 && shown.pe === 'none' && /rgba/.test(shown.bg) && gone, JSON.stringify({ shown, gone }));
+      } else {
+        await page.mouse.move(spot.x, spot.y);
+        await page.waitForTimeout(550);
+        const shown = await peek();
+        await page.mouse.move(spot.x + 200, spot.y + 200);
+        await page.waitForTimeout(150);
+        const gone = !(await peek());
+        add('Laptop/Desktop: resting the mouse on a cell\'s letters shows a see-through peek that clicks pass through; it goes when the mouse moves on',
+          !!shown && shown.rows >= 1 && shown.pe === 'none' && /rgba/.test(shown.bg) && gone, JSON.stringify({ shown, gone }));
+      }
+    }
+  }
+
   step = '10';
   // 10. Off through the settings bus: no marks, no list, no button.
   await page.evaluate(() => document.getElementById('dksm-bus').setAttribute('data-s-cell-notes', JSON.stringify({ id: 'cell-notes', values: { enabled: false } })));
